@@ -8,6 +8,7 @@ import { createReport, reports, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
 import { runMigrations } from '../src/migrations.js';
+import { retrieveKnowledge } from '../src/ai.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -97,4 +98,10 @@ test('schema migration is idempotent and versioned', () => {
 test('moderation and configuration commands declare permissions', () => {
   const protectedNames = new Set(['warn', 'timeout', 'kick', 'ban', 'auditlog', 'reports', 'role', 'autorole', 'verification', 'starboard']);
   for (const command of commands.filter(item => protectedNames.has(item.name))) assert.ok(command.default_member_permissions, `${command.name} must declare default permissions`);
+});
+
+test('AI knowledge retrieval returns only relevant community context', () => {
+  const result = JSON.parse(retrieveKnowledge('aturan spam komunitas'));
+  assert.ok(Array.isArray(result.rules));
+  assert.equal(result.topics, undefined);
 });
