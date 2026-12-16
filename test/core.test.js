@@ -7,6 +7,7 @@ import { createTournament, listTournaments, randomTeams, registerTournament } fr
 import { createReport, reports, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
+import { runMigrations } from '../src/migrations.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -84,4 +85,11 @@ test('starboard channel configuration persists', () => {
   assert.equal(getStarboardChannel(guild), 'channel-123');
   clearStarboardChannel(guild);
   assert.equal(getStarboardChannel(guild), null);
+});
+
+test('schema migration is idempotent and versioned', () => {
+  const first = runMigrations();
+  const second = runMigrations();
+  assert.equal(first.version, 1);
+  assert.equal(second.version, 1);
 });
