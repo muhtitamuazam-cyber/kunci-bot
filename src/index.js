@@ -30,7 +30,9 @@ client.once(Events.ClientReady, async readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
   if (process.env.REGISTER_COMMANDS_ON_START !== 'false') {
     const clientId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
-    await new REST({ version: '10' }).setToken(token).put(Routes.applicationCommands(clientId), { body: commands }).then(() => console.log(`Registered ${commands.length} global slash commands.`)).catch(error => console.error('command_register_error', error.message));
+    const guildId = process.env.DISCORD_GUILD_ID;
+    const route = guildId ? Routes.applicationGuildCommands(clientId, guildId) : Routes.applicationCommands(clientId);
+    await new REST({ version: '10' }).setToken(token).put(route, { body: commands }).then(() => console.log(`Registered ${commands.length} ${guildId ? `guild (${guildId})` : 'global'} slash commands.`)).catch(error => console.error('command_register_error', error.message));
   }
   for (const reminder of pendingReminders()) scheduleReminder(reminder);
   for (const guild of readyClient.guilds.cache.values()) guild.invites.fetch().then(invites => inviteCache.set(guild.id, new Map(invites.map(invite => [invite.code, invite.uses ?? 0])))).catch(() => {});
