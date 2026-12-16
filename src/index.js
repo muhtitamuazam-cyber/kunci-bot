@@ -14,12 +14,14 @@ client.once(Events.ClientReady, readyClient => {
 });
 
 client.on(Events.GuildMemberAdd, async member => {
+  writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined');
   const channel = member.guild.systemChannel;
   if (!channel?.isTextBased()) return;
   await channel.send(`Selamat datang ${member} di **${member.guild.name}**! Gunakan /help untuk melihat fitur KUNCI BOT.`).catch(error => console.error('welcome_error', error));
 });
 
 client.on(Events.GuildMemberRemove, async member => {
+  writeAudit(member.guild.id, 'leave', member.client.user.id, member.id, 'member left');
   const channel = member.guild.systemChannel;
   if (!channel?.isTextBased()) return;
   await channel.send(`Sampai jumpa **${member.user.username}**. Terima kasih sudah menjadi bagian dari komunitas.`).catch(error => console.error('goodbye_error', error));
@@ -86,6 +88,15 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'profile') {
       const member = interaction.options.getMember('member') ?? interaction.member; const user = member?.user ?? interaction.user; const data = account(user.id);
       await interaction.reply(`**Profil ${user.tag}**\nID: ${user.id}\nBergabung: ${member?.joinedTimestamp ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:D>` : 'Tidak tersedia'}\nLevel: ${data.level} | XP: ${data.xp}\nKUNCI Coin: ${data.coins}`);
+      return;
+    }
+    if (interaction.commandName === 'memberstats') {
+      const member = interaction.options.getMember('member') ?? interaction.member; const user = member.user; const accountData = account(user.id);
+      await interaction.reply(`**Statistik ${user.tag}**\nJoin: ${member.joinedTimestamp ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:R>` : 'n/a'}\nAkun dibuat: <t:${Math.floor(user.createdTimestamp / 1000)}:R>\nRole: ${member.roles.cache.filter(role => role.id !== interaction.guild.id).map(role => role.name).join(', ') || 'Tidak ada'}\nLevel ${accountData.level} • ${accountData.xp} XP`);
+      return;
+    }
+    if (interaction.commandName === 'serverstats') {
+      const guild = interaction.guild; await interaction.reply(`**${guild.name}**\nMember: ${guild.memberCount}\nRole: ${guild.roles.cache.size}\nChannel: ${guild.channels.cache.size}\nEmoji: ${guild.emojis.cache.size}\nSticker: ${guild.stickers.cache.size}`);
       return;
     }
     if (interaction.commandName === 'achievements') {
@@ -155,6 +166,14 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!interaction.guild) { await interaction.reply({ content: 'Command ini hanya tersedia di server.', ephemeral: true }); return; }
       const emoji = await interaction.guild.emojis.create({ attachment: interaction.options.getString('url', true), name: interaction.options.getString('name', true) });
       await interaction.reply(`✅ Emoji ${emoji} berhasil ditambahkan.`);
+      return;
+    }
+    if (interaction.commandName === 'role') {
+      const target = interaction.options.getMember('member', true); const role = interaction.options.getRole('role', true); const action = interaction.options.getSubcommand();
+      if (role.managed || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Role itu dikelola integrasi atau berada di atas role bot.', ephemeral: true }); return; }
+      if (action === 'add') await target.roles.add(role, `Requested by ${interaction.user.tag}`); else await target.roles.remove(role, `Requested by ${interaction.user.tag}`);
+      writeAudit(interaction.guildId, `role_${action}`, interaction.user.id, target.id, role.name);
+      await interaction.reply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.`);
       return;
     }
     if (['timeout', 'kick', 'ban'].includes(interaction.commandName)) {

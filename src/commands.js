@@ -28,6 +28,8 @@ export const commands = [
       .setName('member')
       .setDescription('Member yang ingin dilihat')),
   new SlashCommandBuilder().setName('profile').setDescription('Melihat profil lengkap member.').addUserOption(o => o.setName('member').setDescription('Member')),
+  new SlashCommandBuilder().setName('memberstats').setDescription('Melihat statistik member server.').addUserOption(o => o.setName('member').setDescription('Member')),
+  new SlashCommandBuilder().setName('serverstats').setDescription('Melihat statistik server.'),
   new SlashCommandBuilder().setName('achievements').setDescription('Melihat achievement kamu.'),
   new SlashCommandBuilder()
     .setName('avatar')
@@ -47,6 +49,7 @@ export const commands = [
   new SlashCommandBuilder().setName('randomemoji').setDescription('Mengirim emoji custom acak.'),
   new SlashCommandBuilder().setName('randomsticker').setDescription('Mengirim sticker server acak.'),
   new SlashCommandBuilder().setName('addemoji').setDescription('Menambahkan emoji dari URL (butuh Manage Expressions).').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuildExpressions).addStringOption(o => o.setName('name').setDescription('Nama emoji').setRequired(true)).addStringOption(o => o.setName('url').setDescription('URL gambar PNG/JPG/GIF').setRequired(true)),
+  new SlashCommandBuilder().setName('role').setDescription('Mengatur role member.').setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).addSubcommand(s => s.setName('add').setDescription('Menambahkan role').addUserOption(o => o.setName('member').setDescription('Member').setRequired(true)).addRoleOption(o => o.setName('role').setDescription('Role').setRequired(true))).addSubcommand(s => s.setName('remove').setDescription('Menghapus role').addUserOption(o => o.setName('member').setDescription('Member').setRequired(true)).addRoleOption(o => o.setName('role').setDescription('Role').setRequired(true))),
   new SlashCommandBuilder().setName('timeout').setDescription('Memberi timeout pada member.').setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addIntegerOption(o => o.setName('minutes').setDescription('Durasi menit (1-40320)').setMinValue(1).setMaxValue(40320).setRequired(true)),
   new SlashCommandBuilder().setName('kick').setDescription('Mengeluarkan member.').setDefaultMemberPermissions(PermissionFlagsBits.KickMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addStringOption(o => o.setName('reason').setDescription('Alasan')),
   new SlashCommandBuilder().setName('ban').setDescription('Ban member.').setDefaultMemberPermissions(PermissionFlagsBits.BanMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addStringOption(o => o.setName('reason').setDescription('Alasan')),
