@@ -26,6 +26,17 @@ const inviteStats = new Map();
 const joinWindows = new Map();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 const starboardedMessages = new Set();
+function canActOnMember(interaction, target) {
+  if (!interaction.guild || !target) return false;
+  if (target.id === interaction.guild.ownerId) return interaction.user.id === interaction.guild.ownerId;
+  if (interaction.user.id === interaction.guild.ownerId || interaction.member?.permissions?.has('Administrator')) return true;
+  return interaction.member?.roles?.highest?.position > target.roles.highest.position;
+}
+function canManageRole(interaction, role) {
+  if (!interaction.guild || role?.managed) return false;
+  if (interaction.user.id === interaction.guild.ownerId || interaction.member?.permissions?.has('Administrator')) return role.position < interaction.guild.members.me.roles.highest.position;
+  return role.position < interaction.member.roles.highest.position && role.position < interaction.guild.members.me.roles.highest.position;
+}
 
 client.once(Events.ClientReady, async readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
@@ -310,7 +321,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'role') {
       const target = interaction.options.getMember('member', true); const role = interaction.options.getRole('role', true); const action = interaction.options.getSubcommand();
-      if (role.managed || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Role itu dikelola integrasi atau berada di atas role bot.', ephemeral: true }); return; }
+      if (!canActOnMember(interaction, target) || !canManageRole(interaction, role)) { await interaction.reply({ content: 'Hierarki role Discord tidak mengizinkan tindakan ini.', ephemeral: true }); return; }
       if (action === 'add') await target.roles.add(role, `Requested by ${interaction.user.tag}`); else await target.roles.remove(role, `Requested by ${interaction.user.tag}`);
       writeAudit(interaction.guildId, `role_${action}`, interaction.user.id, target.id, role.name);
       await interaction.reply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.`);
@@ -319,7 +330,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'selfrole') {
       const role = interaction.options.getRole('role', true); const member = interaction.member;
       if (!/^self[-:]/i.test(role.name)) { await interaction.reply({ content: 'Role self-service harus diberi nama dengan awalan `self-` atau `self:`.', ephemeral: true }); return; }
-      if (role.managed || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Role tidak bisa dikelola bot.', ephemeral: true }); return; }
+      if (!canManageRole(interaction, role)) { await interaction.reply({ content: 'Role tidak bisa dikelola berdasarkan hierarki Discord.', ephemeral: true }); return; }
       if (member.roles.cache.has(role.id)) { await member.roles.remove(role, 'Self-role removal'); await interaction.reply({ content: `✅ Role **${role.name}** dihapus.`, ephemeral: true }); }
       else { await member.roles.add(role, 'Self-role assignment'); await interaction.reply({ content: `✅ Role **${role.name}** ditambahkan.`, ephemeral: true }); }
       return;
@@ -380,6 +391,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'warn') {
       const member = interaction.options.getMember('member');
+      if (!canActOnMember(interaction, member)) { await interaction.reply({ content: 'Hierarki role Discord tidak mengizinkan peringatan untuk member ini.', ephemeral: true }); return; }
       const reason = interaction.options.getString('reason', true); const warnings = addWarning(interaction.guildId, member.id, interaction.user.id, reason);
       writeAudit(interaction.guildId, 'warn', interaction.user.id, member.id, reason);
       await interaction.reply(`⚠️ ${member} mendapat peringatan. Total: **${warnings.length}**.`);
