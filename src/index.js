@@ -7,7 +7,9 @@ import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages] });
+const spamWindows = new Map();
+const moderationCooldown = new Map();
 
 client.once(Events.ClientReady, readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
@@ -25,6 +27,24 @@ client.on(Events.GuildMemberRemove, async member => {
   const channel = member.guild.systemChannel;
   if (!channel?.isTextBased()) return;
   await channel.send(`Sampai jumpa **${member.user.username}**. Terima kasih sudah menjadi bagian dari komunitas.`).catch(error => console.error('goodbye_error', error));
+});
+
+client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
+  const before = new Set(oldMember.roles.cache.keys()); const after = new Set(newMember.roles.cache.keys());
+  const added = [...after].filter(id => !before.has(id)); const removed = [...before].filter(id => !after.has(id));
+  if (added.length || removed.length) writeAudit(newMember.guild.id, 'role_change', newMember.client.user.id, newMember.id, `added:${added.join(',')} removed:${removed.join(',')}`);
+});
+
+client.on(Events.MessageCreate, async message => {
+  if (!message.guild || message.author.bot || !message.member) return;
+  const key = `${message.guild.id}:${message.author.id}`; const now = Date.now();
+  const recent = (spamWindows.get(key) ?? []).filter(time => now - time < 10_000); recent.push(now); spamWindows.set(key, recent);
+  const massMention = message.mentions.users.size >= 5 || message.mentions.everyone;
+  if ((recent.length >= 7 || massMention) && !moderationCooldown.has(key) && message.member.moderatable) {
+    moderationCooldown.set(key, now); setTimeout(() => moderationCooldown.delete(key), 60_000);
+    await message.member.timeout(60_000, massMention ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst').catch(() => {});
+    writeAudit(message.guild.id, massMention ? 'auto_mass_mention' : 'auto_spam', client.user.id, message.author.id, '60 second timeout');
+  }
 });
 
 client.on(Events.InteractionCreate, async interaction => {
