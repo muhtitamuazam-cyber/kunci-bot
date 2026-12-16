@@ -9,7 +9,7 @@ export const commands = [
     .setDescription('Memeriksa koneksi KUNCI BOT.'),
   new SlashCommandBuilder()
     .setName('ask')
-    .setDescription('Ajukan pertanyaan kepada asisten KUNCI (AI belum dikonfigurasi).')
+    .setDescription('Ajukan pertanyaan kepada asisten AI KUNCI.')
     .addStringOption(option => option
       .setName('question')
       .setDescription('Pertanyaan kamu')
