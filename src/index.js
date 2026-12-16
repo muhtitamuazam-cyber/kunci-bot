@@ -1,0 +1,181 @@
+import 'dotenv/config';
+import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { account, claim, gainXp, leaderboard } from './economy.js';
+import { askOpenRouter } from './ai.js';
+import { addWarning, getWarnings } from './moderation.js';
+
+const token = process.env.DISCORD_TOKEN;
+if (!token) throw new Error('DISCORD_TOKEN is required.');
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+
+client.once(Events.ClientReady, readyClient => {
+  console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
+});
+
+client.on(Events.GuildMemberAdd, async member => {
+  const channel = member.guild.systemChannel;
+  if (!channel?.isTextBased()) return;
+  await channel.send(`Selamat datang ${member} di **${member.guild.name}**! Gunakan /help untuk melihat fitur KUNCI BOT.`).catch(error => console.error('welcome_error', error));
+});
+
+client.on(Events.GuildMemberRemove, async member => {
+  const channel = member.guild.systemChannel;
+  if (!channel?.isTextBased()) return;
+  await channel.send(`Sampai jumpa **${member.user.username}**. Terima kasih sudah menjadi bagian dari komunitas.`).catch(error => console.error('goodbye_error', error));
+});
+
+client.on(Events.InteractionCreate, async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+  try {
+    if (interaction.guildId && !['rank', 'leaderboard'].includes(interaction.commandName)) gainXp(interaction.user.id);
+    if (interaction.commandName === 'ping') {
+      await interaction.reply(`Pong! ${client.ws.ping}ms`);
+      return;
+    }
+    if (interaction.commandName === 'help') {
+      await interaction.reply('KUNCI BOT siap. Gunakan `/ping` untuk cek koneksi.');
+      return;
+    }
+    if (interaction.commandName === 'ask') {
+      await interaction.deferReply();
+      try {
+        const result = await askOpenRouter(interaction.options.getString('question', true));
+        await interaction.editReply(result.configured ? result.text : 'OpenRouter belum dikonfigurasi. Isi OPENROUTER_API_KEY di environment bot.');
+      } catch (error) {
+        console.error('openrouter_error', error);
+        await interaction.editReply('AI sedang tidak tersedia. Coba lagi nanti.');
+      }
+      return;
+    }
+    if (['chat', 'translate', 'summarize', 'explain'].includes(interaction.commandName)) {
+      await interaction.deferReply();
+      const name = interaction.commandName;
+      const input = name === 'translate'
+        ? `Terjemahkan ke ${interaction.options.getString('language', true)}:\n${interaction.options.getString('text', true)}`
+        : name === 'summarize'
+          ? `Ringkas teks berikut dalam poin-poin singkat:\n${interaction.options.getString('text', true)}`
+          : name === 'explain'
+            ? `Jelaskan topik berikut untuk pemula dengan contoh:\n${interaction.options.getString('topic', true)}`
+            : interaction.options.getString('message', true);
+      try {
+        const result = await askOpenRouter(input);
+        await interaction.editReply(result.configured ? result.text : 'OpenRouter belum dikonfigurasi.');
+      } catch (error) {
+        console.error('openrouter_error', error);
+        await interaction.editReply('AI sedang tidak tersedia. Coba lagi nanti.');
+      }
+      return;
+    }
+    if (interaction.commandName === 'serverinfo') {
+      if (!interaction.guild) {
+        await interaction.reply({ content: 'Command ini hanya tersedia di server.', ephemeral: true });
+        return;
+      }
+      await interaction.reply({
+        content: `**${interaction.guild.name}**\nMember: ${interaction.guild.memberCount}\nID: ${interaction.guild.id}`,
+      });
+      return;
+    }
+    if (interaction.commandName === 'userinfo') {
+      const member = interaction.options.getMember('member') ?? interaction.member;
+      const user = member?.user ?? interaction.user;
+      await interaction.reply(`**${user.tag}**\nID: ${user.id}\nAkun dibuat: <t:${Math.floor(user.createdTimestamp / 1000)}:D>`);
+      return;
+    }
+    if (interaction.commandName === 'avatar') {
+      const user = interaction.options.getUser('member') ?? interaction.user;
+      await interaction.reply(user.displayAvatarURL({ size: 1024, extension: 'png' }));
+      return;
+    }
+    if (interaction.commandName === 'balance') {
+      await interaction.reply(`💰 **${interaction.user.username}**: ${account(interaction.user.id).coins} KUNCI Coin`);
+      return;
+    }
+    if (interaction.commandName === 'rank') {
+      const user = account(interaction.user.id);
+      await interaction.reply(`🏆 **${interaction.user.username}** — Level **${user.level}**, XP **${user.xp}/ ${(user.level) * 100}**`);
+      return;
+    }
+    if (interaction.commandName === 'leaderboard') {
+      const rows = leaderboard();
+      await interaction.reply(rows.length ? rows.map(([id, u], i) => `${i + 1}. <@${id}> — Level ${u.level ?? 1} (${u.xp ?? 0} XP)`).join('\n') : 'Leaderboard masih kosong.');
+      return;
+    }
+    if (interaction.commandName === 'inventory') {
+      await interaction.reply({ content: '🎒 Inventory kamu masih kosong.', ephemeral: true });
+      return;
+    }
+    if (interaction.commandName === 'emojilist') {
+      const emojis = [...interaction.guild?.emojis.cache.values() ?? []];
+      await interaction.reply(emojis.length ? emojis.map(e => `${e} (${e.name})`).join(' ').slice(0, 1900) : 'Belum ada emoji custom di server ini.');
+      return;
+    }
+    if (interaction.commandName === 'randomemoji') {
+      const emojis = [...interaction.guild?.emojis.cache.values() ?? []];
+      await interaction.reply(emojis.length ? `${emojis[Math.floor(Math.random() * emojis.length)]}` : 'Belum ada emoji custom di server ini.');
+      return;
+    }
+    if (interaction.commandName === 'randomsticker') {
+      const stickers = [...interaction.guild?.stickers.cache.values() ?? []];
+      await interaction.reply(stickers.length ? stickers[Math.floor(Math.random() * stickers.length)].url : 'Belum ada sticker server yang tersedia.');
+      return;
+    }
+    if (['timeout', 'kick', 'ban'].includes(interaction.commandName)) {
+      const target = interaction.options.getMember('member');
+      if (!target?.moderatable && interaction.commandName === 'timeout') { await interaction.reply({ content: 'Target tidak bisa diberi timeout oleh bot.', ephemeral: true }); return; }
+      if (!target?.kickable && interaction.commandName === 'kick') { await interaction.reply({ content: 'Target tidak bisa di-kick oleh bot.', ephemeral: true }); return; }
+      if (!target?.bannable && interaction.commandName === 'ban') { await interaction.reply({ content: 'Target tidak bisa di-ban oleh bot.', ephemeral: true }); return; }
+      const reason = interaction.options.getString('reason') || `Moderated by ${interaction.user.tag}`;
+      if (interaction.commandName === 'timeout') await target.timeout(interaction.options.getInteger('minutes', true) * 60_000, reason);
+      if (interaction.commandName === 'kick') await target.kick(reason);
+      if (interaction.commandName === 'ban') await target.ban({ reason });
+      await interaction.reply(`✅ ${target.user.tag} berhasil diproses: **${interaction.commandName}**.`);
+      return;
+    }
+    if (interaction.commandName === 'warn') {
+      const member = interaction.options.getMember('member');
+      const warnings = addWarning(interaction.guildId, member.id, interaction.user.id, interaction.options.getString('reason', true));
+      await interaction.reply(`⚠️ ${member} mendapat peringatan. Total: **${warnings.length}**.`);
+      return;
+    }
+    if (interaction.commandName === 'warnings') {
+      const member = interaction.options.getMember('member'); const warnings = getWarnings(interaction.guildId, member.id);
+      await interaction.reply(warnings.length ? warnings.map((w, i) => `${i + 1}. ${w.reason} — <t:${Math.floor(new Date(w.at).getTime() / 1000)}:R>`).join('\n') : `${member} belum memiliki peringatan.`);
+      return;
+    }
+    if (interaction.commandName === 'poll') {
+      const message = await interaction.reply({ content: `📊 **Polling oleh ${interaction.user}**\n${interaction.options.getString('question', true)}\n\n👍 Ya   👎 Tidak`, fetchReply: true });
+      await message.react('👍'); await message.react('👎');
+      return;
+    }
+    if (interaction.commandName === 'suggest') {
+      await interaction.reply(`💡 **Saran dari ${interaction.user}**\n${interaction.options.getString('idea', true)}`);
+      return;
+    }
+    if (interaction.commandName === 'remind') {
+      const minutes = interaction.options.getInteger('minutes', true);
+      const message = interaction.options.getString('message', true);
+      await interaction.reply({ content: `⏰ Pengingat disetel ${minutes} menit dari sekarang.`, ephemeral: true });
+      setTimeout(() => interaction.followUp({ content: `⏰ Pengingat untuk ${interaction.user}: ${message}` }).catch(error => console.error('reminder_error', error)), minutes * 60_000);
+      return;
+    }
+    if (interaction.commandName === 'daily' || interaction.commandName === 'work') {
+      const type = interaction.commandName;
+      const result = claim(interaction.user.id, type, type === 'daily' ? 100 : 50);
+      if (!result.ok) {
+        await interaction.reply({ content: `⏳ Coba lagi dalam ${Math.ceil(result.wait / 3_600_000)} jam.`, ephemeral: true });
+        return;
+      }
+      await interaction.reply(`✅ Kamu mendapat **${result.amount} KUNCI Coin**. Saldo: **${result.coins}**.`);
+    }
+  } catch (error) {
+    console.error('interaction_error', error);
+    const response = { content: 'Terjadi kesalahan saat memproses command.', ephemeral: true };
+    if (interaction.replied || interaction.deferred) await interaction.followUp(response);
+    else await interaction.reply(response);
+  }
+});
+
+process.on('unhandledRejection', error => console.error('unhandled_rejection', error));
+client.login(token);

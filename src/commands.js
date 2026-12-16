@@ -1,0 +1,53 @@
+import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
+
+export const commands = [
+  new SlashCommandBuilder()
+    .setName('help')
+    .setDescription('Menampilkan bantuan KUNCI BOT.'),
+  new SlashCommandBuilder()
+    .setName('ping')
+    .setDescription('Memeriksa koneksi KUNCI BOT.'),
+  new SlashCommandBuilder()
+    .setName('ask')
+    .setDescription('Ajukan pertanyaan kepada asisten KUNCI (AI belum dikonfigurasi).')
+    .addStringOption(option => option
+      .setName('question')
+      .setDescription('Pertanyaan kamu')
+      .setRequired(true)),
+  new SlashCommandBuilder().setName('chat').setDescription('Chat dengan AI KUNCI.').addStringOption(o => o.setName('message').setDescription('Pesan').setRequired(true)),
+  new SlashCommandBuilder().setName('translate').setDescription('Terjemahkan teks.').addStringOption(o => o.setName('text').setDescription('Teks').setRequired(true)).addStringOption(o => o.setName('language').setDescription('Bahasa tujuan').setRequired(true)),
+  new SlashCommandBuilder().setName('summarize').setDescription('Ringkas teks.').addStringOption(o => o.setName('text').setDescription('Teks').setRequired(true)),
+  new SlashCommandBuilder().setName('explain').setDescription('Jelaskan topik.').addStringOption(o => o.setName('topic').setDescription('Topik').setRequired(true)),
+  new SlashCommandBuilder()
+    .setName('serverinfo')
+    .setDescription('Menampilkan informasi server saat ini.'),
+  new SlashCommandBuilder()
+    .setName('userinfo')
+    .setDescription('Menampilkan informasi member.')
+    .addUserOption(option => option
+      .setName('member')
+      .setDescription('Member yang ingin dilihat')),
+  new SlashCommandBuilder()
+    .setName('avatar')
+    .setDescription('Menampilkan avatar member.')
+    .addUserOption(option => option
+      .setName('member')
+      .setDescription('Member yang avatarnya ingin dilihat')),
+  new SlashCommandBuilder().setName('balance').setDescription('Melihat saldo KUNCI Coin.'),
+  new SlashCommandBuilder().setName('daily').setDescription('Mengambil bonus harian.'),
+  new SlashCommandBuilder().setName('work').setDescription('Bekerja untuk mendapatkan KUNCI Coin.'),
+  new SlashCommandBuilder().setName('inventory').setDescription('Melihat inventory kamu.'),
+  new SlashCommandBuilder().setName('emojilist').setDescription('Melihat emoji custom server.'),
+  new SlashCommandBuilder().setName('randomemoji').setDescription('Mengirim emoji custom acak.'),
+  new SlashCommandBuilder().setName('randomsticker').setDescription('Mengirim sticker server acak.'),
+  new SlashCommandBuilder().setName('timeout').setDescription('Memberi timeout pada member.').setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addIntegerOption(o => o.setName('minutes').setDescription('Durasi menit (1-40320)').setMinValue(1).setMaxValue(40320).setRequired(true)),
+  new SlashCommandBuilder().setName('kick').setDescription('Mengeluarkan member.').setDefaultMemberPermissions(PermissionFlagsBits.KickMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addStringOption(o => o.setName('reason').setDescription('Alasan')),
+  new SlashCommandBuilder().setName('ban').setDescription('Ban member.').setDefaultMemberPermissions(PermissionFlagsBits.BanMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addStringOption(o => o.setName('reason').setDescription('Alasan')),
+  new SlashCommandBuilder().setName('poll').setDescription('Membuat polling ya/tidak.').addStringOption(o => o.setName('question').setDescription('Pertanyaan polling').setRequired(true)),
+  new SlashCommandBuilder().setName('suggest').setDescription('Mengirim saran ke channel ini.').addStringOption(o => o.setName('idea').setDescription('Saran kamu').setRequired(true)),
+  new SlashCommandBuilder().setName('remind').setDescription('Membuat pengingat pribadi.').addIntegerOption(o => o.setName('minutes').setDescription('Menit (1-1440)').setMinValue(1).setMaxValue(1440).setRequired(true)).addStringOption(o => o.setName('message').setDescription('Isi pengingat').setRequired(true)),
+  new SlashCommandBuilder().setName('rank').setDescription('Melihat level dan XP kamu.'),
+  new SlashCommandBuilder().setName('leaderboard').setDescription('Melihat leaderboard XP lokal.'),
+  new SlashCommandBuilder().setName('warn').setDescription('Memberi peringatan kepada member.').setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addStringOption(o => o.setName('reason').setDescription('Alasan').setRequired(true)),
+  new SlashCommandBuilder().setName('warnings').setDescription('Melihat peringatan member.').setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)),
+].map(command => command.toJSON());
