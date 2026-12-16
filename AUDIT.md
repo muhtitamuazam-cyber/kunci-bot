@@ -26,7 +26,7 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Manual economy acceptance test juga berhasil: `/balance` di `#peraturan` mengembalikan `0 KUNCI Coin` untuk akun penguji tanpa error.
 - Application ID tetap `1545636382318272552`.
 - Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia.
-- Dependency install, syntax check, dan 16 automated tests berhasil; audit dependency terbaru 0 vulnerability.
+- Dependency install, syntax check, dan 17 automated tests berhasil; audit dependency terbaru 0 vulnerability.
 
 ## Missing features
 
@@ -37,7 +37,7 @@ Belum terverifikasi: OAuth2 dashboard publik (kode sudah tersedia tetapi client 
 - Token baru sudah dibuat di Discord Developer Portal, tetapi belum disimpan ke secret manager atau `.env` persisten.
 - Token tidak boleh dimasukkan ke source control, chat, log, atau laporan.
 - Hosting free memiliki expiry/resource limit; backup HOKAS premium belum aktif.
-- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, serta endpoint dashboard terproteksi. Runtime publik terakhir sudah menjalankan commit `067f31a`.
+- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, serta endpoint dashboard terproteksi. Runtime publik terakhir sudah menjalankan commit `6df8269`.
 
 ## Implementation plan
 
