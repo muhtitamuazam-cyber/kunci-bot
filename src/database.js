@@ -21,6 +21,11 @@ function connectionString() {
       if (url.username === 'postgres') url.username = `postgres.${match[1]}`;
       return url.toString();
     }
+    // pg's connection-string parser can override the explicit SSL options
+    // below when sslmode=require is present; keep TLS enabled by the Pool
+    // config while allowing Supabase's certificate chain in this runtime.
+    url.searchParams.delete('sslmode');
+    return url.toString();
   } catch { /* fall back to the supplied connection string */ }
   return raw;
 }
