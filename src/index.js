@@ -198,6 +198,14 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.reply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.`);
       return;
     }
+    if (interaction.commandName === 'selfrole') {
+      const role = interaction.options.getRole('role', true); const member = interaction.member;
+      if (!/^self[-:]/i.test(role.name)) { await interaction.reply({ content: 'Role self-service harus diberi nama dengan awalan `self-` atau `self:`.', ephemeral: true }); return; }
+      if (role.managed || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Role tidak bisa dikelola bot.', ephemeral: true }); return; }
+      if (member.roles.cache.has(role.id)) { await member.roles.remove(role, 'Self-role removal'); await interaction.reply({ content: `✅ Role **${role.name}** dihapus.`, ephemeral: true }); }
+      else { await member.roles.add(role, 'Self-role assignment'); await interaction.reply({ content: `✅ Role **${role.name}** ditambahkan.`, ephemeral: true }); }
+      return;
+    }
     if (interaction.commandName === 'lfg') {
       const sub = interaction.options.getSubcommand();
       if (sub === 'create') { const row = createLfg(interaction.guildId, interaction.user.id, interaction.options.getString('game', true), interaction.options.getString('details', true)); await interaction.reply(`🎮 LFG dibuat untuk **${row.game}**: ${row.details}`); }
