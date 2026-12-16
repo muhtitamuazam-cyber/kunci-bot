@@ -9,6 +9,7 @@ import { birthdays, createReport, reports, setBirthday } from './social.js';
 import { clearAutoRole, clearStarboardChannel, clearVerificationRole, getAutoRole, getStarboardChannel, getVerificationRole, setAutoRole, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 import { runMigrations } from './migrations.js';
+import { findCommonsGif } from './media.js';
 import './dashboard.js';
 
 runMigrations();
@@ -26,15 +27,6 @@ const inviteStats = new Map();
 const joinWindows = new Map();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 const starboardedMessages = new Set();
-async function findCommonsGif(query) {
-  const search = new URL('https://commons.wikimedia.org/w/api.php');
-  search.search = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: `${query} filetype:gif`, gsrnamespace: '6', gsrlimit: '8', prop: 'imageinfo', iiprop: 'url|mime', iiurlwidth: '480', format: 'json', origin: '*' });
-  const response = await fetch(search, { headers: { 'User-Agent': 'KUNCI-BOT/1.0 (Discord community bot)' }, signal: AbortSignal.timeout(8_000) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.error) return null;
-  const rows = Object.values(data.query?.pages ?? {}).filter(page => page.imageinfo?.[0]?.mime === 'image/gif');
-  return rows[Math.floor(Math.random() * rows.length)]?.imageinfo?.[0]?.thumburl || rows[0]?.imageinfo?.[0]?.url || null;
-}
 function canActOnMember(interaction, target) {
   if (!interaction.guild || !target) return false;
   if (target.id === interaction.guild.ownerId) return interaction.user.id === interaction.guild.ownerId;

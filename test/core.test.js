@@ -9,6 +9,7 @@ import { addReminder, pendingReminders, removeReminder } from '../src/reminders.
 import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
+import { findCommonsGif } from '../src/media.js';
 import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
@@ -129,6 +130,13 @@ test('AI grounds explicit community identity answers in the knowledge base', asy
     if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = previous;
   }
+});
+
+test('keyless GIF fallback returns only validated GIF media URLs', async () => {
+  const fetchImpl = async () => ({ ok: true, json: async () => ({ query: { pages: { 1: { imageinfo: [{ mime: 'image/gif', thumburl: 'https://upload.wikimedia.org/test.gif' }] } } } }) });
+  assert.equal(await findCommonsGif('funny', fetchImpl), 'https://upload.wikimedia.org/test.gif');
+  const errorFetch = async () => ({ ok: true, json: async () => ({ error: { code: 'temporary' } }) });
+  assert.equal(await findCommonsGif('funny', errorFetch), null);
 });
 
 test('every registered slash command has an interaction handler reference', () => {
