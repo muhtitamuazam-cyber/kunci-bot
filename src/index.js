@@ -9,6 +9,7 @@ import { birthdays, createReport, reports, setBirthday } from './social.js';
 import { clearAutoRole, clearStarboardChannel, clearVerificationRole, getAutoRole, getStarboardChannel, getVerificationRole, setAutoRole, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 import { runMigrations } from './migrations.js';
+import './dashboard.js';
 
 runMigrations();
 
