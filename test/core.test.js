@@ -7,7 +7,7 @@ import { createTournament, listTournaments, randomTeams, registerTournament } fr
 import { createReport, reports, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
-import { runMigrations } from '../src/migrations.js';
+import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { retrieveKnowledge } from '../src/ai.js';
 import fs from 'node:fs';
 
@@ -94,6 +94,12 @@ test('schema migration is idempotent and versioned', () => {
   const second = runMigrations();
   assert.equal(first.version, 1);
   assert.equal(second.version, 1);
+});
+
+test('backup snapshot captures persisted JSON data', () => {
+  const files = createBackupSnapshot();
+  assert.ok(files.length > 0);
+  assert.ok(files.every(file => fs.existsSync(file)));
 });
 
 test('moderation and configuration commands declare permissions', () => {
