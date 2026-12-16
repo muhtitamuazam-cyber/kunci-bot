@@ -230,6 +230,12 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.reply(teams.map((team, index) => `**Tim ${index + 1}:** ${team.map(id => `<@${id}>`).join(' ')}`).join('\n'));
       return;
     }
+    if (interaction.commandName === 'giveaway') {
+      const minutes = interaction.options.getInteger('minutes', true); const prize = interaction.options.getString('prize', true);
+      const message = await interaction.reply({ content: `🎉 **Giveaway!**\nHadiah: **${prize}**\nReact 🎉 untuk ikut. Berakhir dalam ${minutes} menit.`, fetchReply: true }); await message.react('🎉');
+      setTimeout(async () => { const refreshed = await interaction.channel.messages.fetch(message.id).catch(() => null); const users = refreshed?.reactions.cache.get('🎉')?.users; const participants = users ? [...(await users.fetch()).filter(user => !user.bot).values()] : []; const winner = participants[Math.floor(Math.random() * participants.length)]; await interaction.channel.send(winner ? `🏆 Selamat ${winner}! Kamu memenangkan **${prize}**.` : `Giveaway **${prize}** berakhir tanpa peserta.`).catch(() => {}); }, minutes * 60_000);
+      return;
+    }
     if (['timeout', 'kick', 'ban'].includes(interaction.commandName)) {
       const target = interaction.options.getMember('member');
       if (!target?.moderatable && interaction.commandName === 'timeout') { await interaction.reply({ content: 'Target tidak bisa diberi timeout oleh bot.', ephemeral: true }); return; }
