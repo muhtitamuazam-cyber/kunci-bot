@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
 import { shop, transfer, account } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
-import { randomTeams } from '../src/gaming.js';
+import { createTournament, listTournaments, randomTeams, registerTournament } from '../src/gaming.js';
 import { createReport, reports, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 
@@ -37,6 +37,14 @@ test('warnings persist by guild and member', () => {
 test('random teams preserve every unique member', () => {
   const teams = randomTeams(['a', 'b', 'c', 'd', 'a'], 2).flat();
   assert.deepEqual(new Set(teams), new Set(['a', 'b', 'c', 'd']));
+});
+
+test('tournament creation and registration persist', () => {
+  const guild = `tournament-guild-${Date.now()}`;
+  const row = createTournament(guild, 'staff', 'KUNCI Cup', 'MGL', '2026-12-31');
+  assert.equal(listTournaments(guild)[0].id, row.id);
+  assert.equal(registerTournament(guild, row.id, 'player').ok, true);
+  assert.deepEqual(listTournaments(guild)[0].participants, ['player']);
 });
 
 test('birthday and reports persist', () => {

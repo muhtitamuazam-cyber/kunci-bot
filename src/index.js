@@ -4,7 +4,7 @@ import { commands } from './commands.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer } from './economy.js';
 import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
-import { createEvent, createLfg, listEvents, listLfg, randomTeams } from './gaming.js';
+import { createEvent, createLfg, createTournament, listEvents, listLfg, listTournaments, randomTeams, registerTournament } from './gaming.js';
 import { birthdays, createReport, reports, setBirthday } from './social.js';
 import { clearAutoRole, getAutoRole, setAutoRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
@@ -181,6 +181,12 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.reply(user.displayAvatarURL({ size: 1024, extension: 'png' }));
       return;
     }
+    if (interaction.commandName === 'banner') {
+      const user = interaction.options.getUser('member') ?? interaction.user;
+      const fetched = await client.users.fetch(user.id, { force: true });
+      await interaction.reply(fetched.bannerURL({ size: 1024, extension: 'png' }) ?? `Member ${fetched.tag} belum memiliki banner profil.`);
+      return;
+    }
     if (interaction.commandName === 'meme') {
       await interaction.deferReply();
       const response = await fetch('https://meme-api.com/gimme', { signal: AbortSignal.timeout(10_000) });
@@ -300,6 +306,18 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'randomteam') {
       const ids = interaction.options.getString('members', true).split(/\s+/).map(value => value.replace(/[<@!>]/g, '')).filter(Boolean); const teams = randomTeams(ids, interaction.options.getInteger('size', true));
       await interaction.reply(teams.map((team, index) => `**Tim ${index + 1}:** ${team.map(id => `<@${id}>`).join(' ')}`).join('\n'));
+      return;
+    }
+    if (interaction.commandName === 'tournament') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'create') {
+        const row = createTournament(interaction.guildId, interaction.user.id, interaction.options.getString('name', true), interaction.options.getString('game', true), interaction.options.getString('time', true));
+        await interaction.reply(`🏆 Turnamen dibuat: **${row.name}** (${row.game})\nID: \`${row.id}\`\nWaktu: ${row.at}`);
+      } else if (sub === 'list') {
+        const rows = listTournaments(interaction.guildId); await interaction.reply(rows.length ? rows.map(row => `🏆 **${row.name}** — ${row.game} — ID \`${row.id}\` — ${row.participants.length} peserta`).join('\n') : 'Belum ada turnamen.');
+      } else {
+        const result = registerTournament(interaction.guildId, interaction.options.getString('id', true), interaction.user.id); await interaction.reply(result.ok ? `✅ Kamu terdaftar di **${result.row.name}**.` : 'ID turnamen tidak ditemukan.');
+      }
       return;
     }
     if (interaction.commandName === 'giveaway') {
