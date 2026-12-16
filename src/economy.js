@@ -59,3 +59,14 @@ export function achievements(userId) {
   if ((user.coins ?? 0) >= 1000) badges.push('coin-collector');
   return badges;
 }
+export function mission(userId) {
+  const data = load(); data[userId] ??= { coins: 0, lastDaily: 0, lastWork: 0, xp: 0, level: 1 };
+  const today = new Date().toISOString().slice(0, 10); data[userId].mission ??= { date: '', claimed: false };
+  if (data[userId].mission.date !== today) { data[userId].mission = { date: today, claimed: false }; save(data); }
+  return data[userId].mission;
+}
+export function claimMission(userId) {
+  const current = mission(userId); if (current.claimed) return { ok: false };
+  const data = load(); data[userId].mission.claimed = true; data[userId].coins = (data[userId].coins ?? 0) + 75; data[userId].xp = (data[userId].xp ?? 0) + 25; data[userId].level = Math.floor(data[userId].xp / 100) + 1; save(data);
+  return { ok: true, coins: data[userId].coins, xp: data[userId].xp };
+}

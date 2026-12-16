@@ -31,6 +31,7 @@ export const commands = [
   new SlashCommandBuilder().setName('memberstats').setDescription('Melihat statistik member server.').addUserOption(o => o.setName('member').setDescription('Member')),
   new SlashCommandBuilder().setName('serverstats').setDescription('Melihat statistik server.'),
   new SlashCommandBuilder().setName('achievements').setDescription('Melihat achievement kamu.'),
+  new SlashCommandBuilder().setName('mission').setDescription('Lihat atau klaim daily mission.').addSubcommand(s => s.setName('status').setDescription('Lihat status misi')).addSubcommand(s => s.setName('claim').setDescription('Klaim reward misi harian')),
   new SlashCommandBuilder()
     .setName('avatar')
     .setDescription('Menampilkan avatar member.')

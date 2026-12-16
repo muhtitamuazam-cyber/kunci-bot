@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
-import { achievements, account, buy, claim, gainXp, inventory, leaderboard, shop, transfer } from './economy.js';
+import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer } from './economy.js';
 import { askOpenRouter } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { createEvent, createLfg, listEvents, listLfg, randomTeams } from './gaming.js';
@@ -123,6 +123,12 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'achievements') {
       const badges = achievements(interaction.user.id); await interaction.reply(badges.length ? `🏅 Achievement: ${badges.join(', ')}` : 'Belum ada achievement. Capai XP atau kumpulkan coin untuk mendapat badge.');
+      return;
+    }
+    if (interaction.commandName === 'mission') {
+      const result = interaction.options.getSubcommand() === 'claim' ? claimMission(interaction.user.id) : null;
+      if (result) await interaction.reply(result.ok ? `✅ Mission selesai: +75 coin dan +25 XP. Saldo: ${result.coins}.` : '⏳ Mission hari ini sudah diklaim.');
+      else { const state = mission(interaction.user.id); await interaction.reply(`🎯 Daily mission: gunakan command KUNCI BOT hari ini. Status: **${state.claimed ? 'selesai' : 'tersedia'}**\nReward: 75 coin + 25 XP.`); }
       return;
     }
     if (interaction.commandName === 'avatar') {
