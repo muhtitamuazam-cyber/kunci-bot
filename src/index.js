@@ -285,6 +285,16 @@ client.on(Events.InteractionCreate, async interaction => {
       const rows = reports(interaction.guildId).filter(row => row.status === 'open').slice(-20); await interaction.reply({ content: rows.length ? rows.map(row => `#${row.id}: <@${row.subjectId}> — ${row.reason} (oleh <@${row.reporterId}>)`).join('\n') : 'Tidak ada laporan terbuka.', ephemeral: true });
       return;
     }
+    if (interaction.commandName === 'ticket') {
+      if (!interaction.guild) { await interaction.reply({ content: 'Ticket hanya bisa dibuat di server.', ephemeral: true }); return; }
+      if (interaction.options.getSubcommand() === 'close') {
+        if (!interaction.channel?.name.startsWith('ticket-')) { await interaction.reply({ content: 'Gunakan command ini di channel ticket.', ephemeral: true }); return; }
+        await interaction.reply('🔒 Ticket ditutup. Channel akan dihapus dalam 5 detik.'); setTimeout(() => interaction.channel.delete('Ticket closed').catch(() => {}), 5000); return;
+      }
+      if (!interaction.guild.members.me.permissions.has('ManageChannels')) { await interaction.reply({ content: 'Bot membutuhkan permission Manage Channels.', ephemeral: true }); return; }
+      const subject = interaction.options.getString('subject', true).toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 30); const channel = await interaction.guild.channels.create({ name: `ticket-${interaction.user.username}-${subject}`.slice(0, 95), type: 0, permissionOverwrites: [{ id: interaction.guild.id, deny: ['ViewChannel'] }, { id: interaction.user.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory'] }, { id: interaction.guild.members.me.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'ManageChannels'] }] });
+      writeAudit(interaction.guildId, 'ticket_create', interaction.user.id, interaction.user.id, channel.name); await interaction.reply({ content: `✅ Ticket dibuat: ${channel}`, ephemeral: true }); await channel.send(`Halo ${interaction.user}, staff akan membantu. Gunakan /ticket close setelah selesai.`); return;
+    }
     if (interaction.commandName === 'remind') {
       const minutes = interaction.options.getInteger('minutes', true);
       const message = interaction.options.getString('message', true);
