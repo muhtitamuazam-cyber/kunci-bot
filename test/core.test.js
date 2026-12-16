@@ -11,6 +11,7 @@ import { isAutomodExempt } from '../src/moderation-policy.js';
 import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
+import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif } from '../src/media.js';
 import { ticketPermissionOverwrites } from '../src/tickets.js';
 import fs from 'node:fs';
@@ -268,6 +269,28 @@ test('AI knowledge retrieval returns only relevant community context', () => {
 test('AI rejects invalid input before provider configuration lookup', async () => {
   await assert.rejects(() => askOpenRouter(''), /question is required/);
   await assert.rejects(() => askOpenRouter('x'.repeat(2_001)), /too long/);
+});
+
+test('AI provider records aggregate usage and redacted error codes', async () => {
+  const previous = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const before = getAiUsageMetrics();
+  try {
+    const success = await askOpenRouter('test usage metrics', null, { fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'jawaban tes' } }], usage: { prompt_tokens: 12, completion_tokens: 7 } }) }) });
+    assert.equal(success.text, 'jawaban tes');
+    await assert.rejects(() => askOpenRouter('test provider error', null, { fetchImpl: async () => ({ ok: false, status: 429, json: async () => ({ error: { message: 'sensitive upstream detail' } }) }) }), /OpenRouter HTTP 429/);
+    const after = getAiUsageMetrics();
+    assert.equal(after.requests, before.requests + 2);
+    assert.equal(after.succeeded, before.succeeded + 1);
+    assert.equal(after.failed, before.failed + 1);
+    assert.equal(after.promptTokens, before.promptTokens + 12);
+    assert.equal(after.completionTokens, before.completionTokens + 7);
+    assert.equal(after.lastErrorCode, 'http_429');
+    assert.equal(JSON.stringify(after).includes('sensitive upstream detail'), false);
+  } finally {
+    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previous;
+  }
 });
 
 test('AI grounds explicit community identity answers in the knowledge base', async () => {
