@@ -6,9 +6,28 @@ let state = { configured: databaseConfigured(), connected: false };
 
 export function databaseConfigured() { return Boolean(process.env.DATABASE_URL); }
 
+function connectionString() {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) return raw;
+  try {
+    const url = new URL(raw);
+    // Supabase direct database hosts may be IPv6-only from low-cost hosts.
+    // Prefer the transaction pooler while preserving the existing password.
+    const match = url.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/i);
+    const poolerHost = process.env.SUPABASE_POOLER_HOST || 'aws-1-eu-west-1.pooler.supabase.com';
+    if (match && poolerHost) {
+      url.hostname = poolerHost;
+      url.port = process.env.SUPABASE_POOLER_PORT || '6543';
+      if (url.username === 'postgres') url.username = `postgres.${match[1]}`;
+      return url.toString();
+    }
+  } catch { /* fall back to the supplied connection string */ }
+  return raw;
+}
+
 export async function initDatabase() {
   if (!databaseConfigured()) return state;
-  pool ??= new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 3 });
+  pool ??= new Pool({ connectionString: connectionString(), ssl: { rejectUnauthorized: false }, max: 3, connectionTimeoutMillis: 3000, idleTimeoutMillis: 10000, statement_timeout: 5000 });
   const client = await pool.connect();
   try {
     await client.query(`
