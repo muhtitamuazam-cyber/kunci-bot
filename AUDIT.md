@@ -1,6 +1,6 @@
 # KUNCI BOT — Existing Project Audit
 
-Tanggal audit: 2026-12-16  
+Tanggal audit: 2026-12-17
 Application ID: `1545636382318272552`
 
 ## Kesimpulan
@@ -14,7 +14,7 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Entry point: `src/index.js`.
 - Command registration: `src/register-commands.js`.
 - Command definitions: `src/commands.js`.
-- Database: JSON persistence existing dengan schema marker/migration dan backup otomatis (`src/migrations.js`); belum database SQL.
+- Database: primary PostgreSQL via `DATABASE_URL` is connected in the live runtime; feature stores use local JSON and can optionally snapshot to HOKAS MySQL.
 - Hosting/deployment: HOKAS server `kunci-bot`, startup `node src/index.js`, deployment berbasis GitHub.
 - Secrets: tidak ditulis ke source; runtime saat ini memakai token yang disalin ke environment process.
 
@@ -29,21 +29,23 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia. Source sekarang tidak mengaktifkan Message Content Intent secara default; `ENABLE_MESSAGE_CONTENT_INTENT=true` diperlukan secara eksplisit setelah approval portal.
 - Dependency install, syntax check, dan 20 automated tests berhasil; audit dependency terbaru 0 vulnerability. GitHub Actions CI menjalankan test, audit dependency, dan `git diff --check` pada push/PR.
 - Endpoint publik runtime terakhir: `/healthz` HTTP 200, `/api/status` HTTP 200, OpenRouter `configured: true`, OAuth `true`, knowledge base `true`; provider Tenor belum dikonfigurasi.
+- Latest production deployment is branch `codex/kunci-bot-upgrade-20261216`, commit `8695cd3`; HOKAS console reports the bot ready, 61 guild slash commands registered, and primary Database connected. `/api/commands` returns HTTP 200 with 61 commands.
+- MySQL JSON snapshots remain unconfigured; `/api/status` reports `jsonPersistence.configured: false` while the primary database reports `connected: true`.
 
 ## Missing features
 
-Belum terverifikasi: database SQL formal, full integration test suite, dan seluruh acceptance test manual di Discord. OAuth2 dashboard publik sudah terkonfigurasi dan endpoint status telah diverifikasi. `/gif` memiliki fallback keyless Wikimedia Commons yang tervalidasi; Tenor tetap opsional.
+Belum terverifikasi: seluruh acceptance test manual untuk welcome/roles, leveling/achievements, emoji, moderation, dashboard settings, dan persistence across restart. PostgreSQL primary is connected; optional MySQL JSON snapshots and Tenor are not configured. `/gif` has a keyless Wikimedia Commons fallback.
 
 ## Security and operational issues
 
-- Token baru sudah dibuat di Discord Developer Portal, tetapi belum disimpan ke secret manager atau `.env` persisten.
+- Discord token tersedia di environment hosting dan tidak disimpan di repository; secret manager terpisah tidak terverifikasi.
 - Token tidak boleh dimasukkan ke source control, chat, log, atau laporan.
 - Hosting free memiliki expiry/resource limit; backup HOKAS premium belum aktif.
-- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, rate limit per client, serta endpoint dashboard terproteksi. HOKAS saat ini menunjuk branch `main` dan melaporkan deployment commit `ea3bed9`; endpoint publik `/healthz` dan `/api/status` sudah diverifikasi setelah deployment. Field `buildSha` runtime tetap `unknown` karena HOKAS belum menyediakan environment variable `BUILD_SHA` pada konfigurasi yang terlihat. Tindakan timeout/kick/ban memakai pengecekan hierarki role dan audit log.
+- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, rate limit per client, serta endpoint dashboard terproteksi. HOKAS currently deploys commit `8695cd3` from the upgrade branch; live health/status/command endpoints return HTTP 200. HOKAS timer shows about 26 hours remaining and requests a quick verification to extend service time. Field `buildSha` runtime is not independently confirmed. Timeout/kick/ban actions use role hierarchy checks and audit log.
 
 ## Implementation plan
 
-1. Amankan konfigurasi runtime dengan secret manager atau `.env` lokal yang diisi pemilik.
+1. Pertahankan credential hanya pada environment hosting; verifikasi kebijakan penyimpanan/rotasinya di provider.
 2. Tambahkan database persisten dan migration sebelum fitur ekonomi, XP, memory, atau logging.
 3. Implementasikan command core secara modular dengan permission checks, rate limits, dan tests.
 4. Tambahkan provider AI dan knowledge base yang sumbernya disetujui komunitas; tanpa itu AI harus tetap disabled.
@@ -57,4 +59,4 @@ Fondasi Discord dan modul komunitas sudah berjalan di HOKAS. Implementasi saat i
 
 Dashboard terintegrasi sekarang menyediakan katalog status untuk 10 area master task (AI, member, leveling, emoji, moderation, economy, events, staff, analytics, dan konfigurasi) melalui halaman `/` dan endpoint privat `/api/dashboard`; `/api/status` juga menampilkan status provider tanpa membocorkan secrets; data metrics tetap dibaca dari persistence layer bot yang sama. Startup membuat snapshot backup JSON dengan retensi terbatas. Smoke test live tersedia melalui `npm run smoke:live`.
 
-Master task keseluruhan belum selesai: database SQL produksi, knowledge base komunitas yang disetujui, aksi konfigurasi dashboard yang aman, integration test suite manual, backup/recovery hosting, dan seluruh pengujian acceptance Discord. Commit dashboard terbaru harus di-redeploy melalui HOKAS dan diverifikasi pada runtime publik.
+Master task keseluruhan belum selesai: community knowledge base approval, full manual feature acceptance suite, persistence across restart, backup/recovery hosting, and optional MySQL JSON snapshot setup. Upgrade commit `8695cd3` is deployed and live HTTP health/status/commands are verified; keep the HOKAS service timer active.

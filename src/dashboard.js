@@ -62,11 +62,9 @@ function page(req) {
     form.addEventListener('submit',async event=>{
       event.preventDefault(); resultBox.textContent='Menyimpan...';
       try {
-        for(const key of ['autoRoleId','verificationRoleId','starboardChannelId']){
-          const value=form.elements[key].value.trim(); if(!value)continue;
-          const response=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[key]:value})});
-          const body=await response.json(); if(!response.ok)throw new Error(body.error||'Gagal menyimpan konfigurasi.');
-        }
+        const values=Object.fromEntries(['autoRoleId','verificationRoleId','starboardChannelId'].map(key=>[key,form.elements[key].value.trim()||null]));
+        const response=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});
+        const body=await response.json(); if(!response.ok)throw new Error(body.error||'Gagal menyimpan konfigurasi.');
         resultBox.textContent='Konfigurasi tersimpan.'; await loadDashboard();
       } catch(error) { resultBox.textContent=error.message; }
     });
@@ -78,7 +76,7 @@ function dashboardData(req) { const user = session(req); return { authenticatedU
 const configFile = path.resolve('data', 'server-config.json');
 function readConfiguration() { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return {}; } }
 function configuration(guildId) { const data = readConfiguration()[guildId] || {}; return { autoRoleId: data.autoRoleId ?? null, verificationRoleId: data.verificationRoleId ?? null, starboardChannelId: data.starboardChannelId ?? null }; }
-async function persistConfiguration(guildId, key, value) { const data = readConfiguration(); data[guildId] ??= {}; if (value === null) delete data[guildId][key]; else data[guildId][key] = value; const { writeJsonFile } = await import('./json-persistence.js'); writeJsonFile(configFile, data); }
+async function persistConfiguration(guildId, updates) { const data = readConfiguration(); data[guildId] ??= {}; for (const [key, value] of Object.entries(updates)) { if (value === null) delete data[guildId][key]; else data[guildId][key] = value; } const { writeJsonFile } = await import('./json-persistence.js'); writeJsonFile(configFile, data); }
 async function readJson(req, limit = 4096) { let body = ''; for await (const chunk of req) { body += chunk; if (Buffer.byteLength(body) > limit) throw Object.assign(new Error('body_too_large'), { statusCode: 413 }); } try { return JSON.parse(body); } catch { throw Object.assign(new Error('invalid_json'), { statusCode: 400 }); } }
 function validSnowflake(value) { return typeof value === 'string' && /^\d{17,20}$/.test(value); }
 async function discordToken(code) { const response = await fetch('https://discord.com/api/v10/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: oauth.clientId, client_secret: oauth.clientSecret, grant_type: 'authorization_code', code, redirect_uri: oauth.redirectUri }), signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error(`oauth_token_${response.status}`); return response.json(); }
@@ -107,18 +105,20 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     const origin = req.headers.origin; const expectedOrigin = `https://${req.headers.host}`;
     if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
     if (!discordClient?.isReady()) return send(res, 503, { error: 'bot_not_ready' });
-    const body = await readJson(req); const keys = Object.keys(body); const key = keys[0]; const value = body[key];
-    if (keys.length !== 1 || !['autoRoleId', 'verificationRoleId', 'starboardChannelId'].includes(key) || !(value === null || validSnowflake(value))) return send(res, 400, { error: 'invalid_configuration' });
+    const body = await readJson(req); const keys = Object.keys(body); const allowed = ['autoRoleId', 'verificationRoleId', 'starboardChannelId'];
+    if (!keys.length || keys.some(key => !allowed.includes(key)) || Object.values(body).some(value => !(value === null || validSnowflake(value)))) return send(res, 400, { error: 'invalid_configuration' });
     const guild = discordClient.guilds.cache.get(dashboardGuildId); if (!guild) return send(res, 503, { error: 'bot_not_in_dashboard_guild' });
-    if (value !== null && key !== 'starboardChannelId') {
-      const role = await guild.roles.fetch(value).catch(() => null); const me = guild.members.me;
-      if (!role || role.managed || !me?.permissions.has('ManageRoles') || role.position >= me.roles.highest.position) return send(res, 400, { error: 'role_unavailable_or_not_manageable' });
+    for (const [key, value] of Object.entries(body)) {
+      if (value === null) continue;
+      if (key !== 'starboardChannelId') {
+        const role = await guild.roles.fetch(value).catch(() => null); const me = guild.members.me;
+        if (!role || role.managed || !me?.permissions.has('ManageRoles') || role.position >= me.roles.highest.position) return send(res, 400, { error: 'role_unavailable_or_not_manageable' });
+      } else {
+        const channel = await guild.channels.fetch(value).catch(() => null); const me = guild.members.me;
+        if (!channel?.isTextBased() || channel.guildId !== dashboardGuildId || !me || !channel.permissionsFor(me)?.has(['ViewChannel', 'SendMessages'])) return send(res, 400, { error: 'channel_unavailable_or_not_writable' });
+      }
     }
-    if (value !== null && key === 'starboardChannelId') {
-      const channel = await guild.channels.fetch(value).catch(() => null); const me = guild.members.me;
-      if (!channel?.isTextBased() || channel.guildId !== dashboardGuildId || !me || !channel.permissionsFor(me)?.has(['ViewChannel', 'SendMessages'])) return send(res, 400, { error: 'channel_unavailable_or_not_writable' });
-    }
-    await persistConfiguration(dashboardGuildId, key, value);
+    await persistConfiguration(dashboardGuildId, body);
     return send(res, 200, { ok: true, configuration: configuration(dashboardGuildId) });
   }
   if (url.pathname === '/api/me') { const user = session(req); return user ? send(res, 200, { user: { id: user.userId, username: user.username }, expiresAt: user.expiresAt }) : send(res, 401, { error: 'authentication_required' }); }

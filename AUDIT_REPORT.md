@@ -1,12 +1,12 @@
 # KUNCI BOT — Audit & Deployment Report
 
-Tanggal audit: 2026-12-16
+Tanggal audit: 2026-12-17
 
 ## 1. Kondisi awal
 
 - Repository existing dipertahankan; tidak membuat Discord Application, bot, atau server baru.
 - Application ID tetap `1545636382318272552`.
-- Arsitektur: Node.js ES modules, Discord.js 14, JSON persistence, dashboard HTTP, optional PostgreSQL.
+- Arsitektur: Node.js ES modules, Discord.js 14, JSON feature stores, dashboard HTTP, PostgreSQL primary database, optional MySQL JSON snapshots.
 - Hosting existing HOKAS dipertahankan.
 
 ## 2. Fitur yang tersedia
@@ -33,26 +33,27 @@ Tanggal audit: 2026-12-16
 
 - Local verification: 37/37 tests pass, including mission progress/claim rules, staff access to private tickets, free OpenRouter routing, privacy-safe AI usage metrics, untrusted AI history handling, bounded read-only AI knowledge tool calls, and Discord gateway readiness health checks; `npm audit --omit=dev` reports zero vulnerabilities; `git diff --check` is clean.
 - `git diff --check`: clean.
-- Production `/healthz`: HTTP 200.
-- Production `/api/status`: HTTP 200 on repeated checks; reports 61 commands, OpenRouter, OAuth, and knowledge base enabled.
+- Production host `kunci-bot-762ce3.subhub.tr` `/healthz`: HTTP 200 with `botReady: true`.
+- Production `/api/status`: HTTP 200; one guild, PostgreSQL `connected: true`, and OpenRouter/OAuth/knowledge base configured.
 - Production `/api/commands`: HTTP 200 with 61 commands.
 - Production application ID matches the existing Discord application.
+- HOKAS console confirms the existing bot logged in as `KUNCI BOT#9821`, registered 61 guild slash commands, and reports `Database: connected`.
+- HOKAS GitHub deployment confirms branch `codex/kunci-bot-upgrade-20261216`, commit `8695cd3`, status `Deployed`; dependency installation completed.
 
 ## 5. Known limitations
 
-- PostgreSQL is configured but currently reports `connected: false` with a connection timeout; local JSON persistence remains active and prevents data loss during provider connectivity problems.
-- Direct Discord UI acceptance (`/ping`, `/balance`, `/ask`) needs one manual run with the Discord window targetable.
-- Credential exposure: a Render setup form displayed Discord/OpenRouter environment values in plain text during a read-only inspection. Values were not copied into source, logs, or this report; rotate those exposed credentials directly in their provider consoles before further use.
-- A later read-only view of HOKAS GitHub settings rendered its deployment webhook secret in the page text. The value was not copied; rotate the HOKAS webhook secret and update the matching GitHub webhook before relying on push deployment.
-- Render free deployment was not created because Render requested billing-card setup; HOKAS currently advertises a no-card free tier, and the existing HOKAS deployment remains the active host. Renewal was confirmed in the dashboard, with about 27 hours remaining at the latest check.
+- HOKAS MySQL JSON snapshot persistence is optional and not configured (`jsonPersistence.connected: false`); the primary PostgreSQL database is connected. Feature data still uses local JSON with snapshots/backups when MySQL is configured.
+- HOKAS free server has about 26 hours remaining on its current timer and shows a quick verification step to extend it; keep the existing host account active.
+- Full Discord acceptance coverage for welcome/roles, leveling, achievements, emoji, moderation, dashboard settings, and persistence across restart remains outstanding. Prior `/ping`, `/balance`, and grounded `/ask` manual checks are recorded in `AUDIT.md`.
+- Provider consoles may display credentials to an authenticated account; no credential values belong in source or reports. Rotation status should be verified in the corresponding provider without copying secrets into chat.
+- Render free deployment was not created because Render requested billing-card setup; the existing HOKAS service remains the active host.
 - Tenor is optional and not configured; GIF fallback uses a keyless Wikimedia path.
 
 ## 6. Deployment history
 
-- Latest stable production source is the rollback-safe version that keeps PostgreSQL optional during startup.
-- The database startup experiment was reverted after it caused hosting gateway failures; the optional database module remains in the repository for a future provider-compatible connection.
+- Latest production source is upgrade branch commit `8695cd3`; HOKAS console confirms deploy and startup.
 
-## 7. Local changes not yet deployed
+## 7. Changes included in deployed upgrade
 
 - Added optional MySQL JSON snapshots for eight feature stores, preserving local JSON and backing up a local file before restoring a newer database snapshot. Discrete host/port/user/password/database env values are supported for HOKAS built-in MySQL.
 - Giveaway records now persist and resume after restart; birthday input rejects impossible month/day values and announcements run once per year in the configured timezone.
@@ -73,11 +74,12 @@ Tanggal audit: 2026-12-16
 - AI conversation history is filtered to user/assistant text and explicitly treated as untrusted context rather than policy or community facts.
 - AI may make one validated, read-only `search_community_knowledge` tool call per answer; it cannot invoke server administration tools.
 - Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 37/37 and `npm audit --omit=dev` reports zero vulnerabilities.
-- These changes are committed and pushed to review branch `codex/kunci-bot-upgrade-20261216`; they have not been deployed or tested against HOKAS MySQL. The existing HOKAS database is `hokas_s41efc_kunci_bot` at `127.0.0.1:3306` with the same username and remains empty. The service Manage form now has unsaved `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, and `MYSQL_DATABASE` entries staged. Set `MYSQL_PASSWORD` in the same form before saving; the password was not read or copied. Rotate the database password previously exposed during setup.
-- Latest direct runtime check returned HTTP 200 for `/healthz` and `/api/status`; 61 commands, OpenRouter, OAuth, and knowledge base were active; PostgreSQL remained disconnected due to a timeout and Tenor was not configured. HOKAS GitHub settings showed the existing `main` service at commit `c705fc1`; repository `main` remains `57150fc`, and the upgrade branch remains unmerged and undeployed.
+- Upgrade branch commit `8695cd3` is deployed on the existing HOKAS service. The existing HOKAS MySQL database `hokas_s41efc_kunci_bot` at `127.0.0.1:3306` remains separate and unused by JSON snapshots; MySQL environment variables are not configured. PostgreSQL reports connected in the current runtime check.
+- Tenor is not configured; the keyless Wikimedia GIF fallback remains active.
 
 ## 8. Manual next actions
 
-1. Configure the existing HOKAS MySQL database with `MYSQL_HOST=127.0.0.1`, `MYSQL_PORT=3306`, and its `MYSQL_USER`/`MYSQL_DATABASE`; rotate its password and install the replacement as `MYSQL_PASSWORD`. Then verify snapshots connect and survive a restart.
-2. Rotate the HOKAS deploy webhook secret and Discord/OpenRouter credentials exposed in the Render setup form; update existing provider/HOKAS values directly and verify the existing bot credential before deployment.
-3. Deploy the reviewed local changes to the existing HOKAS service only after the runtime credential and database blockers are resolved; then run `/ping`, `/balance`, a grounded `/ask`, dashboard settings, and persistence checks.
+1. Keep the existing HOKAS service alive by completing its quick verification before the current timer expires.
+2. If MySQL snapshots are desired, configure the existing HOKAS MySQL credentials and verify snapshots across restart; this is separate from the connected PostgreSQL primary database.
+3. Finish the remaining Discord feature acceptance checks: welcome/roles, leveling/achievements, emoji, moderation, dashboard configuration, and database-backed persistence across restart.
+4. Review credential rotation and webhook settings in their provider consoles, keeping secrets out of chat, logs, and source control.
