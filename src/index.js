@@ -379,6 +379,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (['timeout', 'kick', 'ban'].includes(interaction.commandName)) {
       const target = interaction.options.getMember('member');
+      if (!canActOnMember(interaction, target)) { await interaction.reply({ content: 'Hierarki role Discord tidak mengizinkan tindakan ini pada target tersebut.', ephemeral: true }); return; }
       if (!target?.moderatable && interaction.commandName === 'timeout') { await interaction.reply({ content: 'Target tidak bisa diberi timeout oleh bot.', ephemeral: true }); return; }
       if (!target?.kickable && interaction.commandName === 'kick') { await interaction.reply({ content: 'Target tidak bisa di-kick oleh bot.', ephemeral: true }); return; }
       if (!target?.bannable && interaction.commandName === 'ban') { await interaction.reply({ content: 'Target tidak bisa di-ban oleh bot.', ephemeral: true }); return; }
@@ -386,6 +387,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (interaction.commandName === 'timeout') await target.timeout(interaction.options.getInteger('minutes', true) * 60_000, reason);
       if (interaction.commandName === 'kick') await target.kick(reason);
       if (interaction.commandName === 'ban') await target.ban({ reason });
+      writeAudit(interaction.guildId, interaction.commandName, interaction.user.id, target.id, reason);
       await interaction.reply(`✅ ${target.user.tag} berhasil diproses: **${interaction.commandName}**.`);
       return;
     }
