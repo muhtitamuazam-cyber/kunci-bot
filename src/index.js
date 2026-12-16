@@ -8,6 +8,9 @@ import { createEvent, createLfg, createTournament, listEvents, listLfg, listTour
 import { birthdays, createReport, reports, setBirthday } from './social.js';
 import { clearAutoRole, clearStarboardChannel, clearVerificationRole, getAutoRole, getStarboardChannel, getVerificationRole, setAutoRole, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
+import { runMigrations } from './migrations.js';
+
+runMigrations();
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
