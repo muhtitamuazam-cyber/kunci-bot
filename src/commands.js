@@ -18,6 +18,7 @@ export const commands = [
   new SlashCommandBuilder().setName('translate').setDescription('Terjemahkan teks.').addStringOption(o => o.setName('text').setDescription('Teks').setRequired(true)).addStringOption(o => o.setName('language').setDescription('Bahasa tujuan').setRequired(true)),
   new SlashCommandBuilder().setName('summarize').setDescription('Ringkas teks.').addStringOption(o => o.setName('text').setDescription('Teks').setRequired(true)),
   new SlashCommandBuilder().setName('explain').setDescription('Jelaskan topik.').addStringOption(o => o.setName('topic').setDescription('Topik').setRequired(true)),
+  new SlashCommandBuilder().setName('forgetme').setDescription('Hapus memory AI pribadi kamu.'),
   new SlashCommandBuilder()
     .setName('serverinfo')
     .setDescription('Menampilkan informasi server saat ini.'),

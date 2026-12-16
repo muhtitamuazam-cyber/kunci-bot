@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer } from './economy.js';
-import { askOpenRouter } from './ai.js';
+import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { createEvent, createLfg, listEvents, listLfg, randomTeams } from './gaming.js';
 import { birthdays, createReport, reports, setBirthday } from './social.js';
@@ -64,7 +64,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'ask') {
       await interaction.deferReply();
       try {
-        const result = await askOpenRouter(interaction.options.getString('question', true));
+        const result = await askOpenRouter(interaction.options.getString('question', true), `${interaction.guildId ?? 'dm'}:${interaction.user.id}`);
         await interaction.editReply(result.configured ? result.text : 'OpenRouter belum dikonfigurasi. Isi OPENROUTER_API_KEY di environment bot.');
       } catch (error) {
         console.error('openrouter_error', error);
@@ -83,7 +83,7 @@ client.on(Events.InteractionCreate, async interaction => {
             ? `Jelaskan topik berikut untuk pemula dengan contoh:\n${interaction.options.getString('topic', true)}`
             : interaction.options.getString('message', true);
       try {
-        const result = await askOpenRouter(input);
+        const result = await askOpenRouter(input, `${interaction.guildId ?? 'dm'}:${interaction.user.id}`);
         await interaction.editReply(result.configured ? result.text : 'OpenRouter belum dikonfigurasi.');
       } catch (error) {
         console.error('openrouter_error', error);
@@ -91,6 +91,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       return;
     }
+    if (interaction.commandName === 'forgetme') { forgetMemory(`${interaction.guildId ?? 'dm'}:${interaction.user.id}`); await interaction.reply({ content: '✅ Memory AI kamu sudah dihapus.', ephemeral: true }); return; }
     if (interaction.commandName === 'serverinfo') {
       if (!interaction.guild) {
         await interaction.reply({ content: 'Command ini hanya tersedia di server.', ephemeral: true });

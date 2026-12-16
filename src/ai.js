@@ -2,11 +2,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
 const model = process.env.OPENROUTER_MODEL || 'openrouter/auto';
+const memoryFile = path.resolve('data', 'ai-memory.json');
+const requests = new Map();
+fs.mkdirSync(path.dirname(memoryFile), { recursive: true });
 function knowledge() { try { return fs.readFileSync(path.resolve('data', 'knowledge.json'), 'utf8'); } catch { return '{}'; } }
+function readMemory() { try { return JSON.parse(fs.readFileSync(memoryFile, 'utf8')); } catch { return {}; } }
+function writeMemory(data) { fs.writeFileSync(memoryFile, JSON.stringify(data, null, 2)); }
+export function forgetMemory(key) { const data = readMemory(); delete data[key]; writeMemory(data); }
 
-export async function askOpenRouter(question) {
+export async function askOpenRouter(question, memoryKey = null) {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return { configured: false };
+  if (memoryKey) { const now = Date.now(); const window = (requests.get(memoryKey) ?? []).filter(time => now - time < 60_000); if (window.length >= 8) throw new Error('AI rate limit'); window.push(now); requests.set(memoryKey, window); }
+  const memory = readMemory(); const history = memoryKey ? (memory[memoryKey] ?? []).slice(-6) : [];
+  const messages = [{ role: 'system', content: `Kamu adalah asisten KUNCI BOT. Jawab dalam Bahasa Indonesia secara ringkas. Jangan mengarang aturan atau fakta komunitas. Knowledge base lokal:\n${knowledge()}` }, ...history, { role: 'user', content: question }];
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -17,10 +26,7 @@ export async function askOpenRouter(question) {
     },
     body: JSON.stringify({
       model,
-      messages: [
-        { role: 'system', content: `Kamu adalah asisten KUNCI BOT. Jawab dalam Bahasa Indonesia secara ringkas. Jangan mengarang aturan atau fakta komunitas. Knowledge base lokal:\n${knowledge()}` },
-        { role: 'user', content: question },
-      ],
+      messages,
       temperature: 0.4,
       max_tokens: 700,
     }),
@@ -28,5 +34,7 @@ export async function askOpenRouter(question) {
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data?.error?.message || `OpenRouter HTTP ${response.status}`);
-  return { configured: true, text: data?.choices?.[0]?.message?.content?.trim() || 'Model tidak mengembalikan jawaban.' };
+  const text = data?.choices?.[0]?.message?.content?.trim() || 'Model tidak mengembalikan jawaban.';
+  if (memoryKey) { memory[memoryKey] = [...history, { role: 'user', content: question }, { role: 'assistant', content: text }].slice(-6); writeMemory(memory); }
+  return { configured: true, text };
 }
