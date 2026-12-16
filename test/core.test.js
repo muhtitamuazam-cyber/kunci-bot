@@ -118,6 +118,19 @@ test('AI rejects invalid input before provider configuration lookup', async () =
   await assert.rejects(() => askOpenRouter('x'.repeat(2_001)), /too long/);
 });
 
+test('AI grounds explicit community identity answers in the knowledge base', async () => {
+  const previous = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  try {
+    const result = await askOpenRouter('Apa nama komunitas?');
+    assert.equal(result.grounded, true);
+    assert.match(result.text, /\+KUNCI\+ OFFICIAL/);
+  } finally {
+    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previous;
+  }
+});
+
 test('every registered slash command has an interaction handler reference', () => {
   const source = fs.readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
   for (const command of commands) assert.match(source, new RegExp(`['"]${command.name}['"]`), `${command.name} has no handler reference`);
