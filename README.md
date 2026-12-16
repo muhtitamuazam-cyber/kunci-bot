@@ -30,7 +30,7 @@ Untuk mengaktifkan dashboard OAuth2, isi seluruh variabel berikut di HOKAS: `DIS
 
 ## Status verifikasi
 
-Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 61 global slash commands, dan test suite lokal. Acceptance manual di Discord, konfigurasi OAuth credential, backup hosting, dan database SQL produksi tetap memerlukan verifikasi terpisah.
+Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 61 slash commands, OpenRouter free routing, dan PostgreSQL untuk snapshots fitur. Production restore telah diverifikasi lewat restart: tiga snapshot dipulihkan dan salinan lokal dibuat. Penerimaan manual seluruh fitur Discord, knowledge approval MGL/AMK+69, dashboard staf penuh, dan backup level hosting masih belum selesai.
 
 ## Backup dan recovery JSON
 
