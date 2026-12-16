@@ -9,6 +9,7 @@ import { addReminder, pendingReminders, removeReminder } from '../src/reminders.
 import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
 import { runMigrations } from '../src/migrations.js';
 import { retrieveKnowledge } from '../src/ai.js';
+import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -104,4 +105,9 @@ test('AI knowledge retrieval returns only relevant community context', () => {
   const result = JSON.parse(retrieveKnowledge('aturan spam komunitas'));
   assert.ok(Array.isArray(result.rules));
   assert.equal(result.topics, undefined);
+});
+
+test('every registered slash command has an interaction handler reference', () => {
+  const source = fs.readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  for (const command of commands) assert.match(source, new RegExp(`['"]${command.name}['"]`), `${command.name} has no handler reference`);
 });
