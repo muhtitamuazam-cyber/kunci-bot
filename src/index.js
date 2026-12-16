@@ -1,5 +1,6 @@
 import 'dotenv/config';
-import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { Client, Events, GatewayIntentBits, REST, Routes } from 'discord.js';
+import { commands } from './commands.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer } from './economy.js';
 import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
@@ -19,8 +20,12 @@ const inviteCache = new Map();
 const inviteStats = new Map();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 
-client.once(Events.ClientReady, readyClient => {
+client.once(Events.ClientReady, async readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
+  if (process.env.REGISTER_COMMANDS_ON_START !== 'false') {
+    const clientId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
+    await new REST({ version: '10' }).setToken(token).put(Routes.applicationCommands(clientId), { body: commands }).then(() => console.log(`Registered ${commands.length} global slash commands.`)).catch(error => console.error('command_register_error', error.message));
+  }
   for (const reminder of pendingReminders()) scheduleReminder(reminder);
   for (const guild of readyClient.guilds.cache.values()) guild.invites.fetch().then(invites => inviteCache.set(guild.id, new Map(invites.map(invite => [invite.code, invite.uses ?? 0])))).catch(() => {});
 });
