@@ -38,8 +38,16 @@ Saat bot mulai, `src/migrations.js` membuat snapshot file JSON persistence ke `d
 
 Untuk recovery, hentikan bot, salin file JSON yang dipilih dari snapshot bertimestamp ke `data/` (jangan menyalin `.schema.json`), lalu jalankan test suite sebelum menyalakan bot kembali. Jangan menghapus folder `data/` atau menjalankan reset database sebagai bagian dari recovery.
 
-## Snapshot MySQL opsional
+## Snapshot fitur ke PostgreSQL atau MySQL
+
+Jika `DATABASE_URL` PostgreSQL tersedia, bot menyimpan delapan berkas data fitur ke tabel `kunci_json_snapshots` pada database yang sama dengan tabel audit/runtime. Saat startup bot memulihkan snapshot database yang lebih baru ke berkas lokal; berkas lokal yang lebih baru diunggah. Sebelum pemulihan, salinan lokal dibuat di `data/backups/`. Tulisannya diserialkan per berkas, dan koneksi yang gagal dicoba lagi. Role database perlu izin `CREATE TABLE` dan `SELECT`/`INSERT`/`UPDATE` pada tabel tersebut.
+
+Alternatifnya, konfigurasi MySQL melalui `MYSQL_DATABASE_URL` atau `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, dan `MYSQL_DATABASE`. Saat PostgreSQL maupun MySQL aktif, PostgreSQL menjadi snapshot writer setelah sinkronisasi startup berhasil. File lokal tetap menjadi fallback sementara koneksi tidak tersedia.
+
+Verifikasi endpoint `/api/status`: `jsonPersistence.backend` harus menunjukkan backend yang aktif dan `jsonPersistence.connected` harus `true`; lalu uji perubahan fitur dan pemulihan setelah restart.
+
+## Snapshot MySQL opsional (konfigurasi)
 
 `MYSQL_DATABASE_URL` mengaktifkan snapshot MySQL untuk penyimpanan fitur JSON: economy, moderation, gaming, social, konfigurasi server, reminders, memori AI, dan statistik invite. Untuk HOKAS built-in MySQL, alternatifnya isi `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, dan `MYSQL_DATABASE`; host default HOKAS adalah `127.0.0.1` dan port `3306`. Saat startup, data lokal yang lebih baru disalin ke MySQL; snapshot MySQL yang lebih baru dipulihkan ke disk setelah salinan lokal dibuat di `data/backups/`. Tiap penulisan lokal dijadwalkan untuk disalin ke MySQL. File lokal tetap menjadi fallback bila koneksi tidak tersedia.
 
-Tambahkan kredensial MySQL sebagai secret environment pada hosting; jangan masukkan ke source, chat, atau log. Setelah tersedia, verifikasi endpoint `/api/status` menunjukkan `jsonPersistence.connected: true`, lalu restart dan uji fitur yang menulis data. Perubahan source ini belum diterapkan ke HOKAS sampai acceptance test dan pemeriksaan live berhasil.
+Tambahkan kredensial MySQL sebagai secret environment pada hosting; jangan masukkan ke source, chat, atau log. Perubahan kode perlu ter-deploy sebelum endpoint status melaporkan backend snapshot.

@@ -75,6 +75,8 @@ export async function initDatabase() {
 
 export function getDatabaseStatus() { return { ...state }; }
 
+export function getDatabasePool() { return pool; }
+
 export function markDatabaseError(error) {
   state = { configured: true, connected: false, lastError: String(error?.message ?? error).replace(/postgres(?:ql)?:\/\/[^\s]+/gi, 'postgresql://[redacted]') };
 }

@@ -12,14 +12,14 @@ import { incrementInviteCount, inviteCount, inviteUseDeltas } from './members.js
 import { isAutomodExempt } from './moderation-policy.js';
 import { runMigrations } from './migrations.js';
 import { findCommonsGif } from './media.js';
-import { initDatabase, markDatabaseError } from './database.js';
-import { initJsonPersistence } from './json-persistence.js';
+import { closeDatabase, initDatabase, markDatabaseError } from './database.js';
+import { closeJsonPersistence, flushJsonPersistence, initJsonPersistence, initPostgresJsonPersistence } from './json-persistence.js';
 import { setDashboardClient } from './dashboard.js';
 import { ticketPermissionOverwrites } from './tickets.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
-console.log(`MySQL JSON persistence: ${jsonPersistence.connected ? 'connected' : jsonPersistence.configured ? 'not connected' : 'not configured'}`);
+console.log(`JSON snapshot persistence: ${jsonPersistence.connected ? `${jsonPersistence.backend} connected` : jsonPersistence.configured ? 'waiting for database' : 'not configured'}`);
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
@@ -38,6 +38,7 @@ const voiceSessions = new Map();
 const inviteCache = new Map();
 const inviteFetchQueues = new Map();
 const joinWindows = new Map();
+let persistenceReady = Promise.resolve();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 const starboardedMessages = new Set();
 function canActOnMember(interaction, target) {
@@ -59,14 +60,19 @@ client.once(Events.ClientReady, async readyClient => {
       try {
         const result = await initDatabase();
         console.log(`Database: ${result.connected ? 'connected' : 'not connected'}`);
-        if (!result.connected) setTimeout(connectDatabase, 60_000).unref();
+        if (result.connected) {
+          const snapshots = await initPostgresJsonPersistence();
+          console.log(`PostgreSQL JSON snapshots: ${snapshots.connected ? 'connected' : 'not connected'}`);
+        } else {
+          setTimeout(() => { persistenceReady = connectDatabase(); }, 60_000).unref();
+        }
       } catch (error) {
         console.error('database_init_error', error.message);
         markDatabaseError(error);
-        setTimeout(connectDatabase, 60_000).unref();
+        setTimeout(() => { persistenceReady = connectDatabase(); }, 60_000).unref();
       }
     };
-    void connectDatabase();
+    persistenceReady = connectDatabase();
   }
   if (process.env.REGISTER_COMMANDS_ON_START !== 'false') {
     const clientId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
@@ -210,6 +216,7 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
+    await persistenceReady;
     if (interaction.guildId && !['rank', 'leaderboard'].includes(interaction.commandName)) gainXp(interaction.user.id, 5, interaction.guildId);
     if (interaction.commandName === 'ping') {
       await interaction.reply(`Pong! ${client.ws.ping}ms`);
@@ -584,4 +591,15 @@ client.on(Events.InteractionCreate, async interaction => {
 });
 
 process.on('unhandledRejection', error => console.error('unhandled_rejection', error));
+let shutdownPromise;
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
+  shutdownPromise ??= (async () => {
+    console.log(`KUNCI BOT shutting down (${signal}); flushing feature snapshots.`);
+    client.destroy();
+    await flushJsonPersistence();
+    await closeJsonPersistence();
+    await closeDatabase();
+    process.exit(0);
+  })().catch(error => { console.error('shutdown_error', error.message); process.exit(1); });
+});
 client.login(token);

@@ -83,3 +83,9 @@ Tanggal audit: 2026-12-17
 2. If MySQL snapshots are desired, configure the existing HOKAS MySQL credentials and verify snapshots across restart; this is separate from the connected PostgreSQL primary database.
 3. Finish the remaining Discord feature acceptance checks: welcome/roles, leveling/achievements, emoji, moderation, dashboard configuration, and database-backed persistence across restart.
 4. Review credential rotation and webhook settings in their provider consoles, keeping secrets out of chat, logs, and source control.
+
+## 9. Persistence implementation update (pending production deploy)
+
+- Added PostgreSQL JSON snapshot persistence for the eight feature JSON stores using the existing `DATABASE_URL` connection. Startup compares file timestamps with database snapshots, backs up local files before restores, uploads local-only or newer files, and retains unrecognized database snapshot rows as recovery files.
+- Writes are serialized per feature file; a failed PostgreSQL snapshot connection retries. Graceful shutdown flushes snapshots before closing the PostgreSQL pool.
+- Verification on this source revision: automated suite 38/38, `npm audit --omit=dev` 0 vulnerabilities, syntax checks and `git diff --check` pass. Production status, persistence across restart, and manual Discord feature acceptance remain to be verified after deploy.
