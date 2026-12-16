@@ -3,6 +3,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { commands } from './commands.js';
 import { getAiUsageMetrics } from './ai-usage.js';
 import { getDatabaseStatus } from './database.js';
@@ -13,7 +14,10 @@ import { getJsonPersistenceStatus } from './json-persistence.js';
 const port = Number(process.env.PORT || process.env.DASHBOARD_PORT || 80);
 const host = process.env.DASHBOARD_HOST || '0.0.0.0';
 const applicationId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
-const buildSha = process.env.BUILD_SHA || process.env.GITHUB_SHA || 'unknown';
+function currentBuildSha() {
+  try { return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500, windowsHide: true }).toString().trim(); }
+  catch { return process.env.BUILD_SHA || process.env.GITHUB_SHA || 'unknown'; }
+}
 const oauth = { clientId: process.env.DISCORD_OAUTH_CLIENT_ID || '', clientSecret: process.env.DISCORD_OAUTH_CLIENT_SECRET || '', redirectUri: process.env.DISCORD_OAUTH_REDIRECT_URI || `http://${host}:${port}/auth/discord/callback`, stateSecret: process.env.DASHBOARD_SESSION_SECRET || '' };
 const dashboardGuildId = process.env.DASHBOARD_GUILD_ID || '';
 const oauthConfigured = Boolean(oauth.clientId && oauth.clientSecret && oauth.stateSecret && dashboardGuildId && oauth.redirectUri.startsWith('https://'));
@@ -42,7 +46,7 @@ function escapeHtml(value) { return String(value).replace(/[&<>"']/g, character 
 function signed(value) { return `${value}.${crypto.createHmac('sha256', oauth.stateSecret).update(value).digest('base64url')}`; }
 function validSigned(value) { const [raw, signature] = (value || '').split('.'); if (!raw || !signature || !oauth.stateSecret) return null; const expected = crypto.createHmac('sha256', oauth.stateSecret).update(raw).digest('base64url'); return signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected)) ? raw : null; }
 function session(req) { const id = validSigned(cookieValue(req, 'kunci_session')); const current = id ? sessions.get(id) : null; if (current && current.expiresAt > Date.now()) return current; if (id) sessions.delete(id); return null; }
-function status() { return { applicationId, buildSha, commands: commands.length, model: process.env.OPENROUTER_MODEL || 'openrouter/free', botReady: Boolean(discordClient?.isReady()), guilds: discordClient?.guilds.cache.size ?? 0, aiUsage: getAiUsageMetrics(), knowledgeBase: hasKnowledge, database: getDatabaseStatus(), jsonPersistence: getJsonPersistenceStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
+function status() { return { applicationId, buildSha: currentBuildSha(), commands: commands.length, model: process.env.OPENROUTER_MODEL || 'openrouter/free', botReady: Boolean(discordClient?.isReady()), guilds: discordClient?.guilds.cache.size ?? 0, aiUsage: getAiUsageMetrics(), knowledgeBase: hasKnowledge, database: getDatabaseStatus(), jsonPersistence: getJsonPersistenceStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
 function metrics() { const economy = jsonSize('economy.json'); const moderation = jsonSize('moderation.json'); const gaming = jsonSize('gaming.json'); const social = jsonSize('social.json'); const reminders = jsonSize('reminders.json'); return { accounts: Object.keys(economy).length, guildsWithModeration: Object.keys(moderation).length, guildsWithGaming: Object.keys(gaming.lfg ?? {}).length, guildsWithSocial: Object.keys(social.birthdays ?? {}).length, pendingReminders: Array.isArray(reminders) ? reminders.length : 0 }; }
 function page(req) {
   const user = session(req);
