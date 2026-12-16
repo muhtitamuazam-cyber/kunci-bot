@@ -39,7 +39,7 @@ Belum terverifikasi: database SQL formal, full integration test suite, seluruh a
 - Token baru sudah dibuat di Discord Developer Portal, tetapi belum disimpan ke secret manager atau `.env` persisten.
 - Token tidak boleh dimasukkan ke source control, chat, log, atau laporan.
 - Hosting free memiliki expiry/resource limit; backup HOKAS premium belum aktif.
-- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, rate limit per client, serta endpoint dashboard terproteksi. Runtime publik terakhir sudah menjalankan commit `41b79a6`.
+- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, rate limit per client, serta endpoint dashboard terproteksi. Runtime publik terakhir sudah menjalankan commit `1df10bf`; tindakan timeout/kick/ban kini memakai pengecekan hierarki role dan audit log.
 
 ## Implementation plan
 
