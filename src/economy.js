@@ -26,7 +26,29 @@ export function claim(userId, type, amount) {
   data[userId] ??= { coins: 0, lastDaily: 0, lastWork: 0 };
   const now = Date.now();
   const key = type === 'daily' ? 'lastDaily' : 'lastWork';
-  if (now - data[userId][key] < 86_400_000) return { ok: false, wait: 86_400_000 - (now - data[userId][key]) };
+  const cooldown = type === 'daily' ? 86_400_000 : 3_600_000;
+  if (now - data[userId][key] < cooldown) return { ok: false, wait: cooldown - (now - data[userId][key]) };
   data[userId][key] = now; data[userId].coins += amount; save(data);
   return { ok: true, coins: data[userId].coins, amount };
 }
+export function transfer(fromId, toId, amount) {
+  if (!Number.isInteger(amount) || amount < 1 || fromId === toId) return { ok: false, reason: 'invalid' };
+  const data = load();
+  data[fromId] ??= { coins: 0, lastDaily: 0, lastWork: 0, xp: 0, level: 1 };
+  data[toId] ??= { coins: 0, lastDaily: 0, lastWork: 0, xp: 0, level: 1 };
+  if (data[fromId].coins < amount) return { ok: false, reason: 'insufficient', coins: data[fromId].coins };
+  data[fromId].coins -= amount; data[toId].coins += amount; save(data);
+  return { ok: true, coins: data[fromId].coins };
+}
+export function shop() {
+  return [{ id: 'role-color', name: 'Role Color Voucher', price: 500 }, { id: 'lucky-box', name: 'Lucky Box', price: 250 }];
+}
+export function buy(userId, itemId) {
+  const item = shop().find(entry => entry.id === itemId);
+  if (!item) return { ok: false, reason: 'missing' };
+  const data = load(); data[userId] ??= { coins: 0, lastDaily: 0, lastWork: 0, xp: 0, level: 1 };
+  if (data[userId].coins < item.price) return { ok: false, reason: 'insufficient', coins: data[userId].coins };
+  data[userId].coins -= item.price; data[userId].inventory ??= []; data[userId].inventory.push({ ...item, at: new Date().toISOString() });
+  save(data); return { ok: true, item, coins: data[userId].coins };
+}
+export function inventory(userId) { return account(userId).inventory ?? []; }

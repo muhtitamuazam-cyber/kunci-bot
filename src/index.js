@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
-import { account, claim, gainXp, leaderboard } from './economy.js';
+import { account, buy, claim, gainXp, inventory, leaderboard, shop, transfer } from './economy.js';
 import { askOpenRouter } from './ai.js';
 import { addWarning, getWarnings } from './moderation.js';
 
@@ -103,7 +103,28 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'inventory') {
-      await interaction.reply({ content: '🎒 Inventory kamu masih kosong.', ephemeral: true });
+      const items = inventory(interaction.user.id);
+      await interaction.reply({ content: items.length ? `🎒 ${items.map(item => item.name).join('\n')}` : '🎒 Inventory kamu masih kosong.', ephemeral: true });
+      return;
+    }
+    if (interaction.commandName === 'shop') {
+      await interaction.reply(shop().map(item => `**${item.id}** — ${item.name}: ${item.price} KUNCI Coin`).join('\n'));
+      return;
+    }
+    if (interaction.commandName === 'transfer') {
+      const target = interaction.options.getUser('member', true); const amount = interaction.options.getInteger('amount', true);
+      const result = transfer(interaction.user.id, target.id, amount);
+      await interaction.reply({ content: result.ok ? `✅ ${amount} KUNCI Coin dikirim ke ${target}. Saldo kamu: ${result.coins}.` : result.reason === 'insufficient' ? `Saldo tidak cukup (saldo: ${result.coins}).` : 'Transfer tidak valid.', ephemeral: !result.ok });
+      return;
+    }
+    if (interaction.commandName === 'claim') {
+      const result = claim(interaction.user.id, 'daily', 25);
+      await interaction.reply(result.ok ? `🎁 Bonus komunitas: **${result.amount}** KUNCI Coin.` : `⏳ Bonus sudah diklaim. Coba lagi dalam ${Math.ceil(result.wait / 3_600_000)} jam.`);
+      return;
+    }
+    if (interaction.commandName === 'buy') {
+      const result = buy(interaction.user.id, interaction.options.getString('item', true));
+      await interaction.reply({ content: result.ok ? `✅ Membeli ${result.item.name}. Saldo: ${result.coins}.` : 'Item tidak ditemukan atau saldo tidak cukup.', ephemeral: !result.ok });
       return;
     }
     if (interaction.commandName === 'emojilist') {
@@ -119,6 +140,12 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'randomsticker') {
       const stickers = [...interaction.guild?.stickers.cache.values() ?? []];
       await interaction.reply(stickers.length ? stickers[Math.floor(Math.random() * stickers.length)].url : 'Belum ada sticker server yang tersedia.');
+      return;
+    }
+    if (interaction.commandName === 'addemoji') {
+      if (!interaction.guild) { await interaction.reply({ content: 'Command ini hanya tersedia di server.', ephemeral: true }); return; }
+      const emoji = await interaction.guild.emojis.create({ attachment: interaction.options.getString('url', true), name: interaction.options.getString('name', true) });
+      await interaction.reply(`✅ Emoji ${emoji} berhasil ditambahkan.`);
       return;
     }
     if (['timeout', 'kick', 'ban'].includes(interaction.commandName)) {
