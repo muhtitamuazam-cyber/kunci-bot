@@ -7,8 +7,11 @@ import { commands } from './commands.js';
 import { runMigrations } from './migrations.js';
 
 runMigrations();
-const port = Number(process.env.PORT || process.env.DASHBOARD_PORT || 8787);
-const host = process.env.DASHBOARD_HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
+// HOKAS exposes the web service publicly on its configured web port.  Keep
+// PORT/DASHBOARD_PORT overridable for other providers, but make the default
+// safe for a hosted deployment instead of binding only to loopback.
+const port = Number(process.env.PORT || process.env.DASHBOARD_PORT || 80);
+const host = process.env.DASHBOARD_HOST || '0.0.0.0';
 const applicationId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
 const oauth = { clientId: process.env.DISCORD_OAUTH_CLIENT_ID || '', clientSecret: process.env.DISCORD_OAUTH_CLIENT_SECRET || '', redirectUri: process.env.DISCORD_OAUTH_REDIRECT_URI || `http://${host}:${port}/auth/discord/callback`, stateSecret: process.env.DASHBOARD_SESSION_SECRET || '' };
 const dashboardGuildId = process.env.DASHBOARD_GUILD_ID || '';
