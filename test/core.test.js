@@ -322,6 +322,28 @@ test('AI treats saved conversation history as untrusted and non-authoritative', 
   }
 });
 
+test('AI tool calling is limited to read-only community knowledge search', async () => {
+  const previous = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const calls = [];
+  try {
+    const result = await askOpenRouter('Apa aturan server?', null, { fetchImpl: async (_url, init) => {
+      const payload = JSON.parse(init.body); calls.push(payload);
+      if (calls.length === 1) return { ok: true, json: async () => ({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'knowledge-1', type: 'function', function: { name: 'search_community_knowledge', arguments: JSON.stringify({ query: 'spam' }) } }] } }] }) };
+      return { ok: true, json: async () => ({ choices: [{ message: { content: 'Hormati member lain.' } }] }) };
+    } });
+    assert.equal(result.text, 'Hormati member lain.');
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0].tools.map(tool => tool.function.name), ['search_community_knowledge']);
+    assert.equal(calls[1].tools, undefined, 'tool execution is bounded to one read-only call');
+    const toolResult = calls[1].messages.find(message => message.role === 'tool');
+    assert.ok(JSON.parse(toolResult.content).rules.includes('Hormati member lain.'));
+  } finally {
+    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previous;
+  }
+});
+
 test('AI grounds explicit community identity answers in the knowledge base', async () => {
   const previous = process.env.OPENROUTER_API_KEY;
   process.env.OPENROUTER_API_KEY = 'test-key';

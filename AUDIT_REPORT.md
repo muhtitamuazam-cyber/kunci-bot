@@ -31,7 +31,7 @@ Tanggal audit: 2026-12-16
 
 ## 4. Verification evidence
 
-- Local verification: 36/36 tests pass, including mission progress/claim rules, staff access to private tickets, free OpenRouter routing, privacy-safe AI usage metrics, untrusted AI history handling, and Discord gateway readiness health checks; `npm audit --omit=dev` reports zero vulnerabilities; `git diff --check` is clean.
+- Local verification: 37/37 tests pass, including mission progress/claim rules, staff access to private tickets, free OpenRouter routing, privacy-safe AI usage metrics, untrusted AI history handling, bounded read-only AI knowledge tool calls, and Discord gateway readiness health checks; `npm audit --omit=dev` reports zero vulnerabilities; `git diff --check` is clean.
 - `git diff --check`: clean.
 - Production `/healthz`: HTTP 200.
 - Production `/api/status`: HTTP 200 on repeated checks; reports 61 commands, OpenRouter, OAuth, and knowledge base enabled.
@@ -71,8 +71,9 @@ Tanggal audit: 2026-12-16
 - `/healthz` now reports unhealthy until the Discord gateway is ready, and `/api/status` reports bot readiness and guild count.
 - AI status now reports aggregate request outcomes and token counts without exposing prompts, API keys, or raw upstream error messages.
 - AI conversation history is filtered to user/assistant text and explicitly treated as untrusted context rather than policy or community facts.
-- Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 36/36 and `npm audit --omit=dev` reports zero vulnerabilities.
-- These changes are committed and pushed to review branch `codex/kunci-bot-upgrade-20261216`; they have not been deployed or tested against HOKAS MySQL. The HOKAS built-in database is available on `127.0.0.1:3306`; the existing database/user is present but empty. Latest Manage-page check showed no `MYSQL_*` env vars. Configure its existing database credentials before live persistence validation, and rotate the database password previously exposed during setup.
+- AI may make one validated, read-only `search_community_knowledge` tool call per answer; it cannot invoke server administration tools.
+- Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 37/37 and `npm audit --omit=dev` reports zero vulnerabilities.
+- These changes are committed and pushed to review branch `codex/kunci-bot-upgrade-20261216`; they have not been deployed or tested against HOKAS MySQL. The existing HOKAS database is `hokas_s41efc_kunci_bot` at `127.0.0.1:3306` with the same username and remains empty. The service Manage form now has unsaved `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, and `MYSQL_DATABASE` entries staged. Set `MYSQL_PASSWORD` in the same form before saving; the password was not read or copied. Rotate the database password previously exposed during setup.
 - Latest direct runtime check returned HTTP 200 for `/healthz` and `/api/status`; 61 commands, OpenRouter, OAuth, and knowledge base were active; PostgreSQL remained disconnected due to a timeout and Tenor was not configured. HOKAS GitHub settings showed the existing `main` service at commit `c705fc1`; repository `main` remains `57150fc`, and the upgrade branch remains unmerged and undeployed.
 
 ## 8. Manual next actions
