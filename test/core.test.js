@@ -8,7 +8,7 @@ import { createReport, reports, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
-import { retrieveKnowledge } from '../src/ai.js';
+import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
 import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
@@ -111,6 +111,11 @@ test('AI knowledge retrieval returns only relevant community context', () => {
   const result = JSON.parse(retrieveKnowledge('aturan spam komunitas'));
   assert.ok(Array.isArray(result.rules));
   assert.equal(result.topics, undefined);
+});
+
+test('AI rejects invalid input before provider configuration lookup', async () => {
+  await assert.rejects(() => askOpenRouter(''), /question is required/);
+  await assert.rejects(() => askOpenRouter('x'.repeat(2_001)), /too long/);
 });
 
 test('every registered slash command has an interaction handler reference', () => {
