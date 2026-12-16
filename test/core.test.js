@@ -4,6 +4,7 @@ import { commands } from '../src/commands.js';
 import { shop, transfer, account } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
 import { randomTeams } from '../src/gaming.js';
+import { createReport, reports, setBirthday } from '../src/social.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -35,4 +36,12 @@ test('warnings persist by guild and member', () => {
 test('random teams preserve every unique member', () => {
   const teams = randomTeams(['a', 'b', 'c', 'd', 'a'], 2).flat();
   assert.deepEqual(new Set(teams), new Set(['a', 'b', 'c', 'd']));
+});
+
+test('birthday and reports persist', () => {
+  const guild = `social-guild-${Date.now()}`;
+  assert.equal(setBirthday(guild, 'member', '12-31'), '12-31');
+  const row = createReport(guild, 'reporter', 'member', 'spam');
+  assert.equal(reports(guild)[0].id, row.id);
+  assert.equal(reports(guild)[0].status, 'open');
 });

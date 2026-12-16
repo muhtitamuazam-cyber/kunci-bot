@@ -4,6 +4,7 @@ import { achievements, account, buy, claim, gainXp, inventory, leaderboard, shop
 import { askOpenRouter } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { createEvent, createLfg, listEvents, listLfg, randomTeams } from './gaming.js';
+import { birthdays, createReport, reports, setBirthday } from './social.js';
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
@@ -254,6 +255,19 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'quote') {
       await interaction.reply(`💬 “${interaction.options.getString('text', true)}” — ${interaction.user}`);
+      return;
+    }
+    if (interaction.commandName === 'birthday') {
+      if (interaction.options.getSubcommand() === 'set') { const date = interaction.options.getString('date', true); if (!/^\d{2}-\d{2}$/.test(date)) { await interaction.reply({ content: 'Format tanggal harus MM-DD.', ephemeral: true }); return; } setBirthday(interaction.guildId, interaction.user.id, date); await interaction.reply(`🎂 Ulang tahun kamu disimpan: **${date}**.`); }
+      else { const rows = Object.entries(birthdays(interaction.guildId)); await interaction.reply(rows.length ? rows.map(([id, date]) => `<@${id}> — ${date}`).join('\n') : 'Belum ada data ulang tahun.'); }
+      return;
+    }
+    if (interaction.commandName === 'report') {
+      const row = createReport(interaction.guildId, interaction.user.id, interaction.options.getUser('member', true).id, interaction.options.getString('reason', true)); await interaction.reply({ content: `✅ Laporan #${row.id} diteruskan ke staff.`, ephemeral: true });
+      return;
+    }
+    if (interaction.commandName === 'reports') {
+      const rows = reports(interaction.guildId).filter(row => row.status === 'open').slice(-20); await interaction.reply({ content: rows.length ? rows.map(row => `#${row.id}: <@${row.subjectId}> — ${row.reason} (oleh <@${row.reporterId}>)`).join('\n') : 'Tidak ada laporan terbuka.', ephemeral: true });
       return;
     }
     if (interaction.commandName === 'remind') {
