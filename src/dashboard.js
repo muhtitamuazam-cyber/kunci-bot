@@ -7,8 +7,8 @@ import { commands } from './commands.js';
 import { runMigrations } from './migrations.js';
 
 runMigrations();
-const port = Number(process.env.DASHBOARD_PORT || 8787);
-const host = process.env.DASHBOARD_HOST || '127.0.0.1';
+const port = Number(process.env.PORT || process.env.DASHBOARD_PORT || 8787);
+const host = process.env.DASHBOARD_HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 const applicationId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
 const oauth = { clientId: process.env.DISCORD_OAUTH_CLIENT_ID || '', clientSecret: process.env.DISCORD_OAUTH_CLIENT_SECRET || '', redirectUri: process.env.DISCORD_OAUTH_REDIRECT_URI || `http://${host}:${port}/auth/discord/callback`, stateSecret: process.env.DASHBOARD_SESSION_SECRET || '' };
 const oauthConfigured = Boolean(oauth.clientId && oauth.clientSecret && oauth.stateSecret);
