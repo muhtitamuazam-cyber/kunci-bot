@@ -93,3 +93,8 @@ test('schema migration is idempotent and versioned', () => {
   assert.equal(first.version, 1);
   assert.equal(second.version, 1);
 });
+
+test('moderation and configuration commands declare permissions', () => {
+  const protectedNames = new Set(['warn', 'timeout', 'kick', 'ban', 'auditlog', 'reports', 'role', 'autorole', 'verification', 'starboard']);
+  for (const command of commands.filter(item => protectedNames.has(item.name))) assert.ok(command.default_member_permissions, `${command.name} must declare default permissions`);
+});
