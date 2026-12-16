@@ -39,6 +39,8 @@ export const commands = [
     .addUserOption(option => option
       .setName('member')
       .setDescription('Member yang avatarnya ingin dilihat')),
+  new SlashCommandBuilder().setName('meme').setDescription('Mengambil meme dari provider gratis.'),
+  new SlashCommandBuilder().setName('gif').setDescription('Mencari GIF (butuh TENOR_API_KEY jika tersedia).').addStringOption(o => o.setName('query').setDescription('Kata kunci GIF').setRequired(true)),
   new SlashCommandBuilder().setName('balance').setDescription('Melihat saldo KUNCI Coin.'),
   new SlashCommandBuilder().setName('daily').setDescription('Mengambil bonus harian.'),
   new SlashCommandBuilder().setName('work').setDescription('Bekerja untuk mendapatkan KUNCI Coin.'),

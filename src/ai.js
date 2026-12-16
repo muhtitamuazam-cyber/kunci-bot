@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-const model = process.env.OPENROUTER_MODEL || 'openrouter/auto';
+const model = process.env.OPENROUTER_MODEL || 'openrouter/free';
 const memoryFile = path.resolve('data', 'ai-memory.json');
 const requests = new Map();
 fs.mkdirSync(path.dirname(memoryFile), { recursive: true });
@@ -32,7 +32,7 @@ export async function askOpenRouter(question, memoryKey = null) {
     }),
     signal: AbortSignal.timeout(25_000),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.error?.message || `OpenRouter HTTP ${response.status}`);
   const text = data?.choices?.[0]?.message?.content?.trim() || 'Model tidak mengembalikan jawaban.';
   if (memoryKey) { memory[memoryKey] = [...history, { role: 'user', content: question }, { role: 'assistant', content: text }].slice(-6); writeMemory(memory); }

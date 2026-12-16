@@ -157,6 +157,27 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.reply(user.displayAvatarURL({ size: 1024, extension: 'png' }));
       return;
     }
+    if (interaction.commandName === 'meme') {
+      await interaction.deferReply();
+      const response = await fetch('https://meme-api.com/gimme', { signal: AbortSignal.timeout(10_000) });
+      const data = await response.json();
+      if (!response.ok || !data?.url) throw new Error('Meme provider unavailable');
+      await interaction.editReply(`🤣 **${data.title || 'Meme'}**\n${data.url}`);
+      return;
+    }
+    if (interaction.commandName === 'gif') {
+      await interaction.deferReply();
+      const query = interaction.options.getString('query', true);
+      const tenorKey = process.env.TENOR_API_KEY;
+      if (!tenorKey) { await interaction.editReply('GIF belum dikonfigurasi. Tambahkan TENOR_API_KEY di environment HOKAS untuk mengaktifkannya.'); return; }
+      const url = new URL('https://tenor.googleapis.com/v2/search');
+      url.search = new URLSearchParams({ q: query, key: tenorKey, client_key: 'kunci-bot', limit: '8', media_filter: 'gif' });
+      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      const data = await response.json();
+      const result = data?.results?.[Math.floor(Math.random() * (data.results?.length || 1))];
+      await interaction.editReply(result?.media_formats?.gif?.url || 'GIF tidak ditemukan.');
+      return;
+    }
     if (interaction.commandName === 'balance') {
       await interaction.reply(`💰 **${interaction.user.username}**: ${account(interaction.user.id).coins} KUNCI Coin`);
       return;
