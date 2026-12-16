@@ -14,7 +14,7 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Entry point: `src/index.js`.
 - Command registration: `src/register-commands.js`.
 - Command definitions: `src/commands.js`.
-- Database: primary PostgreSQL via `DATABASE_URL` is connected in the live runtime; feature stores use local JSON and can optionally snapshot to HOKAS MySQL.
+- Database: primary PostgreSQL via `DATABASE_URL` is connected in the live runtime; feature stores snapshot to PostgreSQL table `kunci_json_snapshots` and keep local JSON as a working copy.
 - Hosting/deployment: HOKAS server `kunci-bot`, startup `node src/index.js`, deployment berbasis GitHub.
 - Secrets: tidak ditulis ke source; runtime saat ini memakai token yang disalin ke environment process.
 
@@ -27,21 +27,21 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Manual AI acceptance test berhasil setelah grounding diperbaiki: `/ask` dengan pertanyaan `Apa nama komunitas?` mengembalikan jawaban knowledge-base `Nama komunitas ini adalah +KUNCI+ OFFICIAL`.
 - Application ID tetap `1545636382318272552`.
 - Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia. Source sekarang tidak mengaktifkan Message Content Intent secara default; `ENABLE_MESSAGE_CONTENT_INTENT=true` diperlukan secara eksplisit setelah approval portal.
-- Dependency install, syntax check, dan 20 automated tests berhasil; audit dependency terbaru 0 vulnerability. GitHub Actions CI menjalankan test, audit dependency, dan `git diff --check` pada push/PR.
+- Dependency install, syntax check, dan 38 automated tests berhasil; audit dependency terbaru 0 vulnerability. GitHub Actions CI menjalankan test, audit dependency, dan `git diff --check` pada push/PR.
 - Endpoint publik runtime terakhir: `/healthz` HTTP 200, `/api/status` HTTP 200, OpenRouter `configured: true`, OAuth `true`, knowledge base `true`; provider Tenor belum dikonfigurasi.
-- Latest production deployment is branch `codex/kunci-bot-upgrade-20261216`, commit `8695cd3`; HOKAS console reports the bot ready, 61 guild slash commands registered, and primary Database connected. `/api/commands` returns HTTP 200 with 61 commands.
-- MySQL JSON snapshots remain unconfigured; `/api/status` reports `jsonPersistence.configured: false` while the primary database reports `connected: true`.
+- Latest production deployment is branch `codex/kunci-bot-upgrade-20261216`, commit `f10b2b7`; HOKAS console reports the bot ready, 61 slash commands registered, primary database connected, and PostgreSQL JSON snapshots connected. `/api/commands` returns HTTP 200 with 61 commands.
+- Production process was restarted normally; afterward `/healthz` and `/api/status` were healthy, `database.connected: true`, and `jsonPersistence.backend: postgresql` with `connected: true`. Read-only Supabase inspection found three saved feature snapshots (`ai-memory.json`, `economy.json`, `moderation.json`) last written 2026-12-16 17:45 UTC. These are the feature stores used so far; other files are created when a feature first saves data.
 
 ## Missing features
 
-Belum terverifikasi: seluruh acceptance test manual untuk welcome/roles, leveling/achievements, emoji, moderation, dashboard settings, dan persistence across restart. PostgreSQL primary is connected; optional MySQL JSON snapshots and Tenor are not configured. `/gif` has a keyless Wikimedia Commons fallback.
+Belum terverifikasi: seluruh acceptance test manual untuk welcome/roles, leveling/achievements, emoji, moderation, dashboard settings, dan nilai fitur spesifik setelah restart. PostgreSQL snapshot startup/restore is covered by automated restart simulation and production restarted successfully with persistence connected; exact production data equality after restart has not been independently inspected. Tenor is optional and not configured. `/gif` has a keyless Wikimedia Commons fallback.
 
 ## Security and operational issues
 
 - Discord token tersedia di environment hosting dan tidak disimpan di repository; secret manager terpisah tidak terverifikasi.
 - Token tidak boleh dimasukkan ke source control, chat, log, atau laporan.
 - Hosting free memiliki expiry/resource limit; backup HOKAS premium belum aktif.
-- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, rate limit per client, serta endpoint dashboard terproteksi. HOKAS currently deploys commit `8695cd3` from the upgrade branch; live health/status/command endpoints return HTTP 200. HOKAS timer shows about 26 hours remaining and requests a quick verification to extend service time. Field `buildSha` runtime is not independently confirmed. Timeout/kick/ban actions use role hierarchy checks and audit log.
+- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, rate limit per client, serta endpoint dashboard terproteksi. HOKAS currently deploys commit `f10b2b7` from the upgrade branch; live health/status/command endpoints return HTTP 200 and build SHA is confirmed. HOKAS timer shows about 25 hours remaining and requests a quick verification to extend service time. Timeout/kick/ban actions use role hierarchy checks and audit log.
 
 ## Implementation plan
 
@@ -55,8 +55,8 @@ Belum terverifikasi: seluruh acceptance test manual untuk welcome/roles, levelin
 
 ## Current phase
 
-Fondasi Discord dan modul komunitas sudah berjalan di HOKAS. Implementasi saat ini mencakup 61 global slash commands, koneksi OpenRouter untuk `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, memory privat + `/forgetme`, knowledge base lokal, economy, daily/weekly missions, leveling per guild + anti-XP farming + voice XP, emoji/sticker center, welcome/goodbye, profile/member stats, role/self-role/auto-role/verification tools, invite tracking, anti-spam burst, anti-raid join burst, anti-phishing, anti-mass-mention, audit log, polling/suggestion, birthdays, reports, starboard, LFG/events/random teams, tournament registration, giveaway non-cash, private tickets dengan ownership check, persistent reminders, dashboard status/metrics/commands/health API, OAuth2 scaffold, schema migration/backup, keyless GIF fallback tervalidasi, dan 20 automated tests.
+Fondasi Discord dan modul komunitas sudah berjalan di HOKAS. Implementasi saat ini mencakup 61 slash commands, OpenRouter free routing, knowledge base lokal, economy, daily/weekly missions, leveling per guild + anti-XP farming + voice XP, emoji/sticker center, welcome/goodbye, profile/member stats, role/self-role/auto-role/verification tools, invite tracking, anti-spam burst, anti-raid join burst, anti-phishing, anti-mass-mention, audit log, polling/suggestion, birthdays, reports, starboard, LFG/events/random teams, tournament registration, giveaway non-cash, private tickets dengan ownership check, persistent reminders, OAuth2 dashboard, PostgreSQL feature snapshots, schema migration/backup, keyless GIF fallback tervalidasi, dan 38 automated tests.
 
 Dashboard terintegrasi sekarang menyediakan katalog status untuk 10 area master task (AI, member, leveling, emoji, moderation, economy, events, staff, analytics, dan konfigurasi) melalui halaman `/` dan endpoint privat `/api/dashboard`; `/api/status` juga menampilkan status provider tanpa membocorkan secrets; data metrics tetap dibaca dari persistence layer bot yang sama. Startup membuat snapshot backup JSON dengan retensi terbatas. Smoke test live tersedia melalui `npm run smoke:live`.
 
-Master task keseluruhan belum selesai: community knowledge base approval, full manual feature acceptance suite, persistence across restart, backup/recovery hosting, and optional MySQL JSON snapshot setup. Upgrade commit `8695cd3` is deployed and live HTTP health/status/commands are verified; keep the HOKAS service timer active.
+Master task keseluruhan belum selesai: komunitas perlu menyetujui/menambah fakta MGL dan AMK+69; full manual feature acceptance suite; verifikasi nilai data produksi setelah restart; serta rencana backup/recovery hosting. Upgrade commit `f10b2b7` is deployed; live HTTP health/status/commands and a normal process restart are verified. Keep the HOKAS service timer active.

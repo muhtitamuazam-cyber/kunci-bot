@@ -40,7 +40,7 @@ Untuk recovery, hentikan bot, salin file JSON yang dipilih dari snapshot bertime
 
 ## Snapshot fitur ke PostgreSQL atau MySQL
 
-Jika `DATABASE_URL` PostgreSQL tersedia, bot menyimpan delapan berkas data fitur ke tabel `kunci_json_snapshots` pada database yang sama dengan tabel audit/runtime. Saat startup bot memulihkan snapshot database yang lebih baru ke berkas lokal; berkas lokal yang lebih baru diunggah. Sebelum pemulihan, salinan lokal dibuat di `data/backups/`. Tulisannya diserialkan per berkas, dan koneksi yang gagal dicoba lagi. Role database perlu izin `CREATE TABLE` dan `SELECT`/`INSERT`/`UPDATE` pada tabel tersebut.
+Jika `DATABASE_URL` PostgreSQL tersedia, bot menyimpan delapan berkas data fitur ke tabel `kunci_json_snapshots` pada database yang sama dengan tabel audit/runtime. Saat startup bot memulihkan snapshot database yang lebih baru ke berkas lokal; berkas lokal yang lebih baru diunggah. Sebelum pemulihan, salinan lokal dibuat di `data/backups/`. Tulisannya diserialkan per berkas, dan koneksi yang gagal dicoba lagi. `/api/status` merangkum jumlah snapshot, restore, upload, dan backup pada sinkronisasi startup terakhir. Role database perlu izin `CREATE TABLE` dan `SELECT`/`INSERT`/`UPDATE` pada tabel tersebut.
 
 Alternatifnya, konfigurasi MySQL melalui `MYSQL_DATABASE_URL` atau `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, dan `MYSQL_DATABASE`. Saat PostgreSQL maupun MySQL aktif, PostgreSQL menjadi snapshot writer setelah sinkronisasi startup berhasil. File lokal tetap menjadi fallback sementara koneksi tidak tersedia.
 

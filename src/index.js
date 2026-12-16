@@ -62,7 +62,7 @@ client.once(Events.ClientReady, async readyClient => {
         console.log(`Database: ${result.connected ? 'connected' : 'not connected'}`);
         if (result.connected) {
           const snapshots = await initPostgresJsonPersistence();
-          console.log(`PostgreSQL JSON snapshots: ${snapshots.connected ? 'connected' : 'not connected'}`);
+          console.log(`PostgreSQL JSON snapshots: ${snapshots.connected ? 'connected' : 'not connected'} (${snapshots.snapshots} found, ${snapshots.restored} restored, ${snapshots.uploaded} uploaded, ${snapshots.backedUp} backed up)`);
         } else {
           setTimeout(() => { persistenceReady = connectDatabase(); }, 60_000).unref();
         }
