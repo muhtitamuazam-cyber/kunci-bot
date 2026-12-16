@@ -19,6 +19,7 @@ function connectionString() {
       url.hostname = poolerHost;
       url.port = process.env.SUPABASE_POOLER_PORT || '6543';
       if (url.username === 'postgres') url.username = `postgres.${match[1]}`;
+      url.searchParams.delete('sslmode');
       return url.toString();
     }
     // pg's connection-string parser can override the explicit SSL options
