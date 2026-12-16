@@ -18,17 +18,17 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Hosting/deployment: belum teridentifikasi; proses saat ini berjalan lokal.
 - Secrets: tidak ditulis ke source; runtime saat ini memakai token yang disalin ke environment process.
 
-## Verified existing state
+## Verified current state
 
 - Bot berhasil login sebagai KUNCI BOT#9821.
-- Discord REST mengembalikan enam global slash commands: `/help`, `/ping`, `/ask`, `/serverinfo`, `/userinfo`, `/avatar`.
+- Discord REST berhasil mendaftarkan 47 global slash commands.
 - Application ID tetap `1545636382318272552`.
 - Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia.
-- Dependency install dan syntax check berhasil; audit dependency tidak menemukan vulnerability produksi.
+- Dependency install, syntax check, dan 6 automated tests berhasil; `npm audit --omit=dev` menemukan 0 vulnerability.
 
 ## Missing features
 
-Belum ada bukti implementasi untuk AI provider/knowledge base, memory, welcome/roles, leveling, emoji/sticker center, social features, gaming ecosystem, moderation engine, economy, staff dashboard, web dashboard, persistent database, automated tests, atau production hosting.
+Belum terverifikasi: conversation memory jangka panjang dengan kontrol privasi, auto-role/self-role workflow, achievement/missions lengkap, starboard/GIF/meme provider, tournament/giveaway workflow, ticket support, OAuth2 dashboard publik, database migration formal, dan production hosting.
 
 ## Security and operational issues
 
@@ -49,6 +49,6 @@ Belum ada bukti implementasi untuk AI provider/knowledge base, memory, welcome/r
 
 ## Current phase
 
-Fondasi Discord dan beberapa modul awal sudah selesai secara lokal dan terverifikasi. Implementasi saat ini mencakup 22 global slash commands, koneksi OpenRouter untuk `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, economy dasar, emoji/sticker center, welcome/goodbye, moderation dasar, polling/suggestion, serta autostart user-level Windows.
+Fondasi Discord dan modul komunitas sudah berjalan lokal dan terverifikasi. Implementasi saat ini mencakup 47 global slash commands, koneksi OpenRouter untuk `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, knowledge base lokal, economy, leveling dasar, emoji/sticker center, welcome/goodbye, profile/member stats, role tools, anti-spam burst, anti-mass-mention, audit log, polling/suggestion, birthdays, reports, LFG/events/random teams, dashboard status API, test suite, serta autostart user-level Windows.
 
 Master task keseluruhan belum selesai: database produksi, knowledge base komunitas, leveling penuh, anti-abuse, gaming ecosystem, staff dashboard, web dashboard, integration test suite, dan deployment hosting masih belum terbukti tersedia atau terverifikasi.
