@@ -7,3 +7,6 @@ function save(data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); }
 export function setAutoRole(guildId, roleId) { const data = load(); data[guildId] ??= {}; data[guildId].autoRoleId = roleId; save(data); }
 export function getAutoRole(guildId) { return load()[guildId]?.autoRoleId ?? null; }
 export function clearAutoRole(guildId) { const data = load(); if (data[guildId]) delete data[guildId].autoRoleId; save(data); }
+export function setVerificationRole(guildId, roleId) { const data = load(); data[guildId] ??= {}; data[guildId].verificationRoleId = roleId; save(data); }
+export function getVerificationRole(guildId) { return load()[guildId]?.verificationRoleId ?? null; }
+export function clearVerificationRole(guildId) { const data = load(); if (data[guildId]) delete data[guildId].verificationRoleId; save(data); }

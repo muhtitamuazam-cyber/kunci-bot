@@ -6,6 +6,7 @@ import { addWarning, getWarnings } from '../src/moderation.js';
 import { createTournament, listTournaments, randomTeams, registerTournament } from '../src/gaming.js';
 import { createReport, reports, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
+import { clearVerificationRole, getVerificationRole, setVerificationRole } from '../src/config.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -60,4 +61,12 @@ test('reminders persist and can be removed', () => {
   assert.ok(pendingReminders().some(item => item.id === row.id));
   removeReminder(row.id);
   assert.equal(pendingReminders().some(item => item.id === row.id), false);
+});
+
+test('verification role configuration persists', () => {
+  const guild = `verification-guild-${Date.now()}`;
+  setVerificationRole(guild, 'role-123');
+  assert.equal(getVerificationRole(guild), 'role-123');
+  clearVerificationRole(guild);
+  assert.equal(getVerificationRole(guild), null);
 });

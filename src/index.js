@@ -6,7 +6,7 @@ import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { createEvent, createLfg, createTournament, listEvents, listLfg, listTournaments, randomTeams, registerTournament } from './gaming.js';
 import { birthdays, createReport, reports, setBirthday } from './social.js';
-import { clearAutoRole, getAutoRole, setAutoRole } from './config.js';
+import { clearAutoRole, clearVerificationRole, getAutoRole, getVerificationRole, setAutoRole, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 
 const token = process.env.DISCORD_TOKEN;
@@ -131,6 +131,20 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'forgetme') { forgetMemory(`${interaction.guildId ?? 'dm'}:${interaction.user.id}`); await interaction.reply({ content: '✅ Memory AI kamu sudah dihapus.', ephemeral: true }); return; }
+    if (interaction.commandName === 'verification') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'set') { setVerificationRole(interaction.guildId, interaction.options.getRole('role', true).id); await interaction.reply('✅ Role verifikasi disimpan. Member dapat memakai `/verify`.'); }
+      else if (sub === 'disable') { clearVerificationRole(interaction.guildId); await interaction.reply('✅ Sistem verifikasi dimatikan.'); }
+      else { const roleId = getVerificationRole(interaction.guildId); await interaction.reply(roleId ? `Role verifikasi: <@&${roleId}>` : 'Role verifikasi belum diatur.'); }
+      return;
+    }
+    if (interaction.commandName === 'verify') {
+      const roleId = getVerificationRole(interaction.guildId); const role = roleId ? interaction.guild.roles.cache.get(roleId) : null;
+      if (!role) { await interaction.reply({ content: 'Sistem verifikasi belum dikonfigurasi staff.', ephemeral: true }); return; }
+      if (!interaction.guild.members.me.permissions.has('ManageRoles') || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Bot tidak memiliki izin atau posisi role verifikasi terlalu tinggi.', ephemeral: true }); return; }
+      await interaction.member.roles.add(role, 'Member self-verification'); await interaction.reply({ content: `✅ Kamu berhasil diverifikasi dengan role ${role}.`, ephemeral: true });
+      return;
+    }
     if (interaction.commandName === 'serverinfo') {
       if (!interaction.guild) {
         await interaction.reply({ content: 'Command ini hanya tersedia di server.', ephemeral: true });
