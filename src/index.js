@@ -10,11 +10,9 @@ import { clearAutoRole, clearStarboardChannel, clearVerificationRole, getAutoRol
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 import { runMigrations } from './migrations.js';
 import { findCommonsGif } from './media.js';
-import { initDatabase } from './database.js';
 import './dashboard.js';
 
 runMigrations();
-initDatabase().then(result => console.log(`Database: ${result.connected ? 'connected' : 'JSON fallback'}`)).catch(error => console.error('database_init_error', error.message));
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
