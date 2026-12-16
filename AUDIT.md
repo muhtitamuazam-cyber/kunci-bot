@@ -14,28 +14,28 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Entry point: `src/index.js`.
 - Command registration: `src/register-commands.js`.
 - Command definitions: `src/commands.js`.
-- Database: belum tersedia.
-- Hosting/deployment: belum teridentifikasi; proses saat ini berjalan lokal.
+- Database: JSON persistence existing dengan schema marker/migration dan backup otomatis (`src/migrations.js`); belum database SQL.
+- Hosting/deployment: HOKAS server `kunci-bot`, startup `node src/index.js`, deployment berbasis GitHub.
 - Secrets: tidak ditulis ke source; runtime saat ini memakai token yang disalin ke environment process.
 
 ## Verified current state
 
 - Bot berhasil login sebagai KUNCI BOT#9821.
-- Discord REST berhasil mendaftarkan 53 global slash commands.
+- Discord REST berhasil mendaftarkan 61 global slash commands pada HOKAS.
 - Application ID tetap `1545636382318272552`.
 - Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia.
-- Dependency install, syntax check, dan 7 automated tests berhasil; `npm audit --omit=dev` menemukan 0 vulnerability.
+- Dependency install, syntax check, dan 11 automated tests berhasil; audit dependency sebelumnya 0 vulnerability.
 
 ## Missing features
 
-Belum terverifikasi: auto-role/self-role production workflow pada server existing, starboard/GIF/meme provider eksternal, tournament management penuh, OAuth2 dashboard publik, database migration formal, dan production hosting.
+Belum terverifikasi: OAuth2 dashboard publik (kode sudah tersedia tetapi client secret/redirect belum dikonfigurasi), database SQL formal, full integration test suite, dan seluruh acceptance test manual di Discord.
 
 ## Security and operational issues
 
 - Token baru sudah dibuat di Discord Developer Portal, tetapi belum disimpan ke secret manager atau `.env` persisten.
 - Token tidak boleh dimasukkan ke source control, chat, log, atau laporan.
-- Bot belum layak deployment produksi karena belum ada database, health monitoring, restart policy, dan test suite.
-- Command `/ask` masih placeholder dan tidak boleh dianggap sebagai AI yang sudah terhubung.
+- Hosting free memiliki expiry/resource limit; backup HOKAS premium belum aktif.
+- Dashboard OAuth2 default disabled sampai secret, session secret, dan redirect URI dikonfigurasi.
 
 ## Implementation plan
 
@@ -49,6 +49,6 @@ Belum terverifikasi: auto-role/self-role production workflow pada server existin
 
 ## Current phase
 
-Fondasi Discord dan modul komunitas sudah berjalan lokal dan terverifikasi. Implementasi saat ini mencakup 53 global slash commands, koneksi OpenRouter untuk `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, memory privat + `/forgetme`, knowledge base lokal, economy, daily/weekly missions, leveling dasar + voice XP, emoji/sticker center, welcome/goodbye, profile/member stats, role/self-role/auto-role tools, anti-spam burst, anti-mass-mention, audit log, polling/suggestion, birthdays, reports, LFG/events/random teams, giveaway non-cash, private tickets, persistent reminders, dashboard status/metrics API, test suite, serta autostart user-level Windows.
+Fondasi Discord dan modul komunitas sudah berjalan di HOKAS. Implementasi saat ini mencakup 61 global slash commands, koneksi OpenRouter untuk `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, memory privat + `/forgetme`, knowledge base lokal, economy, daily/weekly missions, leveling + voice XP, emoji/sticker center, welcome/goodbye, profile/member stats, role/self-role/auto-role/verification tools, invite tracking, anti-spam burst, anti-raid join burst, anti-phishing, anti-mass-mention, audit log, polling/suggestion, birthdays, reports, starboard, LFG/events/random teams, tournament registration, giveaway non-cash, private tickets, persistent reminders, dashboard status/metrics API, OAuth2 scaffold, schema migration/backup, dan 11 automated tests.
 
-Master task keseluruhan belum selesai: database produksi, knowledge base komunitas, leveling penuh, anti-abuse, gaming ecosystem, staff dashboard, web dashboard, integration test suite, dan deployment hosting masih belum terbukti tersedia atau terverifikasi.
+Master task keseluruhan belum selesai: OAuth2 credential/redirect deployment, database SQL produksi, knowledge base komunitas yang disetujui, dashboard modul penuh, integration test suite manual, backup/recovery hosting, dan seluruh pengujian acceptance Discord.
