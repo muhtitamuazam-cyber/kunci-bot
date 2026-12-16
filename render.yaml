@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: kunci-bot
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node src/index.js
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: REGISTER_COMMANDS_ON_START
+        value: "true"
+      - key: OPENROUTER_MODEL
+        value: openrouter/auto
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DISCORD_OAUTH_CLIENT_ID
+        sync: false
+      - key: DISCORD_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_OAUTH_REDIRECT_URI
+        sync: false
+      - key: DASHBOARD_SESSION_SECRET
+        generateValue: true
