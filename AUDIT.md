@@ -24,6 +24,7 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Discord REST berhasil mendaftarkan 61 global slash commands pada HOKAS.
 - Manual acceptance test di server existing berhasil: `/ping` dikirim di `#peraturan` dan respons `Pong` dari KUNCI BOT terlihat di Discord.
 - Manual economy acceptance test juga berhasil: `/balance` di `#peraturan` mengembalikan `0 KUNCI Coin` untuk akun penguji tanpa error.
+- Manual AI acceptance test berhasil setelah grounding diperbaiki: `/ask` dengan pertanyaan `Apa nama komunitas?` mengembalikan jawaban knowledge-base `Nama komunitas ini adalah +KUNCI+ OFFICIAL`.
 - Application ID tetap `1545636382318272552`.
 - Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia.
 - Dependency install, syntax check, dan 17 automated tests berhasil; audit dependency terbaru 0 vulnerability.
