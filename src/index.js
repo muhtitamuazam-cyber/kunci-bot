@@ -58,7 +58,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'help') {
-      await interaction.reply('KUNCI BOT siap. Gunakan `/ping` untuk cek koneksi.');
+      await interaction.reply('**KUNCI BOT commands**\nAI: `/ask` `/chat` `/translate` `/summarize` `/explain`\nMember: `/profile` `/memberstats` `/rank` `/achievements`\nEconomy: `/balance` `/daily` `/work` `/shop` `/buy` `/transfer` `/inventory`\nCommunity: `/poll` `/suggest` `/quote` `/birthday` `/remind`\nGaming: `/lfg` `/event` `/randomteam`\nModeration: `/warn` `/warnings` `/timeout` `/kick` `/ban` `/auditlog`\nMedia: `/emoji` `/sticker` `/emojilist` `/randomemoji` `/randomsticker`');
       return;
     }
     if (interaction.commandName === 'ask') {
@@ -169,7 +169,7 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.reply({ content: result.ok ? `✅ Membeli ${result.item.name}. Saldo: ${result.coins}.` : 'Item tidak ditemukan atau saldo tidak cukup.', ephemeral: !result.ok });
       return;
     }
-    if (interaction.commandName === 'emojilist') {
+    if (['emojilist', 'emoji'].includes(interaction.commandName)) {
       const emojis = [...interaction.guild?.emojis.cache.values() ?? []];
       await interaction.reply(emojis.length ? emojis.map(e => `${e} (${e.name})`).join(' ').slice(0, 1900) : 'Belum ada emoji custom di server ini.');
       return;
@@ -179,7 +179,7 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.reply(emojis.length ? `${emojis[Math.floor(Math.random() * emojis.length)]}` : 'Belum ada emoji custom di server ini.');
       return;
     }
-    if (interaction.commandName === 'randomsticker') {
+    if (['randomsticker', 'sticker'].includes(interaction.commandName)) {
       const stickers = [...interaction.guild?.stickers.cache.values() ?? []];
       await interaction.reply(stickers.length ? stickers[Math.floor(Math.random() * stickers.length)].url : 'Belum ada sticker server yang tersedia.');
       return;

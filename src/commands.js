@@ -46,6 +46,8 @@ export const commands = [
   new SlashCommandBuilder().setName('transfer').setDescription('Mengirim KUNCI Coin ke member lain.').addUserOption(o => o.setName('member').setDescription('Penerima').setRequired(true)).addIntegerOption(o => o.setName('amount').setDescription('Jumlah coin').setMinValue(1).setRequired(true)),
   new SlashCommandBuilder().setName('claim').setDescription('Klaim bonus komunitas sekali sehari.'),
   new SlashCommandBuilder().setName('emojilist').setDescription('Melihat emoji custom server.'),
+  new SlashCommandBuilder().setName('emoji').setDescription('Membuka emoji center server.'),
+  new SlashCommandBuilder().setName('sticker').setDescription('Mengirim sticker server acak.'),
   new SlashCommandBuilder().setName('randomemoji').setDescription('Mengirim emoji custom acak.'),
   new SlashCommandBuilder().setName('randomsticker').setDescription('Mengirim sticker server acak.'),
   new SlashCommandBuilder().setName('addemoji').setDescription('Menambahkan emoji dari URL (butuh Manage Expressions).').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuildExpressions).addStringOption(o => o.setName('name').setDescription('Nama emoji').setRequired(true)).addStringOption(o => o.setName('url').setDescription('URL gambar PNG/JPG/GIF').setRequired(true)),
