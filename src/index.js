@@ -11,9 +11,10 @@ import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates] });
 const spamWindows = new Map();
 const moderationCooldown = new Map();
+const voiceSessions = new Map();
 
 client.once(Events.ClientReady, readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
@@ -56,6 +57,15 @@ client.on(Events.MessageCreate, async message => {
     moderationCooldown.set(key, now); setTimeout(() => moderationCooldown.delete(key), 60_000);
     await message.member.timeout(60_000, massMention ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst').catch(() => {});
     writeAudit(message.guild.id, massMention ? 'auto_mass_mention' : 'auto_spam', client.user.id, message.author.id, '60 second timeout');
+  }
+});
+
+client.on(Events.VoiceStateUpdate, (oldState, newState) => {
+  const key = `${newState.guild.id}:${newState.id}`;
+  if (!oldState.channelId && newState.channelId) voiceSessions.set(key, Date.now());
+  if (oldState.channelId && !newState.channelId) {
+    const started = voiceSessions.get(key); voiceSessions.delete(key);
+    if (started && Date.now() - started >= 600_000) { const result = gainXp(newState.id, 25); writeAudit(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`); }
   }
 });
 
