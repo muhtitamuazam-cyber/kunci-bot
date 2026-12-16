@@ -27,7 +27,7 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Manual AI acceptance test berhasil setelah grounding diperbaiki: `/ask` dengan pertanyaan `Apa nama komunitas?` mengembalikan jawaban knowledge-base `Nama komunitas ini adalah +KUNCI+ OFFICIAL`.
 - Application ID tetap `1545636382318272552`.
 - Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia.
-- Dependency install, syntax check, dan 19 automated tests berhasil; audit dependency terbaru 0 vulnerability.
+- Dependency install, syntax check, dan 20 automated tests berhasil; audit dependency terbaru 0 vulnerability. GitHub Actions CI menjalankan test, audit dependency, dan `git diff --check` pada push/PR.
 - Endpoint publik runtime terakhir: `/healthz` HTTP 200, `/api/status` HTTP 200, OpenRouter `configured: true`, OAuth `true`, knowledge base `true`; provider Tenor belum dikonfigurasi.
 
 ## Missing features
@@ -53,7 +53,7 @@ Belum terverifikasi: database SQL formal, full integration test suite, dan selur
 
 ## Current phase
 
-Fondasi Discord dan modul komunitas sudah berjalan di HOKAS. Implementasi saat ini mencakup 61 global slash commands, koneksi OpenRouter untuk `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, memory privat + `/forgetme`, knowledge base lokal, economy, daily/weekly missions, leveling + voice XP, emoji/sticker center, welcome/goodbye, profile/member stats, role/self-role/auto-role/verification tools, invite tracking, anti-spam burst, anti-raid join burst, anti-phishing, anti-mass-mention, audit log, polling/suggestion, birthdays, reports, starboard, LFG/events/random teams, tournament registration, giveaway non-cash, private tickets dengan ownership check, persistent reminders, dashboard status/metrics/commands/health API, OAuth2 scaffold, schema migration/backup, keyless GIF fallback tervalidasi, dan 19 automated tests.
+Fondasi Discord dan modul komunitas sudah berjalan di HOKAS. Implementasi saat ini mencakup 61 global slash commands, koneksi OpenRouter untuk `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, memory privat + `/forgetme`, knowledge base lokal, economy, daily/weekly missions, leveling per guild + anti-XP farming + voice XP, emoji/sticker center, welcome/goodbye, profile/member stats, role/self-role/auto-role/verification tools, invite tracking, anti-spam burst, anti-raid join burst, anti-phishing, anti-mass-mention, audit log, polling/suggestion, birthdays, reports, starboard, LFG/events/random teams, tournament registration, giveaway non-cash, private tickets dengan ownership check, persistent reminders, dashboard status/metrics/commands/health API, OAuth2 scaffold, schema migration/backup, keyless GIF fallback tervalidasi, dan 20 automated tests.
 
 Dashboard terintegrasi sekarang menyediakan katalog status untuk 10 area master task (AI, member, leveling, emoji, moderation, economy, events, staff, analytics, dan konfigurasi) melalui halaman `/` dan endpoint privat `/api/dashboard`; `/api/status` juga menampilkan status provider tanpa membocorkan secrets; data metrics tetap dibaca dari persistence layer bot yang sama. Startup membuat snapshot backup JSON dengan retensi terbatas.
 
