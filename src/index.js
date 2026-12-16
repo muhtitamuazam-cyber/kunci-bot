@@ -26,6 +26,15 @@ const inviteStats = new Map();
 const joinWindows = new Map();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 const starboardedMessages = new Set();
+async function findCommonsGif(query) {
+  const search = new URL('https://commons.wikimedia.org/w/api.php');
+  search.search = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: `${query} filetype:gif`, gsrnamespace: '6', gsrlimit: '8', prop: 'imageinfo', iiprop: 'url|mime', iiurlwidth: '480', format: 'json', origin: '*' });
+  const response = await fetch(search, { headers: { 'User-Agent': 'KUNCI-BOT/1.0 (Discord community bot)' }, signal: AbortSignal.timeout(8_000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error) return null;
+  const rows = Object.values(data.query?.pages ?? {}).filter(page => page.imageinfo?.[0]?.mime === 'image/gif');
+  return rows[Math.floor(Math.random() * rows.length)]?.imageinfo?.[0]?.thumburl || rows[0]?.imageinfo?.[0]?.url || null;
+}
 function canActOnMember(interaction, target) {
   if (!interaction.guild || !target) return false;
   if (target.id === interaction.guild.ownerId) return interaction.user.id === interaction.guild.ownerId;
@@ -250,7 +259,11 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.deferReply();
       const query = interaction.options.getString('query', true);
       const tenorKey = process.env.TENOR_API_KEY;
-      if (!tenorKey) { await interaction.editReply('GIF belum dikonfigurasi. Tambahkan TENOR_API_KEY di environment HOKAS untuk mengaktifkannya.'); return; }
+      if (!tenorKey) {
+        const commonsUrl = await findCommonsGif(query).catch(() => null);
+        await interaction.editReply(commonsUrl ? `🎞️ ${commonsUrl}` : 'GIF sedang tidak tersedia. Provider resmi belum mengembalikan hasil; coba lagi nanti.');
+        return;
+      }
       const url = new URL('https://tenor.googleapis.com/v2/search');
       url.search = new URLSearchParams({ q: query, key: tenorKey, client_key: 'kunci-bot', limit: '8', media_filter: 'gif' });
       const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
