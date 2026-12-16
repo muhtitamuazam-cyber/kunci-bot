@@ -6,6 +6,7 @@ import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { createEvent, createLfg, listEvents, listLfg, randomTeams } from './gaming.js';
 import { birthdays, createReport, reports, setBirthday } from './social.js';
 import { clearAutoRole, getAutoRole, setAutoRole } from './config.js';
+import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
@@ -16,7 +17,13 @@ const moderationCooldown = new Map();
 
 client.once(Events.ClientReady, readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
+  for (const reminder of pendingReminders()) scheduleReminder(reminder);
 });
+
+function scheduleReminder(reminder) {
+  const wait = Math.max(0, reminder.dueAt - Date.now());
+  setTimeout(async () => { const user = await client.users.fetch(reminder.userId).catch(() => null); if (user) await user.send(`⏰ Pengingat: ${reminder.message}`).catch(() => {}); removeReminder(reminder.id); }, wait);
+}
 
 client.on(Events.GuildMemberAdd, async member => {
   writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined');
@@ -314,8 +321,8 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'remind') {
       const minutes = interaction.options.getInteger('minutes', true);
       const message = interaction.options.getString('message', true);
+      const reminder = addReminder(interaction.user.id, message, Date.now() + minutes * 60_000); scheduleReminder(reminder);
       await interaction.reply({ content: `⏰ Pengingat disetel ${minutes} menit dari sekarang.`, ephemeral: true });
-      setTimeout(() => interaction.followUp({ content: `⏰ Pengingat untuk ${interaction.user}: ${message}` }).catch(error => console.error('reminder_error', error)), minutes * 60_000);
       return;
     }
     if (interaction.commandName === 'daily' || interaction.commandName === 'work') {

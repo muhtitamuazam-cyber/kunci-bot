@@ -5,6 +5,7 @@ import { shop, transfer, account } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
 import { randomTeams } from '../src/gaming.js';
 import { createReport, reports, setBirthday } from '../src/social.js';
+import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -44,4 +45,11 @@ test('birthday and reports persist', () => {
   const row = createReport(guild, 'reporter', 'member', 'spam');
   assert.equal(reports(guild)[0].id, row.id);
   assert.equal(reports(guild)[0].status, 'open');
+});
+
+test('reminders persist and can be removed', () => {
+  const row = addReminder(`reminder-user-${Date.now()}`, 'test reminder', Date.now() + 60_000);
+  assert.ok(pendingReminders().some(item => item.id === row.id));
+  removeReminder(row.id);
+  assert.equal(pendingReminders().some(item => item.id === row.id), false);
 });
