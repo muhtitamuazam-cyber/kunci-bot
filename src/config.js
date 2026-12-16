@@ -10,3 +10,6 @@ export function clearAutoRole(guildId) { const data = load(); if (data[guildId])
 export function setVerificationRole(guildId, roleId) { const data = load(); data[guildId] ??= {}; data[guildId].verificationRoleId = roleId; save(data); }
 export function getVerificationRole(guildId) { return load()[guildId]?.verificationRoleId ?? null; }
 export function clearVerificationRole(guildId) { const data = load(); if (data[guildId]) delete data[guildId].verificationRoleId; save(data); }
+export function setStarboardChannel(guildId, channelId) { const data = load(); data[guildId] ??= {}; data[guildId].starboardChannelId = channelId; save(data); }
+export function getStarboardChannel(guildId) { return load()[guildId]?.starboardChannelId ?? null; }
+export function clearStarboardChannel(guildId) { const data = load(); if (data[guildId]) delete data[guildId].starboardChannelId; save(data); }

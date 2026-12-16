@@ -6,7 +6,7 @@ import { addWarning, getWarnings } from '../src/moderation.js';
 import { createTournament, listTournaments, randomTeams, registerTournament } from '../src/gaming.js';
 import { createReport, reports, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
-import { clearVerificationRole, getVerificationRole, setVerificationRole } from '../src/config.js';
+import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -76,4 +76,12 @@ test('command set includes verification and tournament workflows', () => {
   assert.ok(names.includes('verify'));
   assert.ok(names.includes('verification'));
   assert.ok(names.includes('tournament'));
+});
+
+test('starboard channel configuration persists', () => {
+  const guild = `starboard-guild-${Date.now()}`;
+  setStarboardChannel(guild, 'channel-123');
+  assert.equal(getStarboardChannel(guild), 'channel-123');
+  clearStarboardChannel(guild);
+  assert.equal(getStarboardChannel(guild), null);
 });

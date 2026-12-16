@@ -6,13 +6,13 @@ import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { createEvent, createLfg, createTournament, listEvents, listLfg, listTournaments, randomTeams, registerTournament } from './gaming.js';
 import { birthdays, createReport, reports, setBirthday } from './social.js';
-import { clearAutoRole, clearVerificationRole, getAutoRole, getVerificationRole, setAutoRole, setVerificationRole } from './config.js';
+import { clearAutoRole, clearStarboardChannel, clearVerificationRole, getAutoRole, getStarboardChannel, getVerificationRole, setAutoRole, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessageReactions] });
 const spamWindows = new Map();
 const moderationCooldown = new Map();
 const voiceSessions = new Map();
@@ -20,6 +20,7 @@ const inviteCache = new Map();
 const inviteStats = new Map();
 const joinWindows = new Map();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
+const starboardedMessages = new Set();
 
 client.once(Events.ClientReady, async readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
@@ -82,6 +83,14 @@ client.on(Events.MessageCreate, async message => {
   }
 });
 
+client.on(Events.MessageReactionAdd, async reaction => {
+  if (reaction.partial) await reaction.fetch().catch(() => null);
+  const message = reaction.message; if (!message?.guild || reaction.emoji.name !== '⭐' || (reaction.count ?? 0) < 5) return;
+  const channelId = getStarboardChannel(message.guild.id); const target = channelId ? message.guild.channels.cache.get(channelId) : null;
+  if (!target?.isTextBased() || starboardedMessages.has(message.id)) return;
+  starboardedMessages.add(message.id); await target.send(`⭐ **${reaction.count}** — ${message.author}\n${message.url}\n> ${(message.content || '[lampiran]').slice(0, 800)}`).catch(() => starboardedMessages.delete(message.id));
+});
+
 client.on(Events.VoiceStateUpdate, (oldState, newState) => {
   const key = `${newState.guild.id}:${newState.id}`;
   if (!oldState.channelId && newState.channelId) voiceSessions.set(key, Date.now());
@@ -139,6 +148,13 @@ client.on(Events.InteractionCreate, async interaction => {
       if (sub === 'set') { setVerificationRole(interaction.guildId, interaction.options.getRole('role', true).id); await interaction.reply('✅ Role verifikasi disimpan. Member dapat memakai `/verify`.'); }
       else if (sub === 'disable') { clearVerificationRole(interaction.guildId); await interaction.reply('✅ Sistem verifikasi dimatikan.'); }
       else { const roleId = getVerificationRole(interaction.guildId); await interaction.reply(roleId ? `Role verifikasi: <@&${roleId}>` : 'Role verifikasi belum diatur.'); }
+      return;
+    }
+    if (interaction.commandName === 'starboard') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'set') { setStarboardChannel(interaction.guildId, interaction.options.getChannel('channel', true).id); await interaction.reply('✅ Starboard disimpan. Pesan dengan 5 ⭐ akan diposting di kanal tersebut.'); }
+      else if (sub === 'disable') { clearStarboardChannel(interaction.guildId); await interaction.reply('✅ Starboard dimatikan.'); }
+      else { const channelId = getStarboardChannel(interaction.guildId); await interaction.reply(channelId ? `Kanal starboard: <#${channelId}>` : 'Starboard belum diatur.'); }
       return;
     }
     if (interaction.commandName === 'verify') {
