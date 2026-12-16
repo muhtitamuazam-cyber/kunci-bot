@@ -15,6 +15,7 @@ runMigrations();
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
+console.log(`KUNCI AI configuration: ${process.env.OPENROUTER_API_KEY ? 'configured' : 'missing'}`);
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessageReactions] });
 const spamWindows = new Map();
