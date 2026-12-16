@@ -2,11 +2,12 @@ import pg from 'pg';
 
 const { Pool } = pg;
 let pool;
+let state = { configured: databaseConfigured(), connected: false };
 
 export function databaseConfigured() { return Boolean(process.env.DATABASE_URL); }
 
 export async function initDatabase() {
-  if (!databaseConfigured()) return { configured: false, connected: false };
+  if (!databaseConfigured()) return state;
   pool ??= new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 3 });
   const client = await pool.connect();
   try {
@@ -32,9 +33,12 @@ export async function initDatabase() {
         values ('database_connection', true, 'PostgreSQL reachable')
         on conflict (name) do update set checked_at=now(), ok=excluded.ok, detail=excluded.detail;
     `);
-    return { configured: true, connected: true };
+    state = { configured: true, connected: true };
+    return state;
   } finally { client.release(); }
 }
+
+export function getDatabaseStatus() { return { ...state }; }
 
 export function recordAuditEvent(event) {
   if (!pool) return;
