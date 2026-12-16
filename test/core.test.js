@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
 import { shop, transfer, account } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
+import { randomTeams } from '../src/gaming.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -29,4 +30,9 @@ test('warnings persist by guild and member', () => {
   addWarning(guild, member, 'moderator', 'test reason');
   assert.equal(getWarnings(guild, member).length, 1);
   assert.equal(getWarnings(guild, member)[0].reason, 'test reason');
+});
+
+test('random teams preserve every unique member', () => {
+  const teams = randomTeams(['a', 'b', 'c', 'd', 'a'], 2).flat();
+  assert.deepEqual(new Set(teams), new Set(['a', 'b', 'c', 'd']));
 });

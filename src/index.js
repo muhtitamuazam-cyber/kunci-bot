@@ -3,6 +3,7 @@ import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { achievements, account, buy, claim, gainXp, inventory, leaderboard, shop, transfer } from './economy.js';
 import { askOpenRouter } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
+import { createEvent, createLfg, listEvents, listLfg, randomTeams } from './gaming.js';
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
@@ -194,6 +195,23 @@ client.on(Events.InteractionCreate, async interaction => {
       if (action === 'add') await target.roles.add(role, `Requested by ${interaction.user.tag}`); else await target.roles.remove(role, `Requested by ${interaction.user.tag}`);
       writeAudit(interaction.guildId, `role_${action}`, interaction.user.id, target.id, role.name);
       await interaction.reply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.`);
+      return;
+    }
+    if (interaction.commandName === 'lfg') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'create') { const row = createLfg(interaction.guildId, interaction.user.id, interaction.options.getString('game', true), interaction.options.getString('details', true)); await interaction.reply(`🎮 LFG dibuat untuk **${row.game}**: ${row.details}`); }
+      else { const rows = listLfg(interaction.guildId).slice(-10); await interaction.reply(rows.length ? rows.map(row => `🎮 <@${row.userId}> — **${row.game}**: ${row.details}`).join('\n') : 'Belum ada posting LFG.'); }
+      return;
+    }
+    if (interaction.commandName === 'event') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'create') { const row = createEvent(interaction.guildId, interaction.user.id, interaction.options.getString('name', true), interaction.options.getString('time', true)); await interaction.reply(`📅 Event **${row.name}** dibuat untuk ${row.at}.`); }
+      else { const rows = listEvents(interaction.guildId).slice(-10); await interaction.reply(rows.length ? rows.map(row => `📅 **${row.name}** — ${row.at} (<@${row.userId}>)`).join('\n') : 'Belum ada event.'); }
+      return;
+    }
+    if (interaction.commandName === 'randomteam') {
+      const ids = interaction.options.getString('members', true).split(/\s+/).map(value => value.replace(/[<@!>]/g, '')).filter(Boolean); const teams = randomTeams(ids, interaction.options.getInteger('size', true));
+      await interaction.reply(teams.map((team, index) => `**Tim ${index + 1}:** ${team.map(id => `<@${id}>`).join(' ')}`).join('\n'));
       return;
     }
     if (['timeout', 'kick', 'ban'].includes(interaction.commandName)) {
