@@ -27,6 +27,8 @@ export const commands = [
     .addUserOption(option => option
       .setName('member')
       .setDescription('Member yang ingin dilihat')),
+  new SlashCommandBuilder().setName('profile').setDescription('Melihat profil lengkap member.').addUserOption(o => o.setName('member').setDescription('Member')),
+  new SlashCommandBuilder().setName('achievements').setDescription('Melihat achievement kamu.'),
   new SlashCommandBuilder()
     .setName('avatar')
     .setDescription('Menampilkan avatar member.')
@@ -50,9 +52,11 @@ export const commands = [
   new SlashCommandBuilder().setName('ban').setDescription('Ban member.').setDefaultMemberPermissions(PermissionFlagsBits.BanMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addStringOption(o => o.setName('reason').setDescription('Alasan')),
   new SlashCommandBuilder().setName('poll').setDescription('Membuat polling ya/tidak.').addStringOption(o => o.setName('question').setDescription('Pertanyaan polling').setRequired(true)),
   new SlashCommandBuilder().setName('suggest').setDescription('Mengirim saran ke channel ini.').addStringOption(o => o.setName('idea').setDescription('Saran kamu').setRequired(true)),
+  new SlashCommandBuilder().setName('quote').setDescription('Membuat quote singkat.').addStringOption(o => o.setName('text').setDescription('Isi quote').setRequired(true)),
   new SlashCommandBuilder().setName('remind').setDescription('Membuat pengingat pribadi.').addIntegerOption(o => o.setName('minutes').setDescription('Menit (1-1440)').setMinValue(1).setMaxValue(1440).setRequired(true)).addStringOption(o => o.setName('message').setDescription('Isi pengingat').setRequired(true)),
   new SlashCommandBuilder().setName('rank').setDescription('Melihat level dan XP kamu.'),
   new SlashCommandBuilder().setName('leaderboard').setDescription('Melihat leaderboard XP lokal.'),
   new SlashCommandBuilder().setName('warn').setDescription('Memberi peringatan kepada member.').setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)).addStringOption(o => o.setName('reason').setDescription('Alasan').setRequired(true)),
   new SlashCommandBuilder().setName('warnings').setDescription('Melihat peringatan member.').setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).addUserOption(o => o.setName('member').setDescription('Member target').setRequired(true)),
+  new SlashCommandBuilder().setName('auditlog').setDescription('Melihat audit log moderasi terbaru.').setDefaultMemberPermissions(PermissionFlagsBits.ViewAuditLog),
 ].map(command => command.toJSON());

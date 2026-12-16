@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
-import { account, buy, claim, gainXp, inventory, leaderboard, shop, transfer } from './economy.js';
+import { achievements, account, buy, claim, gainXp, inventory, leaderboard, shop, transfer } from './economy.js';
 import { askOpenRouter } from './ai.js';
-import { addWarning, getWarnings } from './moderation.js';
+import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
@@ -81,6 +81,15 @@ client.on(Events.InteractionCreate, async interaction => {
       const member = interaction.options.getMember('member') ?? interaction.member;
       const user = member?.user ?? interaction.user;
       await interaction.reply(`**${user.tag}**\nID: ${user.id}\nAkun dibuat: <t:${Math.floor(user.createdTimestamp / 1000)}:D>`);
+      return;
+    }
+    if (interaction.commandName === 'profile') {
+      const member = interaction.options.getMember('member') ?? interaction.member; const user = member?.user ?? interaction.user; const data = account(user.id);
+      await interaction.reply(`**Profil ${user.tag}**\nID: ${user.id}\nBergabung: ${member?.joinedTimestamp ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:D>` : 'Tidak tersedia'}\nLevel: ${data.level} | XP: ${data.xp}\nKUNCI Coin: ${data.coins}`);
+      return;
+    }
+    if (interaction.commandName === 'achievements') {
+      const badges = achievements(interaction.user.id); await interaction.reply(badges.length ? `🏅 Achievement: ${badges.join(', ')}` : 'Belum ada achievement. Capai XP atau kumpulkan coin untuk mendapat badge.');
       return;
     }
     if (interaction.commandName === 'avatar') {
@@ -162,13 +171,19 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'warn') {
       const member = interaction.options.getMember('member');
-      const warnings = addWarning(interaction.guildId, member.id, interaction.user.id, interaction.options.getString('reason', true));
+      const reason = interaction.options.getString('reason', true); const warnings = addWarning(interaction.guildId, member.id, interaction.user.id, reason);
+      writeAudit(interaction.guildId, 'warn', interaction.user.id, member.id, reason);
       await interaction.reply(`⚠️ ${member} mendapat peringatan. Total: **${warnings.length}**.`);
       return;
     }
     if (interaction.commandName === 'warnings') {
       const member = interaction.options.getMember('member'); const warnings = getWarnings(interaction.guildId, member.id);
       await interaction.reply(warnings.length ? warnings.map((w, i) => `${i + 1}. ${w.reason} — <t:${Math.floor(new Date(w.at).getTime() / 1000)}:R>`).join('\n') : `${member} belum memiliki peringatan.`);
+      return;
+    }
+    if (interaction.commandName === 'auditlog') {
+      const rows = auditLog(interaction.guildId).slice(-10).reverse();
+      await interaction.reply({ content: rows.length ? rows.map(row => `${row.type} <@${row.subjectId}> by <@${row.actorId}> — ${row.detail}`).join('\n') : 'Audit log masih kosong.', ephemeral: true });
       return;
     }
     if (interaction.commandName === 'poll') {
@@ -178,6 +193,10 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'suggest') {
       await interaction.reply(`💡 **Saran dari ${interaction.user}**\n${interaction.options.getString('idea', true)}`);
+      return;
+    }
+    if (interaction.commandName === 'quote') {
+      await interaction.reply(`💬 “${interaction.options.getString('text', true)}” — ${interaction.user}`);
       return;
     }
     if (interaction.commandName === 'remind') {

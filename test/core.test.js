@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { commands } from '../src/commands.js';
+import { shop, transfer, account } from '../src/economy.js';
+import { addWarning, getWarnings } from '../src/moderation.js';
+
+test('all slash command names are unique and valid', () => {
+  const names = commands.map(command => command.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(names.includes('ask'));
+  assert.ok(names.includes('auditlog'));
+});
+
+test('shop exposes virtual items only', () => {
+  const items = shop();
+  assert.ok(items.length > 0);
+  assert.ok(items.every(item => item.price > 0 && typeof item.id === 'string'));
+});
+
+test('coin transfer rejects self-transfer and insufficient balance', () => {
+  const id = `test-${Date.now()}`;
+  account(id);
+  assert.equal(transfer(id, id, 1).ok, false);
+  assert.equal(transfer(id, `other-${Date.now()}`, 1).ok, false);
+});
+
+test('warnings persist by guild and member', () => {
+  const guild = `test-guild-${Date.now()}`; const member = `test-member-${Date.now()}`;
+  addWarning(guild, member, 'moderator', 'test reason');
+  assert.equal(getWarnings(guild, member).length, 1);
+  assert.equal(getWarnings(guild, member)[0].reason, 'test reason');
+});

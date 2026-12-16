@@ -9,3 +9,10 @@ export function addWarning(guildId, userId, moderatorId, reason) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2)); return data[guildId][userId];
 }
 export function getWarnings(guildId, userId) { return load()[guildId]?.[userId] ?? []; }
+export function writeAudit(guildId, type, actorId, subjectId, detail = '') {
+  const data = load(); data[guildId] ??= {}; data[guildId]._audit ??= [];
+  data[guildId]._audit.push({ type, actorId, subjectId, detail, at: new Date().toISOString() });
+  data[guildId]._audit = data[guildId]._audit.slice(-500);
+  fs.writeFileSync(file, JSON.stringify(data, null, 2));
+}
+export function auditLog(guildId) { return load()[guildId]?._audit ?? []; }

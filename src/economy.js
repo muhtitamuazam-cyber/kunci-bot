@@ -52,3 +52,10 @@ export function buy(userId, itemId) {
   save(data); return { ok: true, item, coins: data[userId].coins };
 }
 export function inventory(userId) { return account(userId).inventory ?? []; }
+export function achievements(userId) {
+  const user = account(userId); const badges = [];
+  if ((user.xp ?? 0) >= 100) badges.push('first-level');
+  if ((user.xp ?? 0) >= 1000) badges.push('veteran');
+  if ((user.coins ?? 0) >= 1000) badges.push('coin-collector');
+  return badges;
+}
