@@ -21,6 +21,7 @@ console.log(`KUNCI AI configuration: ${process.env.OPENROUTER_API_KEY ? 'configu
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessageReactions] });
 const spamWindows = new Map();
 const moderationCooldown = new Map();
+const xpCooldown = new Map();
 const voiceSessions = new Map();
 const inviteCache = new Map();
 const inviteStats = new Map();
@@ -90,6 +91,8 @@ client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
 client.on(Events.MessageCreate, async message => {
   if (!message.guild || message.author.bot || !message.member) return;
   const key = `${message.guild.id}:${message.author.id}`; const now = Date.now();
+  const lastXp = xpCooldown.get(key) ?? 0;
+  if (now - lastXp >= 60_000) { gainXp(message.author.id, 2, message.guild.id); xpCooldown.set(key, now); }
   const recent = (spamWindows.get(key) ?? []).filter(time => now - time < 10_000); recent.push(now); spamWindows.set(key, recent);
   const massMention = message.mentions.users.size >= 5 || message.mentions.everyone;
   const phishing = suspiciousUrl.test(message.content);
@@ -115,14 +118,14 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
   if (!oldState.channelId && newState.channelId) voiceSessions.set(key, Date.now());
   if (oldState.channelId && !newState.channelId) {
     const started = voiceSessions.get(key); voiceSessions.delete(key);
-    if (started && Date.now() - started >= 600_000) { const result = gainXp(newState.id, 25); writeAudit(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`); }
+    if (started && Date.now() - started >= 600_000) { const result = gainXp(newState.id, 25, newState.guild.id); writeAudit(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`); }
   }
 });
 
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
-    if (interaction.guildId && !['rank', 'leaderboard'].includes(interaction.commandName)) gainXp(interaction.user.id);
+    if (interaction.guildId && !['rank', 'leaderboard'].includes(interaction.commandName)) gainXp(interaction.user.id, 5, interaction.guildId);
     if (interaction.commandName === 'ping') {
       await interaction.reply(`Pong! ${client.ws.ping}ms`);
       return;
@@ -205,12 +208,12 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'profile') {
-      const member = interaction.options.getMember('member') ?? interaction.member; const user = member?.user ?? interaction.user; const data = account(user.id);
+      const member = interaction.options.getMember('member') ?? interaction.member; const user = member?.user ?? interaction.user; const data = account(user.id, interaction.guildId);
       await interaction.reply(`**Profil ${user.tag}**\nID: ${user.id}\nBergabung: ${member?.joinedTimestamp ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:D>` : 'Tidak tersedia'}\nLevel: ${data.level} | XP: ${data.xp}\nKUNCI Coin: ${data.coins}`);
       return;
     }
     if (interaction.commandName === 'memberstats') {
-      const member = interaction.options.getMember('member') ?? interaction.member; const user = member.user; const accountData = account(user.id);
+      const member = interaction.options.getMember('member') ?? interaction.member; const user = member.user; const accountData = account(user.id, interaction.guildId);
       await interaction.reply(`**Statistik ${user.tag}**\nJoin: ${member.joinedTimestamp ? `<t:${Math.floor(member.joinedTimestamp / 1000)}:R>` : 'n/a'}\nAkun dibuat: <t:${Math.floor(user.createdTimestamp / 1000)}:R>\nRole: ${member.roles.cache.filter(role => role.id !== interaction.guild.id).map(role => role.name).join(', ') || 'Tidak ada'}\nLevel ${accountData.level} • ${accountData.xp} XP`);
       return;
     }
@@ -219,13 +222,13 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'achievements') {
-      const badges = achievements(interaction.user.id); await interaction.reply(badges.length ? `🏅 Achievement: ${badges.join(', ')}` : 'Belum ada achievement. Capai XP atau kumpulkan coin untuk mendapat badge.');
+      const badges = achievements(interaction.user.id, interaction.guildId); await interaction.reply(badges.length ? `🏅 Achievement: ${badges.join(', ')}` : 'Belum ada achievement. Capai XP atau kumpulkan coin untuk mendapat badge.');
       return;
     }
     if (interaction.commandName === 'mission') {
-      const sub = interaction.options.getSubcommand(); const weekly = sub === 'weekly' || sub === 'weeklyclaim'; const period = weekly ? 'weekly' : 'daily'; const result = (sub === 'claim' || sub === 'weeklyclaim') ? claimMission(interaction.user.id, period) : null;
+      const sub = interaction.options.getSubcommand(); const weekly = sub === 'weekly' || sub === 'weeklyclaim'; const period = weekly ? 'weekly' : 'daily'; const result = (sub === 'claim' || sub === 'weeklyclaim') ? claimMission(interaction.user.id, period, interaction.guildId) : null;
       if (result) await interaction.reply(result.ok ? `✅ ${period} mission selesai: +${result.reward.coins} coin dan +${result.reward.xp} XP. Saldo: ${result.coins}.` : `⏳ ${period} mission sudah diklaim.`);
-      else { const state = mission(interaction.user.id, period); const reward = weekly ? '300 coin + 100 XP' : '75 coin + 25 XP'; await interaction.reply(`🎯 ${weekly ? 'Weekly' : 'Daily'} mission: gunakan command KUNCI BOT secara aktif. Status: **${state.claimed ? 'selesai' : 'tersedia'}**\nReward: ${reward}.`); }
+      else { const state = mission(interaction.user.id, period, interaction.guildId); const reward = weekly ? '300 coin + 100 XP' : '75 coin + 25 XP'; await interaction.reply(`🎯 ${weekly ? 'Weekly' : 'Daily'} mission: gunakan command KUNCI BOT secara aktif. Status: **${state.claimed ? 'selesai' : 'tersedia'}**\nReward: ${reward}.`); }
       return;
     }
     if (interaction.commandName === 'avatar') {
@@ -265,21 +268,21 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'balance') {
-      await interaction.reply(`💰 **${interaction.user.username}**: ${account(interaction.user.id).coins} KUNCI Coin`);
+      await interaction.reply(`💰 **${interaction.user.username}**: ${account(interaction.user.id, interaction.guildId).coins} KUNCI Coin`);
       return;
     }
     if (interaction.commandName === 'rank') {
-      const user = account(interaction.user.id);
+      const user = account(interaction.user.id, interaction.guildId);
       await interaction.reply(`🏆 **${interaction.user.username}** — Level **${user.level}**, XP **${user.xp}/ ${(user.level) * 100}**`);
       return;
     }
     if (interaction.commandName === 'leaderboard') {
-      const rows = leaderboard();
+      const rows = leaderboard(interaction.guildId);
       await interaction.reply(rows.length ? rows.map(([id, u], i) => `${i + 1}. <@${id}> — Level ${u.level ?? 1} (${u.xp ?? 0} XP)`).join('\n') : 'Leaderboard masih kosong.');
       return;
     }
     if (interaction.commandName === 'inventory') {
-      const items = inventory(interaction.user.id);
+      const items = inventory(interaction.user.id, interaction.guildId);
       await interaction.reply({ content: items.length ? `🎒 ${items.map(item => item.name).join('\n')}` : '🎒 Inventory kamu masih kosong.', ephemeral: true });
       return;
     }
@@ -289,17 +292,17 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'transfer') {
       const target = interaction.options.getUser('member', true); const amount = interaction.options.getInteger('amount', true);
-      const result = transfer(interaction.user.id, target.id, amount);
+      const result = transfer(interaction.user.id, target.id, amount, interaction.guildId);
       await interaction.reply({ content: result.ok ? `✅ ${amount} KUNCI Coin dikirim ke ${target}. Saldo kamu: ${result.coins}.` : result.reason === 'insufficient' ? `Saldo tidak cukup (saldo: ${result.coins}).` : 'Transfer tidak valid.', ephemeral: !result.ok });
       return;
     }
     if (interaction.commandName === 'claim') {
-      const result = claim(interaction.user.id, 'daily', 25);
+      const result = claim(interaction.user.id, 'daily', 25, interaction.guildId);
       await interaction.reply(result.ok ? `🎁 Bonus komunitas: **${result.amount}** KUNCI Coin.` : `⏳ Bonus sudah diklaim. Coba lagi dalam ${Math.ceil(result.wait / 3_600_000)} jam.`);
       return;
     }
     if (interaction.commandName === 'buy') {
-      const result = buy(interaction.user.id, interaction.options.getString('item', true));
+      const result = buy(interaction.user.id, interaction.options.getString('item', true), interaction.guildId);
       await interaction.reply({ content: result.ok ? `✅ Membeli ${result.item.name}. Saldo: ${result.coins}.` : 'Item tidak ditemukan atau saldo tidak cukup.', ephemeral: !result.ok });
       return;
     }
@@ -461,7 +464,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'daily' || interaction.commandName === 'work') {
       const type = interaction.commandName;
-      const result = claim(interaction.user.id, type, type === 'daily' ? 100 : 50);
+      const result = claim(interaction.user.id, type, type === 'daily' ? 100 : 50, interaction.guildId);
       if (!result.ok) {
         await interaction.reply({ content: `⏳ Coba lagi dalam ${Math.ceil(result.wait / 3_600_000)} jam.`, ephemeral: true });
         return;

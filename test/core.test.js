@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
-import { shop, transfer, account } from '../src/economy.js';
+import { shop, transfer, account, gainXp, leaderboard } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
 import { createTournament, listTournaments, randomTeams, registerTournament } from '../src/gaming.js';
 import { createReport, reports, setBirthday } from '../src/social.js';
@@ -30,6 +30,18 @@ test('coin transfer rejects self-transfer and insufficient balance', () => {
   account(id);
   assert.equal(transfer(id, id, 1).ok, false);
   assert.equal(transfer(id, `other-${Date.now()}`, 1).ok, false);
+});
+
+test('leveling records are isolated per guild', () => {
+  const user = `xp-user-${Date.now()}`;
+  const guildA = `guild-a-${Date.now()}`;
+  const guildB = `guild-b-${Date.now()}`;
+  gainXp(user, 100, guildA);
+  assert.equal(account(user, guildA).level, 2);
+  assert.equal(account(user, guildB).xp, 0);
+  assert.equal(leaderboard(guildA).length, 1);
+  assert.equal(leaderboard(guildB).length, 1);
+  assert.equal(leaderboard(guildB)[0][1].xp, 0);
 });
 
 test('warnings persist by guild and member', () => {
