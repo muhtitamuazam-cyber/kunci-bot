@@ -33,6 +33,7 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (url.pathname === '/auth/logout') { const id = validSigned(cookieValue(req, 'kunci_session')); if (id) sessions.delete(id); return send(res, 302, '', 'text/plain', { Location: '/', 'Set-Cookie': 'kunci_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' }); }
   if (url.pathname === '/api/status') return send(res, 200, status());
   if (url.pathname === '/healthz') return send(res, 200, { ok: true, service: 'kunci-dashboard' });
+  if (url.pathname === '/api/commands') return send(res, 200, commands.map(command => ({ name: command.name, description: command.description, defaultMemberPermissions: command.default_member_permissions || null })));
   if (url.pathname === '/api/metrics') { if (oauthConfigured && !session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, metrics()); }
   if (url.pathname === '/api/me') { const user = session(req); return user ? send(res, 200, { user: { id: user.userId, username: user.username }, expiresAt: user.expiresAt }) : send(res, 401, { error: 'authentication_required' }); }
   return send(res, 200, page(req), 'text/html; charset=utf-8');
