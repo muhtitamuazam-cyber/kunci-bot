@@ -10,7 +10,7 @@ import { clearAutoRole, clearStarboardChannel, clearVerificationRole, getAutoRol
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 import { runMigrations } from './migrations.js';
 import { findCommonsGif } from './media.js';
-import { initDatabase } from './database.js';
+import { initDatabase, markDatabaseError } from './database.js';
 import './dashboard.js';
 
 runMigrations();
@@ -49,7 +49,10 @@ client.once(Events.ClientReady, async readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
   initDatabase()
     .then(status => console.log(`Database: ${status.connected ? 'connected' : 'not connected'}`))
-    .catch(error => console.error('database_init_error', error.message));
+    .catch(error => {
+      console.error('database_init_error', error.message);
+      markDatabaseError(error);
+    });
   if (process.env.REGISTER_COMMANDS_ON_START !== 'false') {
     const clientId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
     const guildId = process.env.DISCORD_GUILD_ID;

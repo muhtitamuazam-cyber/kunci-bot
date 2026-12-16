@@ -2,7 +2,7 @@ import pg from 'pg';
 
 const { Pool } = pg;
 let pool;
-let state = { configured: databaseConfigured(), connected: false };
+let state = { configured: databaseConfigured(), connected: false, lastError: null };
 
 export function databaseConfigured() { return Boolean(process.env.DATABASE_URL); }
 
@@ -58,12 +58,16 @@ export async function initDatabase() {
         values ('database_connection', true, 'PostgreSQL reachable')
         on conflict (name) do update set checked_at=now(), ok=excluded.ok, detail=excluded.detail;
     `);
-    state = { configured: true, connected: true };
+    state = { configured: true, connected: true, lastError: null };
     return state;
   } finally { client.release(); }
 }
 
 export function getDatabaseStatus() { return { ...state }; }
+
+export function markDatabaseError(error) {
+  state = { configured: true, connected: false, lastError: String(error?.message ?? error).replace(/postgres(?:ql)?:\/\/[^\s]+/gi, 'postgresql://[redacted]') };
+}
 
 export function recordAuditEvent(event) {
   if (!pool) return;
