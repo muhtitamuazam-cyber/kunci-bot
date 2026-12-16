@@ -18,7 +18,11 @@ const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
 console.log(`KUNCI AI configuration: ${process.env.OPENROUTER_API_KEY ? 'configured' : 'missing'}`);
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessageReactions] });
+const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessageReactions];
+// Message content is privileged. Enable it only after approval in the Discord
+// Developer Portal; moderation still handles mentions without this intent.
+if (process.env.ENABLE_MESSAGE_CONTENT_INTENT === 'true') intents.push(GatewayIntentBits.MessageContent);
+const client = new Client({ intents });
 const spamWindows = new Map();
 const moderationCooldown = new Map();
 const xpCooldown = new Map();
@@ -95,7 +99,7 @@ client.on(Events.MessageCreate, async message => {
   if (now - lastXp >= 60_000) { gainXp(message.author.id, 2, message.guild.id); xpCooldown.set(key, now); }
   const recent = (spamWindows.get(key) ?? []).filter(time => now - time < 10_000); recent.push(now); spamWindows.set(key, recent);
   const massMention = message.mentions.users.size >= 5 || message.mentions.everyone;
-  const phishing = suspiciousUrl.test(message.content);
+  const phishing = Boolean(message.content) && suspiciousUrl.test(message.content);
   if (phishing) { await message.delete().catch(() => {}); writeAudit(message.guild.id, 'auto_phishing', client.user.id, message.author.id, 'suspicious URL removed'); }
   if ((recent.length >= 7 || massMention || phishing) && !moderationCooldown.has(key) && message.member.moderatable) {
     moderationCooldown.set(key, now); setTimeout(() => moderationCooldown.delete(key), 60_000);

@@ -26,7 +26,7 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Manual economy acceptance test juga berhasil: `/balance` di `#peraturan` mengembalikan `0 KUNCI Coin` untuk akun penguji tanpa error.
 - Manual AI acceptance test berhasil setelah grounding diperbaiki: `/ask` dengan pertanyaan `Apa nama komunitas?` mengembalikan jawaban knowledge-base `Nama komunitas ini adalah +KUNCI+ OFFICIAL`.
 - Application ID tetap `1545636382318272552`.
-- Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia.
+- Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia. Source sekarang tidak mengaktifkan Message Content Intent secara default; `ENABLE_MESSAGE_CONTENT_INTENT=true` diperlukan secara eksplisit setelah approval portal.
 - Dependency install, syntax check, dan 20 automated tests berhasil; audit dependency terbaru 0 vulnerability. GitHub Actions CI menjalankan test, audit dependency, dan `git diff --check` pada push/PR.
 - Endpoint publik runtime terakhir: `/healthz` HTTP 200, `/api/status` HTTP 200, OpenRouter `configured: true`, OAuth `true`, knowledge base `true`; provider Tenor belum dikonfigurasi.
 

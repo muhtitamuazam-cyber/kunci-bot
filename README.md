@@ -18,6 +18,8 @@ Startup command: `node src/index.js`. Jika HOKAS menyediakan `PORT`, dashboard o
 
 Environment minimum: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, dan `OPENROUTER_API_KEY`. Jangan commit `.env`, token, Client Secret, atau API key.
 
+Moderasi berbasis isi pesan bersifat opt-in: set `ENABLE_MESSAGE_CONTENT_INTENT=true` hanya setelah Message Content Intent disetujui dan diaktifkan pada Discord Developer Portal. Tanpa itu, anti-mass-mention tetap berjalan, sedangkan pemeriksaan URL berbasis isi pesan tidak diaktifkan.
+
 Untuk mengaktifkan dashboard OAuth2, isi seluruh variabel berikut di HOKAS: `DISCORD_OAUTH_CLIENT_ID`, `DISCORD_OAUTH_CLIENT_SECRET`, `DISCORD_OAUTH_REDIRECT_URI`, dan `DASHBOARD_SESSION_SECRET`. Redirect URI di Discord Developer Portal harus persis sama dengan nilai environment. Opsional, isi `DASHBOARD_GUILD_ID` agar hanya user dengan `Manage Guild` atau `Administrator` pada guild existing yang bisa login. Tanpa variabel OAuth lengkap, dashboard tetap lokal dan endpoint metrics tidak dipublikasikan.
 
 ## Status verifikasi
