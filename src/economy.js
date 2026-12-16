@@ -59,14 +59,15 @@ export function achievements(userId) {
   if ((user.coins ?? 0) >= 1000) badges.push('coin-collector');
   return badges;
 }
-export function mission(userId) {
+export function mission(userId, period = 'daily') {
   const data = load(); data[userId] ??= { coins: 0, lastDaily: 0, lastWork: 0, xp: 0, level: 1 };
-  const today = new Date().toISOString().slice(0, 10); data[userId].mission ??= { date: '', claimed: false };
-  if (data[userId].mission.date !== today) { data[userId].mission = { date: today, claimed: false }; save(data); }
-  return data[userId].mission;
+  const now = new Date(); const key = period === 'weekly' ? `${now.getUTCFullYear()}-W${Math.ceil((now.getUTCDate() + new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).getUTCDay()) / 7)}` : now.toISOString().slice(0, 10); data[userId].missions ??= {};
+  data[userId].missions[period] ??= { date: '', claimed: false };
+  if (data[userId].missions[period].date !== key) { data[userId].missions[period] = { date: key, claimed: false }; save(data); }
+  return data[userId].missions[period];
 }
-export function claimMission(userId) {
-  const current = mission(userId); if (current.claimed) return { ok: false };
-  const data = load(); data[userId].mission.claimed = true; data[userId].coins = (data[userId].coins ?? 0) + 75; data[userId].xp = (data[userId].xp ?? 0) + 25; data[userId].level = Math.floor(data[userId].xp / 100) + 1; save(data);
-  return { ok: true, coins: data[userId].coins, xp: data[userId].xp };
+export function claimMission(userId, period = 'daily') {
+  const current = mission(userId, period); if (current.claimed) return { ok: false };
+  const reward = period === 'weekly' ? { coins: 300, xp: 100 } : { coins: 75, xp: 25 }; const data = load(); data[userId].missions[period].claimed = true; data[userId].coins = (data[userId].coins ?? 0) + reward.coins; data[userId].xp = (data[userId].xp ?? 0) + reward.xp; data[userId].level = Math.floor(data[userId].xp / 100) + 1; save(data);
+  return { ok: true, coins: data[userId].coins, xp: data[userId].xp, reward };
 }

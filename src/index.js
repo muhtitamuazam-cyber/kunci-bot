@@ -137,9 +137,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'mission') {
-      const result = interaction.options.getSubcommand() === 'claim' ? claimMission(interaction.user.id) : null;
-      if (result) await interaction.reply(result.ok ? `✅ Mission selesai: +75 coin dan +25 XP. Saldo: ${result.coins}.` : '⏳ Mission hari ini sudah diklaim.');
-      else { const state = mission(interaction.user.id); await interaction.reply(`🎯 Daily mission: gunakan command KUNCI BOT hari ini. Status: **${state.claimed ? 'selesai' : 'tersedia'}**\nReward: 75 coin + 25 XP.`); }
+      const sub = interaction.options.getSubcommand(); const weekly = sub === 'weekly' || sub === 'weeklyclaim'; const period = weekly ? 'weekly' : 'daily'; const result = (sub === 'claim' || sub === 'weeklyclaim') ? claimMission(interaction.user.id, period) : null;
+      if (result) await interaction.reply(result.ok ? `✅ ${period} mission selesai: +${result.reward.coins} coin dan +${result.reward.xp} XP. Saldo: ${result.coins}.` : `⏳ ${period} mission sudah diklaim.`);
+      else { const state = mission(interaction.user.id, period); const reward = weekly ? '300 coin + 100 XP' : '75 coin + 25 XP'; await interaction.reply(`🎯 ${weekly ? 'Weekly' : 'Daily'} mission: gunakan command KUNCI BOT secara aktif. Status: **${state.claimed ? 'selesai' : 'tersedia'}**\nReward: ${reward}.`); }
       return;
     }
     if (interaction.commandName === 'avatar') {
