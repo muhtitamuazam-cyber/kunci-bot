@@ -18,9 +18,9 @@ Tanggal audit: 2026-12-16
 - Media/social: emoji/sticker, meme, keyless GIF fallback, avatar/banner, birthday, poll, suggestion, starboard, reminder, quote.
 - Gaming: LFG, events, tournaments, random teams, giveaway.
 - Moderation/security: anti-spam, anti-phishing, anti-mass-mention, anti-raid alert, warn/timeout/kick/ban, audit log, role hierarchy.
-- Economy: balance, daily, work, shop, inventory, transfer, claim, missions.
+- Economy: balance, daily, work, shop, inventory, transfer, claim, missions, XP/coin leaderboards with valid member IDs.
 - Staff: reports, tickets, moderation logs, protected commands.
-- Dashboard: health, status, command inventory, OAuth2 login, guild permission checks, protected metrics, module overview.
+- Dashboard: health, status, command inventory, OAuth2 login, guild permission checks, protected metrics, module overview. Local work adds validated auto-role, verification-role, and starboard settings endpoints.
 
 ## 3. Engineering and security
 
@@ -31,7 +31,7 @@ Tanggal audit: 2026-12-16
 
 ## 4. Verification evidence
 
-- `npm test`: 20/20 passed.
+- Local verification: 34/34 tests pass, including mission progress/claim rules, staff access to private tickets, and the default free OpenRouter model; `npm audit --omit=dev` reports zero vulnerabilities; `git diff --check` is clean.
 - `git diff --check`: clean.
 - Production `/healthz`: HTTP 200.
 - Production `/api/status`: HTTP 200 on repeated checks; reports 61 commands, OpenRouter, OAuth, and knowledge base enabled.
@@ -40,9 +40,11 @@ Tanggal audit: 2026-12-16
 
 ## 5. Known limitations
 
-- PostgreSQL is configured but currently reports `connected: false`; local JSON persistence remains active and prevents data loss during provider connectivity problems.
-- Direct Discord UI acceptance (`/ping`, `/balance`, `/ask`) needs one manual run with the Discord window targetable; automation could not access the minimized desktop window.
-- Render free deployment was not created because Render requested billing-card setup; existing HOKAS deployment remains the active host.
+- PostgreSQL is configured but currently reports `connected: false` with a connection timeout; local JSON persistence remains active and prevents data loss during provider connectivity problems.
+- Direct Discord UI acceptance (`/ping`, `/balance`, `/ask`) needs one manual run with the Discord window targetable.
+- Credential exposure: a Render setup form displayed Discord/OpenRouter environment values in plain text during a read-only inspection. Values were not copied into source, logs, or this report; rotate those exposed credentials directly in their provider consoles before further use.
+- A later read-only view of HOKAS GitHub settings rendered its deployment webhook secret in the page text. The value was not copied; rotate the HOKAS webhook secret and update the matching GitHub webhook before relying on push deployment.
+- Render free deployment was not created because Render requested billing-card setup; HOKAS currently advertises a no-card free tier, and the existing HOKAS deployment remains the active host. Renewal was confirmed in the dashboard, with about 27 hours remaining at the latest check.
 - Tenor is optional and not configured; GIF fallback uses a keyless Wikimedia path.
 
 ## 6. Deployment history
@@ -50,7 +52,28 @@ Tanggal audit: 2026-12-16
 - Latest stable production source is the rollback-safe version that keeps PostgreSQL optional during startup.
 - The database startup experiment was reverted after it caused hosting gateway failures; the optional database module remains in the repository for a future provider-compatible connection.
 
-## 7. Manual next actions
+## 7. Local changes not yet deployed
 
-1. If persistent PostgreSQL audit storage is required, provide/authorize a reachable Supabase pooler connection string and test it without blocking startup.
-2. Open the existing Discord window and run `/ping`, `/balance`, and a grounded `/ask` for final manual acceptance.
+- Added optional MySQL JSON snapshots for eight feature stores, preserving local JSON and backing up a local file before restoring a newer database snapshot. Discrete host/port/user/password/database env values are supported for HOKAS built-in MySQL.
+- Giveaway records now persist and resume after restart; birthday input rejects impossible month/day values and announcements run once per year in the configured timezone.
+- Event scheduling now requires an explicit timezone and resumes one 10-minute reminder after restart.
+- Dashboard metrics and data endpoints now require a valid session even when OAuth is not configured; OAuth activation requires an HTTPS callback and a configured guild permission target.
+- Dashboard process no longer runs bot JSON migrations/backups, preventing concurrent writes when hosted separately.
+- Authenticated dashboard configuration endpoints can read/update auto-role, verification role, and starboard channel, with same-origin JSON checks and validation against the connected bot's guild, role hierarchy, and channel permissions.
+- Invite tracking now persists by guild and inviter rather than living only in process memory.
+- Invite snapshots are serialized per guild and their usage deltas account for multiple joins between updates.
+- `/leaderboard` now supports XP and KUNCI Coin ranking and emits valid user mentions instead of the internal composite storage key.
+- Daily and weekly missions now track real XP-granting activity, use ISO week boundaries, and reject claims until the activity target is met.
+- Ticket channels now grant access to server roles with Manage Channels so staff can respond; ordinary roles remain excluded.
+- Automatic moderation now exempts users with Administrator, Manage Messages, or Manage Guild.
+- Staff can resolve open member reports with `/reports resolve`; the actor and timestamp are persisted and an audit event is recorded.
+- Render manifest and dashboard default now select `openrouter/free` rather than `openrouter/auto`, to honor the free-provider preference. OpenRouter free routing still has provider availability and quota limits.
+- Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 34/34 and `npm audit --omit=dev` reports zero vulnerabilities.
+- These changes are local and have not been deployed or tested against HOKAS MySQL. The HOKAS built-in database is available on `127.0.0.1:3306`; the existing database/user is present but empty. Latest Manage-page check still showed no `MYSQL_*` env vars. Configure `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` from its details before live validation. Rotate the database password previously exposed during setup.
+- Latest direct runtime check returned HTTP 200 for `/healthz` and `/api/status`; 61 commands, OpenRouter, OAuth, and knowledge base were reported active; PostgreSQL remained disconnected due to a timeout and Tenor was not configured. HOKAS GitHub settings showed the existing `main` service at commit `c705fc1`, while local/remote `main` is `57150fc`; local feature changes remain uncommitted and undeployed.
+
+## 8. Manual next actions
+
+1. Configure the existing HOKAS MySQL database with `MYSQL_HOST=127.0.0.1`, `MYSQL_PORT=3306`, and its `MYSQL_USER`/`MYSQL_DATABASE`; rotate its password and install the replacement as `MYSQL_PASSWORD`. Then verify snapshots connect and survive a restart.
+2. Rotate the HOKAS deploy webhook secret and Discord/OpenRouter credentials exposed in the Render setup form; update existing provider/HOKAS values directly and verify the existing bot credential before deployment.
+3. Deploy the reviewed local changes to the existing HOKAS service only after the runtime credential and database blockers are resolved; then run `/ping`, `/balance`, a grounded `/ask`, dashboard settings, and persistence checks.

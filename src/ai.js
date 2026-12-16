@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeJsonFile } from './json-persistence.js';
 const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
 const model = process.env.OPENROUTER_MODEL || 'openrouter/free';
 const memoryFile = path.resolve('data', 'ai-memory.json');
@@ -26,7 +27,7 @@ function groundedCommunityAnswer(query) {
   return null;
 }
 function readMemory() { try { return JSON.parse(fs.readFileSync(memoryFile, 'utf8')); } catch { return {}; } }
-function writeMemory(data) { fs.writeFileSync(memoryFile, JSON.stringify(data, null, 2)); }
+function writeMemory(data) { writeJsonFile(memoryFile, data); }
 export function forgetMemory(key) { const data = readMemory(); delete data[key]; writeMemory(data); }
 
 export async function askOpenRouter(question, memoryKey = null) {

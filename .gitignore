@@ -9,4 +9,5 @@ data/ai-memory.json
 data/server-config.json
 data/reminders.json
 data/.schema.json
+data/member-stats.json
 data/backups/

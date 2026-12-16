@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeJsonFile } from './json-persistence.js';
 
 const file = path.resolve('data', 'economy.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -16,7 +17,7 @@ function load() {
   }
   return data;
 }
-function save(data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); }
+function save(data) { writeJsonFile(file, data); }
 function recordKey(guildId, userId) { return `${guildId || 'global'}:${userId}`; }
 export function account(userId, guildId = 'global') {
   const data = load();
@@ -31,10 +32,17 @@ export function gainXp(userId, amount = 5, guildId = 'global') {
   data[key] ??= { userId, guildId: guildId || 'global', coins: 0, lastDaily: 0, lastWork: 0, xp: 0, level: 1 };
   data[key].xp = (data[key].xp ?? 0) + amount;
   data[key].level = Math.floor(data[key].xp / 100) + 1;
+  for (const period of ['daily', 'weekly']) {
+    const periodKey = missionPeriodKey(period);
+    data[key].missions ??= {};
+    if (data[key].missions[period]?.date !== periodKey) data[key].missions[period] = { date: periodKey, claimed: false, progress: 0 };
+    data[key].missions[period].progress = Math.min(missionGoal(period), (data[key].missions[period].progress ?? 0) + 1);
+  }
   save(data); return data[key];
 }
-export function leaderboard(guildId = 'global') {
-  return Object.entries(load()).filter(([, row]) => (row.guildId || 'global') === (guildId || 'global')).sort((a, b) => (b[1].xp ?? 0) - (a[1].xp ?? 0)).slice(0, 10);
+export function leaderboard(guildId = 'global', category = 'xp') {
+  const field = category === 'coins' ? 'coins' : 'xp';
+  return Object.entries(load()).filter(([, row]) => (row.guildId || 'global') === (guildId || 'global')).map(([key, row]) => [row.userId ?? key.slice(key.indexOf(':') + 1), row]).sort((a, b) => (b[1][field] ?? 0) - (a[1][field] ?? 0)).slice(0, 10);
 }
 export function claim(userId, type, amount, guildId = 'global') {
   const data = load();
@@ -76,15 +84,27 @@ export function achievements(userId, guildId = 'global') {
   if ((user.coins ?? 0) >= 1000) badges.push('coin-collector');
   return badges;
 }
+function missionGoal(period) { return period === 'weekly' ? 20 : 3; }
+function missionPeriodKey(period, date = new Date()) {
+  if (period !== 'weekly') return date.toISOString().slice(0, 10);
+  const isoDate = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  isoDate.setUTCDate(isoDate.getUTCDate() + 4 - (isoDate.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(isoDate.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((isoDate - yearStart) / 86_400_000) + 1) / 7);
+  return `${isoDate.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
 export function mission(userId, period = 'daily', guildId = 'global') {
   const data = load(); const accountKey = recordKey(guildId, userId); data[accountKey] ??= { userId, guildId: guildId || 'global', coins: 0, lastDaily: 0, lastWork: 0, xp: 0, level: 1 };
-  const now = new Date(); const periodKey = period === 'weekly' ? `${now.getUTCFullYear()}-W${Math.ceil((now.getUTCDate() + new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).getUTCDay()) / 7)}` : now.toISOString().slice(0, 10); data[accountKey].missions ??= {};
-  data[accountKey].missions[period] ??= { date: '', claimed: false };
-  if (data[accountKey].missions[period].date !== periodKey) { data[accountKey].missions[period] = { date: periodKey, claimed: false }; save(data); }
-  return data[accountKey].missions[period];
+  data[accountKey].missions ??= {};
+  const periodKey = missionPeriodKey(period);
+  if (data[accountKey].missions[period]?.date !== periodKey) data[accountKey].missions[period] = { date: periodKey, claimed: false, progress: 0 };
+  else data[accountKey].missions[period].progress ??= 0;
+  save(data);
+  return { ...data[accountKey].missions[period], goal: missionGoal(period), task: 'Dapatkan XP dari aktivitas komunitas' };
 }
 export function claimMission(userId, period = 'daily', guildId = 'global') {
-  const current = mission(userId, period, guildId); if (current.claimed) return { ok: false };
+  const current = mission(userId, period, guildId); if (current.claimed) return { ok: false, reason: 'claimed' };
+  if (current.progress < current.goal) return { ok: false, reason: 'incomplete', progress: current.progress, goal: current.goal };
   const reward = period === 'weekly' ? { coins: 300, xp: 100 } : { coins: 75, xp: 25 }; const data = load(); const accountKey = recordKey(guildId, userId); data[accountKey].missions[period].claimed = true; data[accountKey].coins = (data[accountKey].coins ?? 0) + reward.coins; data[accountKey].xp = (data[accountKey].xp ?? 0) + reward.xp; data[accountKey].level = Math.floor(data[accountKey].xp / 100) + 1; save(data);
   return { ok: true, coins: data[accountKey].coins, xp: data[accountKey].xp, reward };
 }

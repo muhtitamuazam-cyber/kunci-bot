@@ -13,7 +13,7 @@ services:
       - key: REGISTER_COMMANDS_ON_START
         value: "true"
       - key: OPENROUTER_MODEL
-        value: openrouter/auto
+        value: openrouter/free
       - key: DISCORD_TOKEN
         sync: false
       - key: OPENROUTER_API_KEY

@@ -5,12 +5,14 @@ Starter project untuk **Application KUNCI BOT existing** (`1545636382318272552`)
 ## Menyiapkan token secara lokal
 
 1. Salin `.env.example` menjadi `.env`.
-2. Dari halaman Bot Discord, salin token baru yang hanya ditampilkan sekali ke `DISCORD_TOKEN` di `.env`.
+2. Gunakan token bot existing di `DISCORD_TOKEN` dalam `.env` lokal. Jangan reset atau mengganti token existing sebagai bagian dari setup ini.
 3. Jalankan `npm install`.
 4. Isi `DISCORD_GUILD_ID` untuk testing cepat, lalu jalankan `npm run register`.
 5. Jalankan `npm start`.
 
 `DISCORD_GUILD_ID` dikosongkan untuk registrasi global. Command global dapat memerlukan waktu propagasi; guild registration dipakai untuk development.
+
+Pengumuman ulang tahun memakai zona waktu `Asia/Jakarta` secara default; set `BOT_TIMEZONE` ke zona waktu IANA lain jika server memakai zona berbeda.
 
 ## Deployment HOKAS
 
@@ -18,11 +20,13 @@ Startup command: `node src/index.js`. Jika HOKAS menyediakan `PORT`, dashboard o
 
 Environment minimum: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, dan `OPENROUTER_API_KEY`. Jangan commit `.env`, token, Client Secret, atau API key.
 
+Model AI default `openrouter/free`, agar request memakai router model gratis OpenRouter; ketersediaan dan batas request mengikuti provider. Jangan mengubah ke model berbayar kecuali memang diinginkan.
+
 Opsional `BUILD_SHA` ditampilkan secara aman pada `/api/status` untuk membuktikan commit yang sedang berjalan; jangan isi dengan token atau secret.
 
 Moderasi berbasis isi pesan bersifat opt-in: set `ENABLE_MESSAGE_CONTENT_INTENT=true` hanya setelah Message Content Intent disetujui dan diaktifkan pada Discord Developer Portal. Tanpa itu, anti-mass-mention tetap berjalan, sedangkan pemeriksaan URL berbasis isi pesan tidak diaktifkan.
 
-Untuk mengaktifkan dashboard OAuth2, isi seluruh variabel berikut di HOKAS: `DISCORD_OAUTH_CLIENT_ID`, `DISCORD_OAUTH_CLIENT_SECRET`, `DISCORD_OAUTH_REDIRECT_URI`, dan `DASHBOARD_SESSION_SECRET`. Redirect URI di Discord Developer Portal harus persis sama dengan nilai environment. Opsional, isi `DASHBOARD_GUILD_ID` agar hanya user dengan `Manage Guild` atau `Administrator` pada guild existing yang bisa login. Tanpa variabel OAuth lengkap, dashboard tetap lokal dan endpoint metrics tidak dipublikasikan.
+Untuk mengaktifkan dashboard OAuth2, isi seluruh variabel berikut di HOKAS: `DISCORD_OAUTH_CLIENT_ID`, `DISCORD_OAUTH_CLIENT_SECRET`, HTTPS `DISCORD_OAUTH_REDIRECT_URI`, `DASHBOARD_SESSION_SECRET`, dan `DASHBOARD_GUILD_ID` untuk guild existing yang dikelola. Redirect URI di Discord Developer Portal harus persis sama dengan nilai environment. Hanya user dengan `Manage Guild` atau `Administrator` pada guild target yang bisa login. Tanpa konfigurasi ini, endpoint metrics dan dashboard tetap terkunci.
 
 ## Status verifikasi
 
@@ -30,6 +34,12 @@ Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS,
 
 ## Backup dan recovery JSON
 
-Saat bot atau dashboard mulai, `src/migrations.js` membuat snapshot semua file JSON persistence ke `data/backups/` dan mempertahankan retensi terbatas. Snapshot tidak berisi token atau API key karena secrets hanya dibaca dari environment.
+Saat bot mulai, `src/migrations.js` membuat snapshot file JSON persistence ke `data/backups/` dan mempertahankan retensi terbatas. Proses dashboard hanya membaca persistence dan tidak menjalankan backup/schema migration. Snapshot tidak berisi token atau API key karena secrets hanya dibaca dari environment.
 
 Untuk recovery, hentikan bot, salin file JSON yang dipilih dari snapshot bertimestamp ke `data/` (jangan menyalin `.schema.json`), lalu jalankan test suite sebelum menyalakan bot kembali. Jangan menghapus folder `data/` atau menjalankan reset database sebagai bagian dari recovery.
+
+## Snapshot MySQL opsional
+
+`MYSQL_DATABASE_URL` mengaktifkan snapshot MySQL untuk penyimpanan fitur JSON: economy, moderation, gaming, social, konfigurasi server, reminders, memori AI, dan statistik invite. Untuk HOKAS built-in MySQL, alternatifnya isi `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, dan `MYSQL_DATABASE`; host default HOKAS adalah `127.0.0.1` dan port `3306`. Saat startup, data lokal yang lebih baru disalin ke MySQL; snapshot MySQL yang lebih baru dipulihkan ke disk setelah salinan lokal dibuat di `data/backups/`. Tiap penulisan lokal dijadwalkan untuk disalin ke MySQL. File lokal tetap menjadi fallback bila koneksi tidak tersedia.
+
+Tambahkan kredensial MySQL sebagai secret environment pada hosting; jangan masukkan ke source, chat, atau log. Setelah tersedia, verifikasi endpoint `/api/status` menunjukkan `jsonPersistence.connected: true`, lalu restart dan uji fitur yang menulis data. Perubahan source ini belum diterapkan ke HOKAS sampai acceptance test dan pemeriksaan live berhasil.

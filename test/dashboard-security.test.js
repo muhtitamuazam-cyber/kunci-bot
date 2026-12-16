@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+
+test('dashboard analytics endpoints remain private when OAuth is unconfigured', async () => {
+  const env = {
+    PATH: process.env.PATH,
+    SystemRoot: process.env.SystemRoot,
+    TEMP: process.env.TEMP,
+    TMP: process.env.TMP,
+    PORT: '0',
+    DASHBOARD_HOST: '127.0.0.1',
+    DASHBOARD_PORT: '0',
+    DISCORD_OAUTH_CLIENT_ID: '',
+    DISCORD_OAUTH_CLIENT_SECRET: '',
+    DISCORD_OAUTH_REDIRECT_URI: '',
+    DASHBOARD_SESSION_SECRET: '',
+    DASHBOARD_GUILD_ID: '',
+  };
+  const projectRoot = process.cwd();
+  const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kunci-dashboard-test-'));
+  const child = spawn(process.execPath, [path.join(projectRoot, 'src/dashboard.js')], { cwd: isolatedDir, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', chunk => { output += chunk.toString(); });
+  child.stderr.on('data', chunk => { output += chunk.toString(); });
+  try {
+    const port = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`dashboard did not start: ${output}`)), 8000);
+      const check = () => {
+        const match = output.match(/KUNCI dashboard: http:\/\/127\.0\.0\.1:(\d+)/);
+        if (match) { clearTimeout(timer); resolve(Number(match[1])); }
+        else if (child.exitCode !== null) { clearTimeout(timer); reject(new Error(`dashboard exited early: ${output}`)); }
+      };
+      child.stdout.on('data', check); child.stderr.on('data', check); child.on('exit', check);
+    });
+    for (const endpoint of ['/api/metrics', '/api/dashboard', '/api/config']) {
+      const response = await fetch(`http://127.0.0.1:${port}${endpoint}`);
+      assert.equal(response.status, 401, `${endpoint} must require authentication`);
+      assert.deepEqual(await response.json(), { error: 'authentication_required' });
+    }
+    const configMutation = await fetch(`http://127.0.0.1:${port}/api/config`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ autoRoleId: '12345678901234567' }) });
+    assert.equal(configMutation.status, 401, 'configuration writes must require authentication');
+    assert.deepEqual(await configMutation.json(), { error: 'authentication_required' });
+    const health = await fetch(`http://127.0.0.1:${port}/healthz`);
+    assert.equal(health.status, 200);
+    const status = await fetch(`http://127.0.0.1:${port}/api/status`);
+    assert.equal(status.status, 200);
+    assert.equal((await status.json()).model, 'openrouter/free', 'default model must use the free OpenRouter router');
+    assert.equal(fs.existsSync(path.join(isolatedDir, 'data')), false, 'dashboard must not initialize or migrate bot persistence');
+  } finally {
+    child.kill();
+    if (child.exitCode === null) await new Promise(resolve => child.once('exit', resolve));
+    fs.rmSync(isolatedDir, { recursive: true, force: true });
+  }
+});

@@ -4,16 +4,22 @@ import { commands } from './commands.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer } from './economy.js';
 import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
-import { createEvent, createLfg, createTournament, listEvents, listLfg, listTournaments, randomTeams, registerTournament } from './gaming.js';
-import { birthdays, createReport, reports, setBirthday } from './social.js';
+import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createTournament, finishGiveaway, listEvents, listLfg, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from './gaming.js';
+import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from './social.js';
 import { clearAutoRole, clearStarboardChannel, clearVerificationRole, getAutoRole, getStarboardChannel, getVerificationRole, setAutoRole, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
+import { incrementInviteCount, inviteCount, inviteUseDeltas } from './members.js';
+import { isAutomodExempt } from './moderation-policy.js';
 import { runMigrations } from './migrations.js';
 import { findCommonsGif } from './media.js';
 import { initDatabase, markDatabaseError } from './database.js';
-import './dashboard.js';
+import { initJsonPersistence } from './json-persistence.js';
+import { setDashboardClient } from './dashboard.js';
+import { ticketPermissionOverwrites } from './tickets.js';
 
 runMigrations();
+const jsonPersistence = await initJsonPersistence();
+console.log(`MySQL JSON persistence: ${jsonPersistence.connected ? 'connected' : jsonPersistence.configured ? 'not connected' : 'not configured'}`);
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
@@ -24,12 +30,13 @@ const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, Gatew
 // Developer Portal; moderation still handles mentions without this intent.
 if (process.env.ENABLE_MESSAGE_CONTENT_INTENT === 'true') intents.push(GatewayIntentBits.MessageContent);
 const client = new Client({ intents });
+setDashboardClient(client);
 const spamWindows = new Map();
 const moderationCooldown = new Map();
 const xpCooldown = new Map();
 const voiceSessions = new Map();
 const inviteCache = new Map();
-const inviteStats = new Map();
+const inviteFetchQueues = new Map();
 const joinWindows = new Map();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 const starboardedMessages = new Set();
@@ -47,12 +54,20 @@ function canManageRole(interaction, role) {
 
 client.once(Events.ClientReady, async readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
-  initDatabase()
-    .then(status => console.log(`Database: ${status.connected ? 'connected' : 'not connected'}`))
-    .catch(error => {
-      console.error('database_init_error', error.message);
-      markDatabaseError(error);
-    });
+  if (process.env.DATABASE_URL) {
+    const connectDatabase = async () => {
+      try {
+        const result = await initDatabase();
+        console.log(`Database: ${result.connected ? 'connected' : 'not connected'}`);
+        if (!result.connected) setTimeout(connectDatabase, 60_000).unref();
+      } catch (error) {
+        console.error('database_init_error', error.message);
+        markDatabaseError(error);
+        setTimeout(connectDatabase, 60_000).unref();
+      }
+    };
+    void connectDatabase();
+  }
   if (process.env.REGISTER_COMMANDS_ON_START !== 'false') {
     const clientId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
     const guildId = process.env.DISCORD_GUILD_ID;
@@ -60,7 +75,10 @@ client.once(Events.ClientReady, async readyClient => {
     await new REST({ version: '10' }).setToken(token).put(route, { body: commands }).then(() => console.log(`Registered ${commands.length} ${guildId ? `guild (${guildId})` : 'global'} slash commands.`)).catch(error => console.error('command_register_error', error.message));
   }
   for (const reminder of pendingReminders()) scheduleReminder(reminder);
-  for (const guild of readyClient.guilds.cache.values()) guild.invites.fetch().then(invites => inviteCache.set(guild.id, new Map(invites.map(invite => [invite.code, invite.uses ?? 0])))).catch(() => {});
+  for (const event of pendingEventReminders()) scheduleEventReminder(event);
+  for (const giveaway of activeGiveaways()) scheduleGiveaway(giveaway);
+  void checkBirthdays();
+  await Promise.all([...readyClient.guilds.cache.values()].map(guild => updateInviteCache(guild)));
 });
 
 function scheduleReminder(reminder) {
@@ -68,16 +86,71 @@ function scheduleReminder(reminder) {
   setTimeout(async () => { const user = await client.users.fetch(reminder.userId).catch(() => null); if (user) await user.send(`⏰ Pengingat: ${reminder.message}`).catch(() => {}); removeReminder(reminder.id); }, wait);
 }
 
+function updateInviteCache(guild) {
+  const previousTask = inviteFetchQueues.get(guild.id) ?? Promise.resolve([]);
+  const task = previousTask.catch(() => []).then(async () => {
+    const current = await guild.invites.fetch().catch(() => null);
+    if (!current) return [];
+    const previous = inviteCache.get(guild.id) ?? new Map();
+    const changes = inviteUseDeltas(previous, current);
+    inviteCache.set(guild.id, new Map(current.map(invite => [invite.code, invite.uses ?? 0])));
+    return changes;
+  });
+  inviteFetchQueues.set(guild.id, task);
+  return task.finally(() => { if (inviteFetchQueues.get(guild.id) === task) inviteFetchQueues.delete(guild.id); });
+}
+
+function scheduleGiveaway(giveaway) {
+  const wait = Math.max(0, giveaway.endsAt - Date.now());
+  setTimeout(async () => {
+    const channel = await client.channels.fetch(giveaway.channelId).catch(() => null);
+    const message = await channel?.messages?.fetch(giveaway.messageId).catch(() => null);
+    const reactionUsers = message?.reactions.cache.get('🎉')?.users;
+    const users = reactionUsers ? [...(await reactionUsers.fetch()).values()] : [];
+    const winner = chooseGiveawayWinner(users);
+    const completed = finishGiveaway(giveaway.messageId, winner?.id ?? null);
+    if (!completed || !channel?.isTextBased()) return;
+    await channel.send({ content: winner ? `🏆 Selamat <@${winner.id}>! Kamu memenangkan **${giveaway.prize}**.` : `Giveaway **${giveaway.prize}** berakhir tanpa peserta.`, allowedMentions: winner ? { users: [winner.id] } : { parse: [] } }).catch(() => {});
+  }, wait);
+}
+
+function scheduleEventReminder(event) {
+  const reminderAt = Math.max(Date.now(), event.eventAt - 10 * 60_000);
+  const wait = reminderAt - Date.now();
+  if (wait > 2_147_000_000) { setTimeout(() => scheduleEventReminder(event), 2_147_000_000); return; }
+  setTimeout(async () => {
+    const channel = await client.channels.fetch(event.channelId).catch(() => null);
+    if (!channel?.isTextBased()) { if (event.eventAt > Date.now()) setTimeout(() => scheduleEventReminder(event), 60_000); return; }
+    const message = await channel.send({ content: `⏰ Pengingat: event **${event.name}** dimulai <t:${Math.floor(event.eventAt / 1000)}:R> (<t:${Math.floor(event.eventAt / 1000)}:f>).`, allowedMentions: { parse: [] } }).catch(() => null);
+    if (message) markEventReminderSent(event.guildId, event.id);
+    else if (event.eventAt > Date.now()) setTimeout(() => scheduleEventReminder(event), 60_000);
+  }, Math.max(0, wait));
+}
+
+async function checkBirthdays() {
+  let current;
+  try { current = birthdayDateParts(new Date(), process.env.BOT_TIMEZONE || 'Asia/Jakarta'); }
+  catch (error) { console.error('birthday_timezone_error', error.message); current = birthdayDateParts(new Date(), 'UTC'); }
+  for (const guild of client.guilds.cache.values()) {
+    const channel = guild.systemChannel;
+    if (!channel?.isTextBased()) continue;
+    for (const [userId, date] of Object.entries(birthdays(guild.id))) {
+      if (date !== current.date || hasBirthdayAnnouncement(guild.id, userId, current.year)) continue;
+      const sent = await channel.send({ content: `🎂 Selamat ulang tahun <@${userId}>! Semoga harimu menyenangkan dari keluarga **${guild.name}**.`, allowedMentions: { users: [userId] } }).catch(() => null);
+      if (sent) markBirthdayAnnounced(guild.id, userId, current.year);
+    }
+  }
+  setTimeout(() => { void checkBirthdays(); }, 60_000);
+}
+
 client.on(Events.GuildMemberAdd, async member => {
   writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined');
   const joinedAt = Date.now(); const recentJoins = (joinWindows.get(member.guild.id) ?? []).filter(time => joinedAt - time < 30_000); recentJoins.push(joinedAt); joinWindows.set(member.guild.id, recentJoins);
   if (recentJoins.length >= 10) { writeAudit(member.guild.id, 'anti_raid_alert', client.user.id, member.id, `${recentJoins.length} joins in 30 seconds`); const alertChannel = member.guild.systemChannel; if (alertChannel?.isTextBased()) await alertChannel.send(`⚠️ **Anti-raid alert:** ${recentJoins.length} member baru terdeteksi dalam 30 detik. Staff, periksa audit log dan aktifkan verification/lockdown bila perlu.`).catch(() => {}); }
-  const previous = inviteCache.get(member.guild.id) ?? new Map();
-  const current = await member.guild.invites.fetch().catch(() => null);
-  if (current) {
-    const used = current.find(invite => (invite.uses ?? 0) > (previous.get(invite.code) ?? 0));
-    inviteCache.set(member.guild.id, new Map(current.map(invite => [invite.code, invite.uses ?? 0])));
-    if (used?.inviter?.id) { const inviteKey = `${member.guild.id}:${used.inviter.id}`; inviteStats.set(inviteKey, (inviteStats.get(inviteKey) ?? 0) + 1); writeAudit(member.guild.id, 'invite_used', used.inviter.id, member.id, `code:${used.code}`); }
+  const inviteChanges = await updateInviteCache(member.guild);
+  for (const { invite, uses } of inviteChanges) if (invite.inviter?.id) {
+    incrementInviteCount(member.guild.id, invite.inviter.id, uses);
+    writeAudit(member.guild.id, 'invite_used', invite.inviter.id, member.id, `code:${invite.code};uses:${uses}`);
   }
   const autoRoleId = getAutoRole(member.guild.id); const autoRole = autoRoleId ? member.guild.roles.cache.get(autoRoleId) : null;
   if (autoRole && member.guild.members.me.roles.highest.position > autoRole.position) await member.roles.add(autoRole, 'Configured auto-role').catch(() => {});
@@ -105,10 +178,11 @@ client.on(Events.MessageCreate, async message => {
   const lastXp = xpCooldown.get(key) ?? 0;
   if (now - lastXp >= 60_000) { gainXp(message.author.id, 2, message.guild.id); xpCooldown.set(key, now); }
   const recent = (spamWindows.get(key) ?? []).filter(time => now - time < 10_000); recent.push(now); spamWindows.set(key, recent);
+  const automodExempt = isAutomodExempt(message.member);
   const massMention = message.mentions.users.size >= 5 || message.mentions.everyone;
   const phishing = Boolean(message.content) && suspiciousUrl.test(message.content);
-  if (phishing) { await message.delete().catch(() => {}); writeAudit(message.guild.id, 'auto_phishing', client.user.id, message.author.id, 'suspicious URL removed'); }
-  if ((recent.length >= 7 || massMention || phishing) && !moderationCooldown.has(key) && message.member.moderatable) {
+  if (phishing && !automodExempt) { await message.delete().catch(() => {}); writeAudit(message.guild.id, 'auto_phishing', client.user.id, message.author.id, 'suspicious URL removed'); }
+  if (!automodExempt && (recent.length >= 7 || massMention || phishing) && !moderationCooldown.has(key) && message.member.moderatable) {
     moderationCooldown.set(key, now); setTimeout(() => moderationCooldown.delete(key), 60_000);
     const reason = phishing ? 'KUNCI anti phishing' : massMention ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst';
     await message.member.timeout(60_000, reason).catch(() => {});
@@ -214,7 +288,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'invites') {
-      const count = inviteStats.get(`${interaction.guildId}:${interaction.user.id}`) ?? 0;
+      const count = inviteCount(interaction.guildId, interaction.user.id);
       await interaction.reply(`📨 ${interaction.user} berhasil mengundang **${count}** member yang terdeteksi.`);
       return;
     }
@@ -238,8 +312,10 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'mission') {
       const sub = interaction.options.getSubcommand(); const weekly = sub === 'weekly' || sub === 'weeklyclaim'; const period = weekly ? 'weekly' : 'daily'; const result = (sub === 'claim' || sub === 'weeklyclaim') ? claimMission(interaction.user.id, period, interaction.guildId) : null;
-      if (result) await interaction.reply(result.ok ? `✅ ${period} mission selesai: +${result.reward.coins} coin dan +${result.reward.xp} XP. Saldo: ${result.coins}.` : `⏳ ${period} mission sudah diklaim.`);
-      else { const state = mission(interaction.user.id, period, interaction.guildId); const reward = weekly ? '300 coin + 100 XP' : '75 coin + 25 XP'; await interaction.reply(`🎯 ${weekly ? 'Weekly' : 'Daily'} mission: gunakan command KUNCI BOT secara aktif. Status: **${state.claimed ? 'selesai' : 'tersedia'}**\nReward: ${reward}.`); }
+      if (result?.ok) await interaction.reply(`✅ ${period} mission selesai: +${result.reward.coins} coin dan +${result.reward.xp} XP. Saldo: ${result.coins}.`);
+      else if (result?.reason === 'incomplete') await interaction.reply(`🎯 Progress ${period} mission: **${result.progress}/${result.goal}** aktivitas ber-XP. Selesaikan aktivitas di server dulu.`);
+      else if (result) await interaction.reply(`⏳ ${period} mission sudah diklaim.`);
+      else { const state = mission(interaction.user.id, period, interaction.guildId); const reward = weekly ? '300 coin + 100 XP' : '75 coin + 25 XP'; await interaction.reply(`🎯 ${weekly ? 'Weekly' : 'Daily'} mission: ${state.task}. Progress: **${state.progress}/${state.goal}**. Status: **${state.claimed ? 'selesai' : 'berjalan'}**\nReward: ${reward}.`); }
       return;
     }
     if (interaction.commandName === 'avatar') {
@@ -288,8 +364,10 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'leaderboard') {
-      const rows = leaderboard(interaction.guildId);
-      await interaction.reply(rows.length ? rows.map(([id, u], i) => `${i + 1}. <@${id}> — Level ${u.level ?? 1} (${u.xp ?? 0} XP)`).join('\n') : 'Leaderboard masih kosong.');
+      const category = interaction.options.getString('category') || 'xp';
+      const rows = leaderboard(interaction.guildId, category);
+      const content = rows.map(([id, user], i) => category === 'coins' ? `${i + 1}. <@${id}> — ${user.coins ?? 0} KUNCI Coin` : `${i + 1}. <@${id}> — Level ${user.level ?? 1} (${user.xp ?? 0} XP)`).join('\n');
+      await interaction.reply({ content: content || 'Leaderboard masih kosong.', allowedMentions: { parse: [] } });
       return;
     }
     if (interaction.commandName === 'inventory') {
@@ -369,7 +447,12 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'event') {
       const sub = interaction.options.getSubcommand();
-      if (sub === 'create') { const row = createEvent(interaction.guildId, interaction.user.id, interaction.options.getString('name', true), interaction.options.getString('time', true)); await interaction.reply(`📅 Event **${row.name}** dibuat untuk ${row.at}.`); }
+      if (sub === 'create') {
+        const row = createEvent(interaction.guildId, interaction.user.id, interaction.options.getString('name', true), interaction.options.getString('time', true), interaction.channelId);
+        if (!row) { await interaction.reply({ content: 'Waktu harus berupa ISO 8601 dengan zona waktu, misalnya `2027-01-20T18:30:00+07:00`, dan berada di masa depan.', ephemeral: true }); return; }
+        scheduleEventReminder(row);
+        await interaction.reply({ content: `📅 Event **${row.name}** dibuat untuk <t:${Math.floor(row.eventAt / 1000)}:f>. Pengingat akan dikirim 10 menit sebelumnya.`, allowedMentions: { parse: [] } });
+      }
       else { const rows = listEvents(interaction.guildId).slice(-10); await interaction.reply(rows.length ? rows.map(row => `📅 **${row.name}** — ${row.at} (<@${row.userId}>)`).join('\n') : 'Belum ada event.'); }
       return;
     }
@@ -392,8 +475,10 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'giveaway') {
       const minutes = interaction.options.getInteger('minutes', true); const prize = interaction.options.getString('prize', true);
-      const message = await interaction.reply({ content: `🎉 **Giveaway!**\nHadiah: **${prize}**\nReact 🎉 untuk ikut. Berakhir dalam ${minutes} menit.`, fetchReply: true }); await message.react('🎉');
-      setTimeout(async () => { const refreshed = await interaction.channel.messages.fetch(message.id).catch(() => null); const users = refreshed?.reactions.cache.get('🎉')?.users; const participants = users ? [...(await users.fetch()).filter(user => !user.bot).values()] : []; const winner = participants[Math.floor(Math.random() * participants.length)]; await interaction.channel.send(winner ? `🏆 Selamat ${winner}! Kamu memenangkan **${prize}**.` : `Giveaway **${prize}** berakhir tanpa peserta.`).catch(() => {}); }, minutes * 60_000);
+      const message = await interaction.reply({ content: `🎉 **Giveaway!**\nHadiah: **${prize}**\nReact 🎉 untuk ikut. Berakhir dalam ${minutes} menit.`, fetchReply: true, allowedMentions: { parse: [] } });
+      await message.react('🎉');
+      const giveaway = createGiveaway(interaction.guildId, interaction.channelId, message.id, interaction.user.id, prize, Date.now() + minutes * 60_000);
+      scheduleGiveaway(giveaway);
       return;
     }
     if (['timeout', 'kick', 'ban'].includes(interaction.commandName)) {
@@ -442,7 +527,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'birthday') {
-      if (interaction.options.getSubcommand() === 'set') { const date = interaction.options.getString('date', true); if (!/^\d{2}-\d{2}$/.test(date)) { await interaction.reply({ content: 'Format tanggal harus MM-DD.', ephemeral: true }); return; } setBirthday(interaction.guildId, interaction.user.id, date); await interaction.reply(`🎂 Ulang tahun kamu disimpan: **${date}**.`); }
+      if (interaction.options.getSubcommand() === 'set') { const date = interaction.options.getString('date', true); if (!isValidBirthday(date)) { await interaction.reply({ content: 'Tanggal harus valid dengan format MM-DD; 29 Februari didukung.', ephemeral: true }); return; } setBirthday(interaction.guildId, interaction.user.id, date); await interaction.reply(`🎂 Ulang tahun kamu disimpan: **${date}**.`); }
       else { const rows = Object.entries(birthdays(interaction.guildId)); await interaction.reply(rows.length ? rows.map(([id, date]) => `<@${id}> — ${date}`).join('\n') : 'Belum ada data ulang tahun.'); }
       return;
     }
@@ -451,7 +536,15 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'reports') {
-      const rows = reports(interaction.guildId).filter(row => row.status === 'open').slice(-20); await interaction.reply({ content: rows.length ? rows.map(row => `#${row.id}: <@${row.subjectId}> — ${row.reason} (oleh <@${row.reporterId}>)`).join('\n') : 'Tidak ada laporan terbuka.', ephemeral: true });
+      if (!interaction.memberPermissions?.has('ModerateMembers')) { await interaction.reply({ content: 'Perlu permission Moderate Members.', ephemeral: true }); return; }
+      if (interaction.options.getSubcommand() === 'resolve') {
+        const result = resolveReport(interaction.guildId, interaction.options.getString('id', true), interaction.user.id, interaction.options.getString('note') || '');
+        if (!result.ok) { await interaction.reply({ content: result.reason === 'not_found' ? 'ID laporan tidak ditemukan.' : 'Laporan ini sudah diselesaikan.', ephemeral: true }); return; }
+        writeAudit(interaction.guildId, 'report_resolved', interaction.user.id, result.row.subjectId, `report:${result.row.id}`);
+        await interaction.reply({ content: `✅ Laporan #${result.row.id} ditandai selesai.`, ephemeral: true }); return;
+      }
+      const rows = reports(interaction.guildId).filter(row => row.status === 'open').slice(-20);
+      await interaction.reply({ content: rows.length ? rows.map(row => `#${row.id}: <@${row.subjectId}> — ${row.reason} (oleh <@${row.reporterId}>)`).join('\n') : 'Tidak ada laporan terbuka.', ephemeral: true, allowedMentions: { parse: [] } });
       return;
     }
     if (interaction.commandName === 'ticket') {
@@ -463,7 +556,7 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply('🔒 Ticket ditutup. Channel akan dihapus dalam 5 detik.'); setTimeout(() => interaction.channel.delete('Ticket closed').catch(() => {}), 5000); return;
       }
       if (!interaction.guild.members.me.permissions.has('ManageChannels')) { await interaction.reply({ content: 'Bot membutuhkan permission Manage Channels.', ephemeral: true }); return; }
-      const subject = interaction.options.getString('subject', true).toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 30); const channel = await interaction.guild.channels.create({ name: `ticket-${interaction.user.username}-${subject}`.slice(0, 95), type: 0, topic: `owner:${interaction.user.id}`, permissionOverwrites: [{ id: interaction.guild.id, deny: ['ViewChannel'] }, { id: interaction.user.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory'] }, { id: interaction.guild.members.me.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'ManageChannels'] }] });
+      const subject = interaction.options.getString('subject', true).toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 30); const channel = await interaction.guild.channels.create({ name: `ticket-${interaction.user.username}-${subject}`.slice(0, 95), type: 0, topic: `owner:${interaction.user.id}`, permissionOverwrites: ticketPermissionOverwrites(interaction.guildId, interaction.user.id, interaction.guild.members.me.id, interaction.guild.roles.cache.values()) });
       writeAudit(interaction.guildId, 'ticket_create', interaction.user.id, interaction.user.id, channel.name); await interaction.reply({ content: `✅ Ticket dibuat: ${channel}`, ephemeral: true }); await channel.send(`Halo ${interaction.user}, staff akan membantu. Gunakan /ticket close setelah selesai.`); return;
     }
     if (interaction.commandName === 'remind') {

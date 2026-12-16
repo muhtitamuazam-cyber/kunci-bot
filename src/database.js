@@ -2,6 +2,7 @@ import pg from 'pg';
 
 const { Pool } = pg;
 let pool;
+let initPromise;
 let state = { configured: databaseConfigured(), connected: false, lastError: null };
 
 export function databaseConfigured() { return Boolean(process.env.DATABASE_URL); }
@@ -33,34 +34,43 @@ function connectionString() {
 
 export async function initDatabase() {
   if (!databaseConfigured()) return state;
+  if (state.connected) return state;
+  if (initPromise) return initPromise;
   pool ??= new Pool({ connectionString: connectionString(), ssl: { rejectUnauthorized: false }, max: 3, connectionTimeoutMillis: 3000, idleTimeoutMillis: 10000, statement_timeout: 5000 });
-  const client = await pool.connect();
-  try {
-    await client.query(`
-      create table if not exists kunci_audit_events (
-        id bigserial primary key,
-        guild_id text not null,
-        event_type text not null,
-        actor_id text,
-        subject_id text,
-        detail text,
-        created_at timestamptz not null default now()
-      );
-      create index if not exists kunci_audit_events_guild_created_idx
-        on kunci_audit_events (guild_id, created_at desc);
-      create table if not exists kunci_runtime_checks (
-        name text primary key,
-        checked_at timestamptz not null default now(),
-        ok boolean not null,
-        detail text
-      );
-      insert into kunci_runtime_checks(name, ok, detail)
-        values ('database_connection', true, 'PostgreSQL reachable')
-        on conflict (name) do update set checked_at=now(), ok=excluded.ok, detail=excluded.detail;
-    `);
-    state = { configured: true, connected: true, lastError: null };
-    return state;
-  } finally { client.release(); }
+  initPromise = (async () => {
+    let client;
+    try {
+      client = await pool.connect();
+      await client.query(`
+        create table if not exists kunci_audit_events (
+          id bigserial primary key,
+          guild_id text not null,
+          event_type text not null,
+          actor_id text,
+          subject_id text,
+          detail text,
+          created_at timestamptz not null default now()
+        );
+        create index if not exists kunci_audit_events_guild_created_idx
+          on kunci_audit_events (guild_id, created_at desc);
+        create table if not exists kunci_runtime_checks (
+          name text primary key,
+          checked_at timestamptz not null default now(),
+          ok boolean not null,
+          detail text
+        );
+        insert into kunci_runtime_checks(name, ok, detail)
+          values ('database_connection', true, 'PostgreSQL reachable')
+          on conflict (name) do update set checked_at=now(), ok=excluded.ok, detail=excluded.detail;
+      `);
+      state = { configured: true, connected: true, lastError: null };
+      return state;
+    } catch (error) {
+      markDatabaseError(error);
+      throw error;
+    } finally { client?.release(); initPromise = null; }
+  })();
+  return initPromise;
 }
 
 export function getDatabaseStatus() { return { ...state }; }

@@ -1,14 +1,42 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeJsonFile } from './json-persistence.js';
 
 const file = path.resolve('data', 'gaming.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
-function load() { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { lfg: {}, events: {}, tournaments: {} }; } }
-function save(data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); }
+function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); data.giveaways ??= {}; return data; } catch { return { lfg: {}, events: {}, tournaments: {}, giveaways: {} }; } }
+function save(data) { writeJsonFile(file, data); }
 export function createLfg(guildId, userId, game, details) { const data = load(); data.lfg[guildId] ??= []; const row = { id: `${Date.now()}`, userId, game, details, at: new Date().toISOString() }; data.lfg[guildId].push(row); save(data); return row; }
 export function listLfg(guildId) { return load().lfg[guildId] ?? []; }
-export function createEvent(guildId, userId, name, at) { const data = load(); data.events[guildId] ??= []; const row = { id: `${Date.now()}`, userId, name, at }; data.events[guildId].push(row); save(data); return row; }
+export function createEvent(guildId, userId, name, at, channelId) {
+  const eventAt = Date.parse(at);
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(at) || !Number.isFinite(eventAt) || eventAt <= Date.now() || !channelId) return null;
+  const data = load(); data.events[guildId] ??= [];
+  const row = { id: `${Date.now()}`, guildId, userId, name, at: new Date(eventAt).toISOString(), eventAt, channelId, reminderSent: false };
+  data.events[guildId].push(row); save(data); return row;
+}
 export function listEvents(guildId) { return load().events[guildId] ?? []; }
+export function pendingEventReminders() { return Object.values(load().events ?? {}).flat().filter(row => row && !row.reminderSent && row.eventAt > Date.now() && row.channelId); }
+export function markEventReminderSent(guildId, eventId) {
+  const data = load(); const row = data.events?.[guildId]?.find(event => event.id === eventId);
+  if (!row || row.reminderSent || row.eventAt <= Date.now()) return null;
+  row.reminderSent = true; row.reminderSentAt = new Date().toISOString(); save(data); return row;
+}
+export function createGiveaway(guildId, channelId, messageId, creatorId, prize, endsAt) {
+  const data = load();
+  const row = { id: messageId, guildId, channelId, messageId, creatorId, prize, endsAt, status: 'active', winnerId: null, createdAt: new Date().toISOString() };
+  data.giveaways[messageId] = row; save(data); return row;
+}
+export function activeGiveaways() { return Object.values(load().giveaways ?? {}).filter(row => row.status === 'active'); }
+export function finishGiveaway(messageId, winnerId = null) {
+  const data = load(); const row = data.giveaways?.[messageId];
+  if (!row || row.status !== 'active') return null;
+  row.status = 'completed'; row.winnerId = winnerId; row.completedAt = new Date().toISOString(); save(data); return row;
+}
+export function chooseGiveawayWinner(users, random = Math.random) {
+  const participants = [...users].filter(user => !user.bot);
+  return participants.length ? participants[Math.floor(random() * participants.length)] : null;
+}
 export function createTournament(guildId, userId, name, game, at) { const data = load(); data.tournaments ??= {}; data.tournaments[guildId] ??= []; const row = { id: `${Date.now()}`, userId, name, game, at, participants: [], createdAt: new Date().toISOString() }; data.tournaments[guildId].push(row); save(data); return row; }
 export function listTournaments(guildId) { const data = load(); return data.tournaments?.[guildId] ?? []; }
 export function registerTournament(guildId, tournamentId, userId) { const data = load(); const row = data.tournaments?.[guildId]?.find(item => item.id === tournamentId); if (!row) return { ok: false, reason: 'not_found' }; if (!row.participants.includes(userId)) row.participants.push(userId); save(data); return { ok: true, row }; }

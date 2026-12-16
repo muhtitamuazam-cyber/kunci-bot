@@ -4,10 +4,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { commands } from './commands.js';
-import { runMigrations } from './migrations.js';
 import { getDatabaseStatus } from './database.js';
-
-runMigrations();
+import { getJsonPersistenceStatus } from './json-persistence.js';
 // HOKAS exposes the web service publicly on its configured web port.  Keep
 // PORT/DASHBOARD_PORT overridable for other providers, but make the default
 // safe for a hosted deployment instead of binding only to loopback.
@@ -17,8 +15,10 @@ const applicationId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
 const buildSha = process.env.BUILD_SHA || process.env.GITHUB_SHA || 'unknown';
 const oauth = { clientId: process.env.DISCORD_OAUTH_CLIENT_ID || '', clientSecret: process.env.DISCORD_OAUTH_CLIENT_SECRET || '', redirectUri: process.env.DISCORD_OAUTH_REDIRECT_URI || `http://${host}:${port}/auth/discord/callback`, stateSecret: process.env.DASHBOARD_SESSION_SECRET || '' };
 const dashboardGuildId = process.env.DASHBOARD_GUILD_ID || '';
-const oauthConfigured = Boolean(oauth.clientId && oauth.clientSecret && oauth.stateSecret);
+const oauthConfigured = Boolean(oauth.clientId && oauth.clientSecret && oauth.stateSecret && dashboardGuildId && oauth.redirectUri.startsWith('https://'));
 const sessions = new Map();
+let discordClient = null;
+export function setDashboardClient(client) { discordClient = client; }
 const requestWindows = new Map();
 const requestLimit = 120;
 const hasKnowledge = fs.existsSync(path.resolve('data', 'knowledge.json'));
@@ -32,7 +32,7 @@ const dashboardSections = [
   ['Events', 'LFG, tournaments, scrims, giveaways, and event reminders.'],
   ['Staff Management', 'Permission-aware staff tools, tickets, and moderator activity.'],
   ['Analytics', 'Operational metrics from the shared JSON persistence layer.'],
-  ['Bot Configuration', 'Read-only runtime and command registration status.'],
+  ['Bot Configuration', 'Runtime, command registration, and server settings.'],
 ];
 function jsonSize(name) { try { return JSON.parse(fs.readFileSync(path.resolve('data', name), 'utf8')); } catch { return {}; } }
 function send(res, status, body, type = 'application/json; charset=utf-8', headers = {}) { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', ...headers }); res.end(type.startsWith('application/json') ? JSON.stringify(body) : body); }
@@ -41,10 +41,45 @@ function escapeHtml(value) { return String(value).replace(/[&<>"']/g, character 
 function signed(value) { return `${value}.${crypto.createHmac('sha256', oauth.stateSecret).update(value).digest('base64url')}`; }
 function validSigned(value) { const [raw, signature] = (value || '').split('.'); if (!raw || !signature || !oauth.stateSecret) return null; const expected = crypto.createHmac('sha256', oauth.stateSecret).update(raw).digest('base64url'); return signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected)) ? raw : null; }
 function session(req) { const id = validSigned(cookieValue(req, 'kunci_session')); const current = id ? sessions.get(id) : null; if (current && current.expiresAt > Date.now()) return current; if (id) sessions.delete(id); return null; }
-function status() { return { applicationId, buildSha, commands: commands.length, model: process.env.OPENROUTER_MODEL || 'openrouter/auto', knowledgeBase: hasKnowledge, database: getDatabaseStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
+function status() { return { applicationId, buildSha, commands: commands.length, model: process.env.OPENROUTER_MODEL || 'openrouter/free', knowledgeBase: hasKnowledge, database: getDatabaseStatus(), jsonPersistence: getJsonPersistenceStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
 function metrics() { const economy = jsonSize('economy.json'); const moderation = jsonSize('moderation.json'); const gaming = jsonSize('gaming.json'); const social = jsonSize('social.json'); const reminders = jsonSize('reminders.json'); return { accounts: Object.keys(economy).length, guildsWithModeration: Object.keys(moderation).length, guildsWithGaming: Object.keys(gaming.lfg ?? {}).length, guildsWithSocial: Object.keys(social.birthdays ?? {}).length, pendingReminders: Array.isArray(reminders) ? reminders.length : 0 }; }
-function page(req) { const user = session(req); const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join(''); return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUNCI BOT Dashboard</title><style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 16px;background:#101218;color:#eee}header,section,article{padding:18px;margin:12px 0;background:#1d2029;border-radius:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}article{margin:0}h1,h2{margin-top:0}code{color:#8ee}a{color:#8cf}</style></head><body><header><h1>KUNCI BOT</h1><p>Dashboard terintegrasi +KUNCI+ OFFICIAL</p><p>Application ID: <code>${escapeHtml(applicationId)}</code> · Commands: <code>${commands.length}</code> · AI: <code>${escapeHtml(process.env.OPENROUTER_MODEL || 'openrouter/auto')}</code> · Knowledge base: <code>${hasKnowledge ? 'ready' : 'missing'}</code></p>${user ? `Login sebagai <b>${escapeHtml(user.username)}</b> · <a href="/auth/logout">Logout</a>` : oauthConfigured ? '<a href="/auth/discord">Login dengan Discord</a>' : 'OAuth2 belum dikonfigurasi; endpoint privat tetap terkunci.'}</header><main>${cards}</main></body></html>`; }
+function page(req) {
+  const user = session(req);
+  const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join('');
+  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Konfigurasi server</h2><p>Masukkan ID role atau kanal Discord. ID kosong tidak mengubah nilai tersimpan.</p><form id="server-config"><label for="autoRoleId">Auto-role ID</label><input id="autoRoleId" name="autoRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="verificationRoleId">Verification role ID</label><input id="verificationRoleId" name="verificationRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="starboardChannelId">Starboard channel ID</label><input id="starboardChannelId" name="starboardChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
+  const dashboardScript = user ? `<script>
+    const statusBox=document.getElementById('runtime-status');
+    const form=document.getElementById('server-config');
+    const resultBox=document.getElementById('config-result');
+    async function loadDashboard(){
+      const [dashboard,config]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config')]);
+      if(!dashboard.ok||!config.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
+      statusBox.textContent=JSON.stringify(await dashboard.json(),null,2);
+      const values=await config.json();
+      for(const key of ['autoRoleId','verificationRoleId','starboardChannelId'])form.elements[key].value=values[key]||'';
+    }
+    form.addEventListener('submit',async event=>{
+      event.preventDefault(); resultBox.textContent='Menyimpan...';
+      try {
+        for(const key of ['autoRoleId','verificationRoleId','starboardChannelId']){
+          const value=form.elements[key].value.trim(); if(!value)continue;
+          const response=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[key]:value})});
+          const body=await response.json(); if(!response.ok)throw new Error(body.error||'Gagal menyimpan konfigurasi.');
+        }
+        resultBox.textContent='Konfigurasi tersimpan.'; await loadDashboard();
+      } catch(error) { resultBox.textContent=error.message; }
+    });
+    loadDashboard().catch(error=>{statusBox.textContent=error.message;});
+  </script>` : '';
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUNCI BOT Dashboard</title><style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 16px;background:#101218;color:#eee}header,section,article{padding:18px;margin:12px 0;background:#1d2029;border-radius:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}article{margin:0}h1,h2{margin-top:0}code{color:#8ee}a{color:#8cf}form{display:grid;gap:10px;max-width:560px}input,button{font:inherit;padding:10px;border-radius:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><header><h1>KUNCI BOT</h1><p>Dashboard terintegrasi +KUNCI+ OFFICIAL</p><p>Application ID: <code>${escapeHtml(applicationId)}</code> · Commands: <code>${commands.length}</code> · AI: <code>${escapeHtml(process.env.OPENROUTER_MODEL || 'openrouter/free')}</code> · Knowledge base: <code>${hasKnowledge ? 'ready' : 'missing'}</code></p>${user ? `Login sebagai <b>${escapeHtml(user.username)}</b> · <a href="/auth/logout">Logout</a>` : oauthConfigured ? '<a href="/auth/discord">Login dengan Discord</a>' : 'OAuth2 belum dikonfigurasi; endpoint privat tetap terkunci.'}</header>${adminPanel}<main>${cards}</main>${dashboardScript}</body></html>`;
+}
 function dashboardData(req) { const user = session(req); return { authenticatedUser: user ? { id: user.userId, username: user.username, guildId: user.guildId } : null, sections: dashboardSections.map(([name, description]) => ({ name, description })), status: status(), metrics: metrics() }; }
+const configFile = path.resolve('data', 'server-config.json');
+function readConfiguration() { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return {}; } }
+function configuration(guildId) { const data = readConfiguration()[guildId] || {}; return { autoRoleId: data.autoRoleId ?? null, verificationRoleId: data.verificationRoleId ?? null, starboardChannelId: data.starboardChannelId ?? null }; }
+async function persistConfiguration(guildId, key, value) { const data = readConfiguration(); data[guildId] ??= {}; if (value === null) delete data[guildId][key]; else data[guildId][key] = value; const { writeJsonFile } = await import('./json-persistence.js'); writeJsonFile(configFile, data); }
+async function readJson(req, limit = 4096) { let body = ''; for await (const chunk of req) { body += chunk; if (Buffer.byteLength(body) > limit) throw Object.assign(new Error('body_too_large'), { statusCode: 413 }); } try { return JSON.parse(body); } catch { throw Object.assign(new Error('invalid_json'), { statusCode: 400 }); } }
+function validSnowflake(value) { return typeof value === 'string' && /^\d{17,20}$/.test(value); }
 async function discordToken(code) { const response = await fetch('https://discord.com/api/v10/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: oauth.clientId, client_secret: oauth.clientSecret, grant_type: 'authorization_code', code, redirect_uri: oauth.redirectUri }), signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error(`oauth_token_${response.status}`); return response.json(); }
 async function discordUser(accessToken) { const response = await fetch('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error(`oauth_user_${response.status}`); return response.json(); }
 async function discordGuilds(accessToken) { const response = await fetch('https://discord.com/api/v10/users/@me/guilds', { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error(`oauth_guilds_${response.status}`); return response.json(); }
@@ -62,9 +97,30 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (url.pathname === '/api/status') return send(res, 200, status());
   if (url.pathname === '/healthz') return send(res, 200, { ok: true, service: 'kunci-dashboard' });
   if (url.pathname === '/api/commands') return send(res, 200, commands.map(command => ({ name: command.name, description: command.description, defaultMemberPermissions: command.default_member_permissions || null })));
-  if (url.pathname === '/api/metrics') { if (oauthConfigured && !session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, metrics()); }
-  if (url.pathname === '/api/dashboard') { if (oauthConfigured && !session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, dashboardData(req)); }
+  if (url.pathname === '/api/metrics') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, metrics()); }
+  if (url.pathname === '/api/dashboard') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, dashboardData(req)); }
+  if (url.pathname === '/api/config' && req.method === 'GET') { const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' }); if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' }); return send(res, 200, configuration(dashboardGuildId)); }
+  if (url.pathname === '/api/config' && req.method === 'POST') {
+    const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
+    if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' });
+    const origin = req.headers.origin; const expectedOrigin = `https://${req.headers.host}`;
+    if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
+    if (!discordClient?.isReady()) return send(res, 503, { error: 'bot_not_ready' });
+    const body = await readJson(req); const keys = Object.keys(body); const key = keys[0]; const value = body[key];
+    if (keys.length !== 1 || !['autoRoleId', 'verificationRoleId', 'starboardChannelId'].includes(key) || !(value === null || validSnowflake(value))) return send(res, 400, { error: 'invalid_configuration' });
+    const guild = discordClient.guilds.cache.get(dashboardGuildId); if (!guild) return send(res, 503, { error: 'bot_not_in_dashboard_guild' });
+    if (value !== null && key !== 'starboardChannelId') {
+      const role = await guild.roles.fetch(value).catch(() => null); const me = guild.members.me;
+      if (!role || role.managed || !me?.permissions.has('ManageRoles') || role.position >= me.roles.highest.position) return send(res, 400, { error: 'role_unavailable_or_not_manageable' });
+    }
+    if (value !== null && key === 'starboardChannelId') {
+      const channel = await guild.channels.fetch(value).catch(() => null); const me = guild.members.me;
+      if (!channel?.isTextBased() || channel.guildId !== dashboardGuildId || !me || !channel.permissionsFor(me)?.has(['ViewChannel', 'SendMessages'])) return send(res, 400, { error: 'channel_unavailable_or_not_writable' });
+    }
+    await persistConfiguration(dashboardGuildId, key, value);
+    return send(res, 200, { ok: true, configuration: configuration(dashboardGuildId) });
+  }
   if (url.pathname === '/api/me') { const user = session(req); return user ? send(res, 200, { user: { id: user.userId, username: user.username }, expiresAt: user.expiresAt }) : send(res, 401, { error: 'authentication_required' }); }
   return send(res, 200, page(req), 'text/html; charset=utf-8');
 } catch (error) { console.error('dashboard_error', error); return send(res, 500, { error: 'dashboard_error' }); } });
-server.listen(port, host, () => console.log(`KUNCI dashboard: http://${host}:${port}`));
+server.listen(port, host, () => console.log(`KUNCI dashboard: http://${host}:${server.address().port}`));

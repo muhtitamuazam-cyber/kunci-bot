@@ -1,15 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
-import { shop, transfer, account, gainXp, leaderboard } from '../src/economy.js';
+import { shop, transfer, account, claim, claimMission, gainXp, leaderboard, mission } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
-import { createTournament, listTournaments, randomTeams, registerTournament } from '../src/gaming.js';
-import { createReport, reports, setBirthday } from '../src/social.js';
+import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createTournament, finishGiveaway, listEvents, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from '../src/gaming.js';
+import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
+import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
+import { isAutomodExempt } from '../src/moderation-policy.js';
 import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
 import { findCommonsGif } from '../src/media.js';
+import { ticketPermissionOverwrites } from '../src/tickets.js';
 import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
@@ -17,6 +20,12 @@ test('all slash command names are unique and valid', () => {
   assert.equal(new Set(names).size, names.length);
   assert.ok(names.includes('ask'));
   assert.ok(names.includes('auditlog'));
+  assert.ok(commands.every(command => command.name && command.description));
+  const reportsCommand = commands.find(command => command.name === 'reports');
+  assert.deepEqual(reportsCommand.options.map(option => option.name), ['list', 'resolve']);
+  assert.equal(reportsCommand.default_member_permissions, '1099511627776');
+  const leaderboardCommand = commands.find(command => command.name === 'leaderboard');
+  assert.deepEqual(leaderboardCommand.options[0].choices.map(choice => choice.value), ['xp', 'coins']);
 });
 
 test('shop exposes virtual items only', () => {
@@ -32,6 +41,38 @@ test('coin transfer rejects self-transfer and insufficient balance', () => {
   assert.equal(transfer(id, `other-${Date.now()}`, 1).ok, false);
 });
 
+test('daily claim is single-use and repeated transfers preserve total virtual coins', () => {
+  const guild = `economy-invariant-${Date.now()}`;
+  const alice = `alice-${Date.now()}`; const bob = `bob-${Date.now()}`;
+  assert.equal(claim(alice, 'daily', 500, guild).ok, true);
+  assert.equal(claim(alice, 'daily', 500, guild).ok, false);
+  assert.equal(claim(bob, 'daily', 500, guild).ok, true);
+  const initialTotal = account(alice, guild).coins + account(bob, guild).coins;
+  for (let i = 0; i < 25; i++) {
+    assert.equal(transfer(alice, bob, 7, guild).ok, true);
+    assert.equal(transfer(bob, alice, 7, guild).ok, true);
+  }
+  assert.equal(account(alice, guild).coins + account(bob, guild).coins, initialTotal);
+});
+
+test('daily and weekly missions track real XP activity and cannot be claimed early', () => {
+  const user = `mission-user-${Date.now()}`;
+  const guild = `mission-guild-${Date.now()}`;
+  assert.equal(mission(user, 'daily', guild).goal, 3);
+  assert.equal(mission(user, 'weekly', guild).goal, 20);
+  gainXp(user, 5, guild);
+  gainXp(user, 5, guild);
+  assert.deepEqual(claimMission(user, 'daily', guild), { ok: false, reason: 'incomplete', progress: 2, goal: 3 });
+  gainXp(user, 5, guild);
+  const daily = claimMission(user, 'daily', guild);
+  assert.equal(daily.ok, true);
+  assert.equal(daily.reward.coins, 75);
+  assert.equal(claimMission(user, 'daily', guild).reason, 'claimed');
+  for (let i = 0; i < 17; i++) gainXp(user, 5, guild);
+  assert.equal(mission(user, 'weekly', guild).progress, 20);
+  assert.equal(claimMission(user, 'weekly', guild).reward.coins, 300);
+});
+
 test('leveling records are isolated per guild', () => {
   const user = `xp-user-${Date.now()}`;
   const guildA = `guild-a-${Date.now()}`;
@@ -44,11 +85,50 @@ test('leveling records are isolated per guild', () => {
   assert.equal(leaderboard(guildB)[0][1].xp, 0);
 });
 
+test('leaderboard sorts XP and virtual coins within the selected guild', () => {
+  const guild = `leaderboard-guild-${Date.now()}`;
+  const lowerXp = `xp-low-${Date.now()}`; const higherXp = `xp-high-${Date.now()}`;
+  gainXp(lowerXp, 100, guild); gainXp(higherXp, 500, guild);
+  const lowCoin = `coin-low-${Date.now()}`; const highCoin = `coin-high-${Date.now()}`;
+  claim(lowCoin, 'daily', 10, guild); claim(highCoin, 'daily', 100, guild);
+  assert.equal(leaderboard(guild, 'xp')[0][0], higherXp);
+  assert.equal(leaderboard(guild, 'coins')[0][0], highCoin);
+  assert.equal(leaderboard(`${guild}-other`, 'coins').length, 0);
+});
+
 test('warnings persist by guild and member', () => {
   const guild = `test-guild-${Date.now()}`; const member = `test-member-${Date.now()}`;
   addWarning(guild, member, 'moderator', 'test reason');
   assert.equal(getWarnings(guild, member).length, 1);
   assert.equal(getWarnings(guild, member)[0].reason, 'test reason');
+});
+
+test('invite counts persist by guild and inviter', () => {
+  const guild = `invite-guild-${Date.now()}`;
+  assert.equal(incrementInviteCount(guild, 'inviter-a'), 1);
+  assert.equal(incrementInviteCount(guild, 'inviter-a', 2), 3);
+  assert.equal(inviteCount(guild, 'inviter-a'), 3);
+  assert.equal(inviteCount(`${guild}-other`, 'inviter-a'), 0);
+  assert.throws(() => incrementInviteCount(guild, 'inviter-a', 0), RangeError);
+});
+
+test('invite delta detection counts missed joins and changed invite codes', () => {
+  const previous = new Map([['code-a', 4], ['code-b', 1]]);
+  const current = new Map([
+    ['code-a', { code: 'code-a', uses: 6, inviter: { id: 'inviter-a' } }],
+    ['code-b', { code: 'code-b', uses: 2, inviter: { id: 'inviter-b' } }],
+    ['code-c', { code: 'code-c', uses: 0, inviter: { id: 'inviter-c' } }],
+  ]);
+  assert.deepEqual(inviteUseDeltas(previous, current).map(({ invite, uses }) => [invite.code, uses]), [['code-a', 2], ['code-b', 1]]);
+});
+
+test('automatic moderation excludes administrators and trusted moderators', () => {
+  const memberWith = permission => ({ permissions: { has: value => value === permission } });
+  assert.equal(isAutomodExempt(memberWith('Administrator')), true);
+  assert.equal(isAutomodExempt(memberWith('ManageMessages')), true);
+  assert.equal(isAutomodExempt(memberWith('ManageGuild')), true);
+  assert.equal(isAutomodExempt(memberWith('KickMembers')), false);
+  assert.equal(isAutomodExempt({ permissions: { has: () => false } }), false);
 });
 
 test('random teams preserve every unique member', () => {
@@ -64,12 +144,59 @@ test('tournament creation and registration persist', () => {
   assert.deepEqual(listTournaments(guild)[0].participants, ['player']);
 });
 
+test('giveaways persist across restart and select a non-bot winner once', () => {
+  const id = `giveaway-${Date.now()}`;
+  const row = createGiveaway('guild', 'channel', id, 'host', 'KUNCI badge', Date.now() + 60_000);
+  assert.equal(activeGiveaways().some(item => item.id === id), true);
+  const users = [{ id: 'bot', bot: true }, { id: 'member-a', bot: false }, { id: 'member-b', bot: false }];
+  assert.equal(chooseGiveawayWinner(users, () => 0.75).id, 'member-b');
+  assert.equal(finishGiveaway(id, 'member-b').winnerId, 'member-b');
+  assert.equal(finishGiveaway(id, 'member-a'), null);
+  assert.equal(activeGiveaways().some(item => item.id === id), false);
+});
+
+test('events require an explicit timezone and retain one pending reminder across restart', () => {
+  const guild = `event-guild-${Date.now()}`;
+  const invalid = createEvent(guild, 'host', 'Invalid event', '2030-01-20T18:30:00', 'channel');
+  assert.equal(invalid, null);
+  const time = new Date(Date.now() + 60 * 60_000).toISOString();
+  const row = createEvent(guild, 'host', 'KUNCI event', time, 'channel');
+  assert.ok(row);
+  assert.equal(listEvents(guild)[0].id, row.id);
+  assert.equal(pendingEventReminders().some(event => event.id === row.id), true);
+  assert.equal(markEventReminderSent(guild, row.id).reminderSent, true);
+  assert.equal(markEventReminderSent(guild, row.id), null);
+  assert.equal(pendingEventReminders().some(event => event.id === row.id), false);
+});
+
 test('birthday and reports persist', () => {
   const guild = `social-guild-${Date.now()}`;
   assert.equal(setBirthday(guild, 'member', '12-31'), '12-31');
   const row = createReport(guild, 'reporter', 'member', 'spam');
   assert.equal(reports(guild)[0].id, row.id);
   assert.equal(reports(guild)[0].status, 'open');
+  const resolved = resolveReport(guild, row.id, 'moderator', 'reviewed');
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.row.resolvedBy, 'moderator');
+  assert.equal(reports(guild)[0].status, 'resolved');
+  assert.equal(resolveReport(guild, row.id, 'moderator').reason, 'already_resolved');
+  assert.equal(resolveReport(guild, 'missing', 'moderator').reason, 'not_found');
+});
+
+test('birthday validation rejects impossible dates and accepts leap day', () => {
+  assert.equal(isValidBirthday('02-29'), true);
+  assert.equal(isValidBirthday('02-30'), false);
+  assert.equal(isValidBirthday('13-01'), false);
+  assert.equal(isValidBirthday('1-01'), false);
+});
+
+test('birthday announcements use the configured timezone and persist once per year', () => {
+  const birthday = birthdayDateParts(new Date('2027-01-01T01:00:00Z'), 'Asia/Jakarta');
+  assert.deepEqual(birthday, { year: '2027', date: '01-01' });
+  const guild = `birthday-guild-${Date.now()}`;
+  assert.equal(hasBirthdayAnnouncement(guild, 'member', birthday.year), false);
+  markBirthdayAnnounced(guild, 'member', birthday.year);
+  assert.equal(hasBirthdayAnnouncement(guild, 'member', birthday.year), true);
 });
 
 test('reminders persist and can be removed', () => {
@@ -118,6 +245,18 @@ test('backup snapshot captures persisted JSON data', () => {
 test('moderation and configuration commands declare permissions', () => {
   const protectedNames = new Set(['warn', 'timeout', 'kick', 'ban', 'auditlog', 'reports', 'role', 'autorole', 'verification', 'starboard']);
   for (const command of commands.filter(item => protectedNames.has(item.name))) assert.ok(command.default_member_permissions, `${command.name} must declare default permissions`);
+});
+
+test('private ticket channel grants access to staff roles with Manage Channels', () => {
+  const overwrites = ticketPermissionOverwrites('guild', 'owner', 'bot', [
+    { id: 'guild', permissions: { has: () => true } },
+    { id: 'staff', permissions: { has: permission => permission === 'ManageChannels' } },
+    { id: 'member', permissions: { has: () => false } },
+  ]);
+  assert.deepEqual(overwrites.map(row => row.id), ['guild', 'owner', 'staff', 'bot']);
+  assert.ok(overwrites[0].deny.includes('ViewChannel'));
+  assert.ok(overwrites[2].allow.includes('SendMessages'));
+  assert.ok(overwrites[3].allow.includes('ManageChannels'));
 });
 
 test('AI knowledge retrieval returns only relevant community context', () => {
