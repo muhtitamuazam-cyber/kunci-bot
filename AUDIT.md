@@ -27,18 +27,19 @@ Tidak ditemukan repository/source code KUNCI BOT lama, database, konfigurasi hos
 - Manual AI acceptance test berhasil setelah grounding diperbaiki: `/ask` dengan pertanyaan `Apa nama komunitas?` mengembalikan jawaban knowledge-base `Nama komunitas ini adalah +KUNCI+ OFFICIAL`.
 - Application ID tetap `1545636382318272552`.
 - Portal sebelumnya menunjukkan slash-command installation dan privileged intents yang sudah tersedia.
-- Dependency install, syntax check, dan 17 automated tests berhasil; audit dependency terbaru 0 vulnerability.
+- Dependency install, syntax check, dan 18 automated tests berhasil; audit dependency terbaru 0 vulnerability.
+- Endpoint publik runtime terakhir: `/healthz` HTTP 200, `/api/status` HTTP 200, OpenRouter `configured: true`, OAuth `true`, knowledge base `true`; provider Tenor belum dikonfigurasi.
 
 ## Missing features
 
-Belum terverifikasi: OAuth2 dashboard publik (kode sudah tersedia tetapi client secret/redirect belum dikonfigurasi), database SQL formal, full integration test suite, dan seluruh acceptance test manual di Discord.
+Belum terverifikasi: database SQL formal, full integration test suite, seluruh acceptance test manual di Discord, dan provider GIF Tenor. OAuth2 dashboard publik sudah terkonfigurasi dan endpoint status telah diverifikasi.
 
 ## Security and operational issues
 
 - Token baru sudah dibuat di Discord Developer Portal, tetapi belum disimpan ke secret manager atau `.env` persisten.
 - Token tidak boleh dimasukkan ke source control, chat, log, atau laporan.
 - Hosting free memiliki expiry/resource limit; backup HOKAS premium belum aktif.
-- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, serta endpoint dashboard terproteksi. Runtime publik terakhir sudah menjalankan commit `6df8269`.
+- Dashboard OAuth2 memakai state/session cookie bertanda tangan, cookie `HttpOnly`/`Secure`/`SameSite`, permission check terhadap guild target, rate limit per client, serta endpoint dashboard terproteksi. Runtime publik terakhir sudah menjalankan commit `41b79a6`.
 
 ## Implementation plan
 
@@ -54,6 +55,6 @@ Belum terverifikasi: OAuth2 dashboard publik (kode sudah tersedia tetapi client 
 
 Fondasi Discord dan modul komunitas sudah berjalan di HOKAS. Implementasi saat ini mencakup 61 global slash commands, koneksi OpenRouter untuk `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, memory privat + `/forgetme`, knowledge base lokal, economy, daily/weekly missions, leveling + voice XP, emoji/sticker center, welcome/goodbye, profile/member stats, role/self-role/auto-role/verification tools, invite tracking, anti-spam burst, anti-raid join burst, anti-phishing, anti-mass-mention, audit log, polling/suggestion, birthdays, reports, starboard, LFG/events/random teams, tournament registration, giveaway non-cash, private tickets dengan ownership check, persistent reminders, dashboard status/metrics/commands/health API, OAuth2 scaffold, schema migration/backup, dan 13 automated tests.
 
-Dashboard terintegrasi sekarang menyediakan katalog status untuk 10 area master task (AI, member, leveling, emoji, moderation, economy, events, staff, analytics, dan konfigurasi) melalui halaman `/` dan endpoint privat `/api/dashboard`; data metrics tetap dibaca dari persistence layer bot yang sama. Startup membuat snapshot backup JSON dengan retensi terbatas.
+Dashboard terintegrasi sekarang menyediakan katalog status untuk 10 area master task (AI, member, leveling, emoji, moderation, economy, events, staff, analytics, dan konfigurasi) melalui halaman `/` dan endpoint privat `/api/dashboard`; `/api/status` juga menampilkan status provider tanpa membocorkan secrets; data metrics tetap dibaca dari persistence layer bot yang sama. Startup membuat snapshot backup JSON dengan retensi terbatas.
 
 Master task keseluruhan belum selesai: database SQL produksi, knowledge base komunitas yang disetujui, aksi konfigurasi dashboard yang aman, integration test suite manual, backup/recovery hosting, dan seluruh pengujian acceptance Discord. Commit dashboard terbaru harus di-redeploy melalui HOKAS dan diverifikasi pada runtime publik.
