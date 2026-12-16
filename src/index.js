@@ -18,6 +18,7 @@ const moderationCooldown = new Map();
 const voiceSessions = new Map();
 const inviteCache = new Map();
 const inviteStats = new Map();
+const joinWindows = new Map();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 
 client.once(Events.ClientReady, async readyClient => {
@@ -37,6 +38,8 @@ function scheduleReminder(reminder) {
 
 client.on(Events.GuildMemberAdd, async member => {
   writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined');
+  const joinedAt = Date.now(); const recentJoins = (joinWindows.get(member.guild.id) ?? []).filter(time => joinedAt - time < 30_000); recentJoins.push(joinedAt); joinWindows.set(member.guild.id, recentJoins);
+  if (recentJoins.length >= 10) { writeAudit(member.guild.id, 'anti_raid_alert', client.user.id, member.id, `${recentJoins.length} joins in 30 seconds`); const alertChannel = member.guild.systemChannel; if (alertChannel?.isTextBased()) await alertChannel.send(`⚠️ **Anti-raid alert:** ${recentJoins.length} member baru terdeteksi dalam 30 detik. Staff, periksa audit log dan aktifkan verification/lockdown bila perlu.`).catch(() => {}); }
   const previous = inviteCache.get(member.guild.id) ?? new Map();
   const current = await member.guild.invites.fetch().catch(() => null);
   if (current) {

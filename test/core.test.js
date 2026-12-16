@@ -70,3 +70,10 @@ test('verification role configuration persists', () => {
   clearVerificationRole(guild);
   assert.equal(getVerificationRole(guild), null);
 });
+
+test('command set includes verification and tournament workflows', () => {
+  const names = commands.map(command => command.name);
+  assert.ok(names.includes('verify'));
+  assert.ok(names.includes('verification'));
+  assert.ok(names.includes('tournament'));
+});
