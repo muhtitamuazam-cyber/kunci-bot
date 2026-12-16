@@ -5,6 +5,7 @@ import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { createEvent, createLfg, listEvents, listLfg, randomTeams } from './gaming.js';
 import { birthdays, createReport, reports, setBirthday } from './social.js';
+import { clearAutoRole, getAutoRole, setAutoRole } from './config.js';
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
@@ -19,6 +20,8 @@ client.once(Events.ClientReady, readyClient => {
 
 client.on(Events.GuildMemberAdd, async member => {
   writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined');
+  const autoRoleId = getAutoRole(member.guild.id); const autoRole = autoRoleId ? member.guild.roles.cache.get(autoRoleId) : null;
+  if (autoRole && member.guild.members.me.roles.highest.position > autoRole.position) await member.roles.add(autoRole, 'Configured auto-role').catch(() => {});
   const channel = member.guild.systemChannel;
   if (!channel?.isTextBased()) return;
   await channel.send(`Selamat datang ${member} di **${member.guild.name}**! Gunakan /help untuk melihat fitur KUNCI BOT.`).catch(error => console.error('welcome_error', error));
@@ -212,6 +215,13 @@ client.on(Events.InteractionCreate, async interaction => {
       if (member.roles.cache.has(role.id)) { await member.roles.remove(role, 'Self-role removal'); await interaction.reply({ content: `✅ Role **${role.name}** dihapus.`, ephemeral: true }); }
       else { await member.roles.add(role, 'Self-role assignment'); await interaction.reply({ content: `✅ Role **${role.name}** ditambahkan.`, ephemeral: true }); }
       return;
+    }
+    if (interaction.commandName === 'autorole') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'disable') { clearAutoRole(interaction.guildId); await interaction.reply({ content: '✅ Auto-role dimatikan.', ephemeral: true }); return; }
+      if (sub === 'status') { const id = getAutoRole(interaction.guildId); await interaction.reply({ content: id ? `Auto-role aktif: <@&${id}>` : 'Auto-role belum diatur.', ephemeral: true }); return; }
+      const role = interaction.options.getRole('role', true); if (role.managed || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Role tidak bisa dikelola bot.', ephemeral: true }); return; }
+      setAutoRole(interaction.guildId, role.id); writeAudit(interaction.guildId, 'autorole_set', interaction.user.id, role.id, role.name); await interaction.reply({ content: `✅ Auto-role diatur ke **${role.name}**.`, ephemeral: true }); return;
     }
     if (interaction.commandName === 'lfg') {
       const sub = interaction.options.getSubcommand();
