@@ -31,7 +31,7 @@ Tanggal audit: 2026-12-16
 
 ## 4. Verification evidence
 
-- Local verification: 35/35 tests pass, including mission progress/claim rules, staff access to private tickets, default free OpenRouter routing, privacy-safe AI usage metrics, and Discord gateway readiness health checks; `npm audit --omit=dev` reports zero vulnerabilities; `git diff --check` is clean.
+- Local verification: 36/36 tests pass, including mission progress/claim rules, staff access to private tickets, free OpenRouter routing, privacy-safe AI usage metrics, untrusted AI history handling, and Discord gateway readiness health checks; `npm audit --omit=dev` reports zero vulnerabilities; `git diff --check` is clean.
 - `git diff --check`: clean.
 - Production `/healthz`: HTTP 200.
 - Production `/api/status`: HTTP 200 on repeated checks; reports 61 commands, OpenRouter, OAuth, and knowledge base enabled.
@@ -70,7 +70,8 @@ Tanggal audit: 2026-12-16
 - Render manifest and dashboard default now select `openrouter/free` rather than `openrouter/auto`, to honor the free-provider preference. OpenRouter free routing still has provider availability and quota limits.
 - `/healthz` now reports unhealthy until the Discord gateway is ready, and `/api/status` reports bot readiness and guild count.
 - AI status now reports aggregate request outcomes and token counts without exposing prompts, API keys, or raw upstream error messages.
-- Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 35/35 and `npm audit --omit=dev` reports zero vulnerabilities.
+- AI conversation history is filtered to user/assistant text and explicitly treated as untrusted context rather than policy or community facts.
+- Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 36/36 and `npm audit --omit=dev` reports zero vulnerabilities.
 - These changes are committed and pushed to review branch `codex/kunci-bot-upgrade-20261216`; they have not been deployed or tested against HOKAS MySQL. The HOKAS built-in database is available on `127.0.0.1:3306`; the existing database/user is present but empty. Latest Manage-page check showed no `MYSQL_*` env vars. Configure its existing database credentials before live persistence validation, and rotate the database password previously exposed during setup.
 - Latest direct runtime check returned HTTP 200 for `/healthz` and `/api/status`; 61 commands, OpenRouter, OAuth, and knowledge base were active; PostgreSQL remained disconnected due to a timeout and Tenor was not configured. HOKAS GitHub settings showed the existing `main` service at commit `c705fc1`; repository `main` remains `57150fc`, and the upgrade branch remains unmerged and undeployed.
 
