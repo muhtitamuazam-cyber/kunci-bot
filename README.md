@@ -23,3 +23,9 @@ Untuk mengaktifkan dashboard OAuth2, isi seluruh variabel berikut di HOKAS: `DIS
 ## Status verifikasi
 
 Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 61 global slash commands, dan test suite lokal. Acceptance manual di Discord, konfigurasi OAuth credential, backup hosting, dan database SQL produksi tetap memerlukan verifikasi terpisah.
+
+## Backup dan recovery JSON
+
+Saat bot atau dashboard mulai, `src/migrations.js` membuat snapshot semua file JSON persistence ke `data/backups/` dan mempertahankan retensi terbatas. Snapshot tidak berisi token atau API key karena secrets hanya dibaca dari environment.
+
+Untuk recovery, hentikan bot, salin file JSON yang dipilih dari snapshot bertimestamp ke `data/` (jangan menyalin `.schema.json`), lalu jalankan test suite sebelum menyalakan bot kembali. Jangan menghapus folder `data/` atau menjalankan reset database sebagai bagian dari recovery.
