@@ -44,11 +44,14 @@ test('dashboard analytics endpoints remain private when OAuth is unconfigured', 
     const configMutation = await fetch(`http://127.0.0.1:${port}/api/config`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ autoRoleId: '12345678901234567' }) });
     assert.equal(configMutation.status, 401, 'configuration writes must require authentication');
     assert.deepEqual(await configMutation.json(), { error: 'authentication_required' });
-    const health = await fetch(`http://127.0.0.1:${port}/healthz`);
-    assert.equal(health.status, 200);
     const status = await fetch(`http://127.0.0.1:${port}/api/status`);
     assert.equal(status.status, 200);
-    assert.equal((await status.json()).model, 'openrouter/free', 'default model must use the free OpenRouter router');
+    const statusBody = await status.json();
+    assert.equal(statusBody.model, 'openrouter/free', 'default model must use the free OpenRouter router');
+    assert.equal(statusBody.botReady, false, 'status must report the Discord gateway readiness');
+    const notReadyHealth = await fetch(`http://127.0.0.1:${port}/healthz`);
+    assert.equal(notReadyHealth.status, 503, 'health check must fail until the Discord bot is ready');
+    assert.deepEqual(await notReadyHealth.json(), { ok: false, service: 'kunci-bot', botReady: false });
     assert.equal(fs.existsSync(path.join(isolatedDir, 'data')), false, 'dashboard must not initialize or migrate bot persistence');
   } finally {
     child.kill();

@@ -31,7 +31,7 @@ Tanggal audit: 2026-12-16
 
 ## 4. Verification evidence
 
-- Local verification: 34/34 tests pass, including mission progress/claim rules, staff access to private tickets, and the default free OpenRouter model; `npm audit --omit=dev` reports zero vulnerabilities; `git diff --check` is clean.
+- Local verification: 34/34 tests pass, including mission progress/claim rules, staff access to private tickets, default free OpenRouter routing, and Discord gateway readiness health checks; `npm audit --omit=dev` reports zero vulnerabilities; `git diff --check` is clean.
 - `git diff --check`: clean.
 - Production `/healthz`: HTTP 200.
 - Production `/api/status`: HTTP 200 on repeated checks; reports 61 commands, OpenRouter, OAuth, and knowledge base enabled.
@@ -68,8 +68,9 @@ Tanggal audit: 2026-12-16
 - Automatic moderation now exempts users with Administrator, Manage Messages, or Manage Guild.
 - Staff can resolve open member reports with `/reports resolve`; the actor and timestamp are persisted and an audit event is recorded.
 - Render manifest and dashboard default now select `openrouter/free` rather than `openrouter/auto`, to honor the free-provider preference. OpenRouter free routing still has provider availability and quota limits.
+- `/healthz` now reports unhealthy until the Discord gateway is ready, and `/api/status` reports bot readiness and guild count.
 - Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 34/34 and `npm audit --omit=dev` reports zero vulnerabilities.
-- These changes are committed and pushed to review branch `codex/kunci-bot-upgrade-20261216` at `9d888ed`; they have not been deployed or tested against HOKAS MySQL. The HOKAS built-in database is available on `127.0.0.1:3306`; the existing database/user is present but empty. Latest Manage-page check showed no `MYSQL_*` env vars. Configure its existing database credentials before live persistence validation, and rotate the database password previously exposed during setup.
+- These changes are committed and pushed to review branch `codex/kunci-bot-upgrade-20261216`; they have not been deployed or tested against HOKAS MySQL. The HOKAS built-in database is available on `127.0.0.1:3306`; the existing database/user is present but empty. Latest Manage-page check showed no `MYSQL_*` env vars. Configure its existing database credentials before live persistence validation, and rotate the database password previously exposed during setup.
 - Latest direct runtime check returned HTTP 200 for `/healthz` and `/api/status`; 61 commands, OpenRouter, OAuth, and knowledge base were active; PostgreSQL remained disconnected due to a timeout and Tenor was not configured. HOKAS GitHub settings showed the existing `main` service at commit `c705fc1`; repository `main` remains `57150fc`, and the upgrade branch remains unmerged and undeployed.
 
 ## 8. Manual next actions
