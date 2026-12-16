@@ -17,6 +17,8 @@ const oauth = { clientId: process.env.DISCORD_OAUTH_CLIENT_ID || '', clientSecre
 const dashboardGuildId = process.env.DASHBOARD_GUILD_ID || '';
 const oauthConfigured = Boolean(oauth.clientId && oauth.clientSecret && oauth.stateSecret);
 const sessions = new Map();
+const requestWindows = new Map();
+const requestLimit = 120;
 const hasKnowledge = fs.existsSync(path.resolve('data', 'knowledge.json'));
 const dashboardSections = [
   ['AI Center', 'AI configuration, model, knowledge base, and privacy-aware memory.'],
@@ -45,6 +47,13 @@ async function discordToken(code) { const response = await fetch('https://discor
 async function discordUser(accessToken) { const response = await fetch('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error(`oauth_user_${response.status}`); return response.json(); }
 async function discordGuilds(accessToken) { const response = await fetch('https://discord.com/api/v10/users/@me/guilds', { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) }); if (!response.ok) throw new Error(`oauth_guilds_${response.status}`); return response.json(); }
 const server = http.createServer(async (req, res) => { const url = new URL(req.url, `http://${req.headers.host || `${host}:${port}`}`); try {
+  if (url.pathname !== '/healthz') {
+    const clientKey = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+    const now = Date.now(); const window = (requestWindows.get(clientKey) ?? []).filter(timestamp => now - timestamp < 60_000);
+    if (window.length >= requestLimit) return send(res, 429, { error: 'rate_limited' }, 'application/json; charset=utf-8', { 'Retry-After': '60' });
+    window.push(now); requestWindows.set(clientKey, window);
+    if (requestWindows.size > 2_000) for (const [key, timestamps] of requestWindows) if (!timestamps.some(timestamp => now - timestamp < 60_000)) requestWindows.delete(key);
+  }
   if (url.pathname === '/auth/discord') { if (!oauthConfigured) return send(res, 503, { error: 'oauth_not_configured' }); const state = signed(crypto.randomBytes(24).toString('base64url')); const target = new URL('https://discord.com/oauth2/authorize'); target.search = new URLSearchParams({ client_id: oauth.clientId, response_type: 'code', scope: 'identify guilds', redirect_uri: oauth.redirectUri, state }).toString(); return send(res, 302, '', 'text/plain', { Location: target, 'Set-Cookie': `kunci_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/auth/discord; Max-Age=600` }); }
   if (url.pathname === '/auth/discord/callback') { const state = url.searchParams.get('state'); if (!oauthConfigured || !state || state !== cookieValue(req, 'kunci_oauth_state') || !validSigned(state)) return send(res, 400, { error: 'invalid_oauth_state' }); const token = await discordToken(url.searchParams.get('code') || ''); const user = await discordUser(token.access_token); const guilds = await discordGuilds(token.access_token); const guild = dashboardGuildId ? guilds.find(item => item.id === dashboardGuildId) : null; const permissions = guild ? BigInt(guild.permissions || 0) : 0n; if (dashboardGuildId && (!guild || (permissions & 0x8n) === 0n && (permissions & 0x20n) === 0n)) return send(res, 403, { error: 'dashboard_permission_required' }); const id = crypto.randomBytes(32).toString('hex'); sessions.set(id, { username: user.global_name || user.username, userId: user.id, guildId: guild?.id || null, expiresAt: Date.now() + 8 * 60 * 60_000 }); return send(res, 302, '', 'text/plain', { Location: '/', 'Set-Cookie': `kunci_session=${signed(id)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800` }); }
   if (url.pathname === '/auth/logout') { const id = validSigned(cookieValue(req, 'kunci_session')); if (id) sessions.delete(id); return send(res, 302, '', 'text/plain', { Location: '/', 'Set-Cookie': 'kunci_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0' }); }
