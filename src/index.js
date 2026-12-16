@@ -11,14 +11,18 @@ import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('DISCORD_TOKEN is required.');
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildInvites] });
 const spamWindows = new Map();
 const moderationCooldown = new Map();
 const voiceSessions = new Map();
+const inviteCache = new Map();
+const inviteStats = new Map();
+const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 
 client.once(Events.ClientReady, readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
   for (const reminder of pendingReminders()) scheduleReminder(reminder);
+  for (const guild of readyClient.guilds.cache.values()) guild.invites.fetch().then(invites => inviteCache.set(guild.id, new Map(invites.map(invite => [invite.code, invite.uses ?? 0])))).catch(() => {});
 });
 
 function scheduleReminder(reminder) {
@@ -28,6 +32,13 @@ function scheduleReminder(reminder) {
 
 client.on(Events.GuildMemberAdd, async member => {
   writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined');
+  const previous = inviteCache.get(member.guild.id) ?? new Map();
+  const current = await member.guild.invites.fetch().catch(() => null);
+  if (current) {
+    const used = current.find(invite => (invite.uses ?? 0) > (previous.get(invite.code) ?? 0));
+    inviteCache.set(member.guild.id, new Map(current.map(invite => [invite.code, invite.uses ?? 0])));
+    if (used?.inviter?.id) { const inviteKey = `${member.guild.id}:${used.inviter.id}`; inviteStats.set(inviteKey, (inviteStats.get(inviteKey) ?? 0) + 1); writeAudit(member.guild.id, 'invite_used', used.inviter.id, member.id, `code:${used.code}`); }
+  }
   const autoRoleId = getAutoRole(member.guild.id); const autoRole = autoRoleId ? member.guild.roles.cache.get(autoRoleId) : null;
   if (autoRole && member.guild.members.me.roles.highest.position > autoRole.position) await member.roles.add(autoRole, 'Configured auto-role').catch(() => {});
   const channel = member.guild.systemChannel;
@@ -53,10 +64,13 @@ client.on(Events.MessageCreate, async message => {
   const key = `${message.guild.id}:${message.author.id}`; const now = Date.now();
   const recent = (spamWindows.get(key) ?? []).filter(time => now - time < 10_000); recent.push(now); spamWindows.set(key, recent);
   const massMention = message.mentions.users.size >= 5 || message.mentions.everyone;
-  if ((recent.length >= 7 || massMention) && !moderationCooldown.has(key) && message.member.moderatable) {
+  const phishing = suspiciousUrl.test(message.content);
+  if (phishing) { await message.delete().catch(() => {}); writeAudit(message.guild.id, 'auto_phishing', client.user.id, message.author.id, 'suspicious URL removed'); }
+  if ((recent.length >= 7 || massMention || phishing) && !moderationCooldown.has(key) && message.member.moderatable) {
     moderationCooldown.set(key, now); setTimeout(() => moderationCooldown.delete(key), 60_000);
-    await message.member.timeout(60_000, massMention ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst').catch(() => {});
-    writeAudit(message.guild.id, massMention ? 'auto_mass_mention' : 'auto_spam', client.user.id, message.author.id, '60 second timeout');
+    const reason = phishing ? 'KUNCI anti phishing' : massMention ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst';
+    await message.member.timeout(60_000, reason).catch(() => {});
+    writeAudit(message.guild.id, phishing ? 'auto_phishing' : massMention ? 'auto_mass_mention' : 'auto_spam', client.user.id, message.author.id, '60 second timeout');
   }
 });
 
@@ -126,6 +140,11 @@ client.on(Events.InteractionCreate, async interaction => {
       const member = interaction.options.getMember('member') ?? interaction.member;
       const user = member?.user ?? interaction.user;
       await interaction.reply(`**${user.tag}**\nID: ${user.id}\nAkun dibuat: <t:${Math.floor(user.createdTimestamp / 1000)}:D>`);
+      return;
+    }
+    if (interaction.commandName === 'invites') {
+      const count = inviteStats.get(`${interaction.guildId}:${interaction.user.id}`) ?? 0;
+      await interaction.reply(`📨 ${interaction.user} berhasil mengundang **${count}** member yang terdeteksi.`);
       return;
     }
     if (interaction.commandName === 'profile') {

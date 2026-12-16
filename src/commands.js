@@ -28,6 +28,7 @@ export const commands = [
     .addUserOption(option => option
       .setName('member')
       .setDescription('Member yang ingin dilihat')),
+  new SlashCommandBuilder().setName('invites').setDescription('Melihat statistik invite kamu.'),
   new SlashCommandBuilder().setName('profile').setDescription('Melihat profil lengkap member.').addUserOption(o => o.setName('member').setDescription('Member')),
   new SlashCommandBuilder().setName('memberstats').setDescription('Melihat statistik member server.').addUserOption(o => o.setName('member').setDescription('Member')),
   new SlashCommandBuilder().setName('serverstats').setDescription('Melihat statistik server.'),
