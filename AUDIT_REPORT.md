@@ -38,20 +38,20 @@ Tanggal audit: 2026-12-17
 - Production `/api/commands`: HTTP 200 with 61 commands.
 - Production application ID matches the existing Discord application.
 - HOKAS console confirms the existing bot logged in as `KUNCI BOT#9821`, registered 61 guild slash commands, and reports `Database: connected`.
-- HOKAS GitHub deployment confirms branch `codex/kunci-bot-upgrade-20261216`, commit `f10b2b7`, status `Deployed`; dependency installation completed.
+- HOKAS GitHub deployment confirms branch `codex/kunci-bot-upgrade-20261216`, commit `34667a0`, status `Deployed`; dependency installation completed.
 
 ## 5. Known limitations
 
-- PostgreSQL JSON snapshots are active in production (`jsonPersistence.backend: postgresql`, `connected: true`). A normal HOKAS restart returned healthy with the same build SHA, bot ready, database connected, and snapshot persistence connected. A read-only Supabase query found three feature rows (`ai-memory.json`, `economy.json`, `moderation.json`) with latest snapshot at 2026-12-16 17:45 UTC. Exact payload equality after production restart has not been read back because it contains live member data.
+- PostgreSQL JSON snapshots are active in production (`jsonPersistence.backend: postgresql`, `connected: true`). After deployment, production status reported `snapshots: 3`, `restored: 3`, `uploaded: 0`, `backedUp: 3`, and `unrecognized: 0`, with bot and database healthy. A read-only Supabase query found three feature rows (`ai-memory.json`, `economy.json`, `moderation.json`). Exact payload equality has not been read back because it contains live member data.
 - HOKAS free server has about 26 hours remaining on its current timer and shows a quick verification step to extend it; keep the existing host account active.
-- Full Discord acceptance coverage for welcome/roles, leveling, achievements, emoji, moderation, and dashboard settings remains outstanding. A normal production process restart succeeded; exact live member-data equality has not been read back. Prior `/ping`, `/balance`, and grounded `/ask` manual checks are recorded in `AUDIT.md`.
+- Full Discord acceptance coverage for welcome/roles, leveling, achievements, emoji, moderation, and dashboard settings remains outstanding. Production snapshot restore is verified by startup counters; exact live member-data equality has not been read back. Prior `/ping`, `/balance`, and grounded `/ask` manual checks are recorded in `AUDIT.md`.
 - Provider consoles may display credentials to an authenticated account; no credential values belong in source or reports. Rotation status should be verified in the corresponding provider without copying secrets into chat.
 - Render free deployment was not created because Render requested billing-card setup; the existing HOKAS service remains the active host.
 - Tenor is optional and not configured; GIF fallback uses a keyless Wikimedia path.
 
 ## 6. Deployment history
 
-- Latest production source is upgrade branch commit `f10b2b7`; HOKAS console confirms deploy and restart.
+- Latest production source is upgrade branch commit `34667a0`; HOKAS console confirms deploy and restart.
 
 ## 7. Changes included in deployed upgrade
 
@@ -74,7 +74,7 @@ Tanggal audit: 2026-12-17
 - AI conversation history is filtered to user/assistant text and explicitly treated as untrusted context rather than policy or community facts.
 - AI may make one validated, read-only `search_community_knowledge` tool call per answer; it cannot invoke server administration tools.
 - Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 38/38 and `npm audit --omit=dev` reports zero vulnerabilities.
-- Upgrade branch commit `f10b2b7` is deployed on the existing HOKAS service. PostgreSQL stores feature snapshots in the existing connected project. Three feature files have snapshots so far; other files are inserted on first write.
+- Upgrade branch commit `34667a0` is deployed on the existing HOKAS service. PostgreSQL stores feature snapshots in the existing connected project. Three feature files have snapshots so far; other files are inserted on first write.
 - Tenor is not configured; the keyless Wikimedia GIF fallback remains active.
 
 ## 8. Manual next actions
@@ -87,5 +87,5 @@ Tanggal audit: 2026-12-17
 
 - Added PostgreSQL JSON snapshot persistence for the eight feature JSON stores using the existing `DATABASE_URL` connection. Startup compares file timestamps with database snapshots, backs up local files before restores, uploads local-only or newer files, and retains unrecognized database snapshot rows as recovery files.
 - Writes are serialized per feature file; a failed PostgreSQL snapshot connection retries. Graceful shutdown flushes snapshots before closing the PostgreSQL pool.
-- The deployed revision has been restarted normally and returned ready with PostgreSQL persistence connected. Automated simulated restart restores all three seeded feature files with exact JSON values.
-- This change adds startup counters (`snapshots`, `restored`, `uploaded`, `backedUp`, `unrecognized`) to `/api/status` and startup logs, enabling direct confirmation of the next production recovery run. The current source is tested; live counters are pending this revision's deployment. Manual Discord feature acceptance remains outstanding.
+- The deployed revision has been restarted normally and returned ready with PostgreSQL persistence connected. Live counters confirm all three production snapshots restored, with local backups created first. Automated simulated restart also restores all three seeded feature files with exact JSON values.
+- Startup counters (`snapshots`, `restored`, `uploaded`, `backedUp`, `unrecognized`) are exposed in `/api/status` and startup logs. Manual Discord feature acceptance remains outstanding.
