@@ -53,7 +53,7 @@ const canRewardActivityXp = createActivityXpGate({ cooldownMs: 60_000 });
 const trackVoiceActivity = createVoiceActivityTracker({ minimumSessionMs: 10 * 60_000, rewardCooldownMs: 60 * 60_000 });
 const inviteCache = new Map();
 const inviteFetchQueues = new Map();
-const joinWindows = new Map();
+const joinWindows = createWindowCounter({ windowMs: 30_000, maxKeys: 20_000 });
 let persistenceReady = Promise.resolve();
 function writeAuditSafely(...args) { return tryWriteAudit(writeAudit, args, error => console.error('audit_write_error', error?.message ?? 'unknown')); }
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
@@ -226,12 +226,12 @@ async function checkBirthdays() {
 client.on(Events.GuildMemberAdd, async member => {
   try { writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined'); }
   catch (error) { console.error('join_audit_error', error.message); }
-  const joinedAt = Date.now(); const recentJoins = (joinWindows.get(member.guild.id) ?? []).filter(time => joinedAt - time < 30_000); recentJoins.push(joinedAt); joinWindows.set(member.guild.id, recentJoins);
-  if (recentJoins.length >= 10) {
-    try { writeAudit(member.guild.id, 'anti_raid_alert', client.user.id, member.id, `${recentJoins.length} joins in 30 seconds`); }
+  const recentJoins = joinWindows.record(member.guild.id);
+  if (recentJoins >= 10) {
+    try { writeAudit(member.guild.id, 'anti_raid_alert', client.user.id, member.id, `${recentJoins} joins in 30 seconds`); }
     catch (error) { console.error('anti_raid_audit_error', error.message); }
     const alertChannel = member.guild.systemChannel;
-    if (alertChannel?.isTextBased()) await alertChannel.send({ content: `⚠️ **Anti-raid alert:** ${recentJoins.length} member baru terdeteksi dalam 30 detik. Staff, periksa audit log dan aktifkan verification/lockdown bila perlu.`, allowedMentions: { parse: [] } }).catch(() => {});
+    if (alertChannel?.isTextBased()) await alertChannel.send({ content: `⚠️ **Anti-raid alert:** ${recentJoins} member baru terdeteksi dalam 30 detik. Staff, periksa audit log dan aktifkan verification/lockdown bila perlu.`, allowedMentions: { parse: [] } }).catch(() => {});
   }
   await processMemberJoin(member, {
     getInviteChanges: updateInviteCache,

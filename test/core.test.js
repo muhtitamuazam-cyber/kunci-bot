@@ -294,6 +294,14 @@ test('moderation message windows and cooldown state stay bounded', () => {
   assert.ok(cooldown.size <= 2);
 });
 
+test('anti-raid join bursts use a rolling guild-scoped 30 second threshold', () => {
+  const joins = createWindowCounter({ windowMs: 30_000, maxKeys: 2 });
+  for (let i = 0; i < 9; i++) assert.equal(joins.record('guild-a', 100_000 + i), i + 1);
+  assert.equal(joins.record('guild-b', 100_009), 1, 'join bursts are isolated by guild');
+  assert.equal(joins.record('guild-a', 130_009), 1, 'joins outside the rolling window do not trigger a false raid burst');
+  assert.ok(joins.size <= 2);
+});
+
 test('activity XP is rate-limited per user and guild', () => {
   const gate = createActivityXpGate({ cooldownMs: 60_000 });
   assert.equal(gate('guild:user', 100_000), true);
