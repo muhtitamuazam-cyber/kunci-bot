@@ -4,7 +4,7 @@ Audit diperbarui: 17 Desember 2026
 
 ## Pemeriksaan lokal terbaru
 
-Pada commit lokal `8be0944` di branch `codex/kunci-bot-upgrade-20261216`, `npm test` lulus 92/92; 66 local slash command schemas, syntax, dan diff checks lolos. Perubahan setelah build live `0626a1f` belum ter-deploy. Push gagal karena DNS `github.com` tidak dapat di-resolve; smoke live gagal karena hostname HOKAS tidak dapat di-resolve; `npm audit --omit=dev` gagal mencapai registry karena DNS. Maka semua status live di bawah adalah bukti historis per waktu yang disebut, bukan bukti availability atau versi live sekarang. Perubahan lokal terbaru menambah workflow scrim tersimpan dan memperkeras delivery giveaway, XP voice, serta pelaporan hasil aksi saat penulisan audit gagal.
+Pada commit lokal `185d91c` di branch `codex/kunci-bot-upgrade-20261216`, `npm test` lulus 92/92; 66 local slash command schemas, syntax, dan diff checks lolos. Perubahan setelah build live `0626a1f` belum ter-deploy. Push gagal karena DNS `github.com` tidak dapat di-resolve; smoke live gagal karena hostname HOKAS tidak dapat di-resolve; `npm audit --omit=dev` gagal mencapai registry karena DNS. Maka semua status live di bawah adalah bukti historis per waktu yang disebut, bukan bukti availability atau versi live sekarang. Perubahan lokal terbaru menambah workflow scrim tersimpan dan ringkasan dashboard staf, serta memperkeras delivery giveaway, XP voice, dan pelaporan hasil aksi saat penulisan audit gagal.
 
 ## Identitas dan arsitektur
 
