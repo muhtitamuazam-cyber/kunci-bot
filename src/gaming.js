@@ -4,10 +4,38 @@ import { writeJsonFile } from './json-persistence.js';
 
 const file = path.resolve('data', 'gaming.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
-function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); data.giveaways ??= {}; return data; } catch { return { lfg: {}, events: {}, tournaments: {}, giveaways: {} }; } }
+function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); data.giveaways ??= {}; data.squads ??= {}; return data; } catch { return { lfg: {}, events: {}, tournaments: {}, giveaways: {}, squads: {} }; } }
 function save(data) { writeJsonFile(file, data); }
 export function createLfg(guildId, userId, game, details) { const data = load(); data.lfg[guildId] ??= []; const row = { id: `${Date.now()}`, userId, game, details, at: new Date().toISOString() }; data.lfg[guildId].push(row); save(data); return row; }
 export function listLfg(guildId) { return load().lfg[guildId] ?? []; }
+export function createSquad(guildId, ownerId, name, game, capacity = 5) {
+  const normalizedName = String(name).trim().replace(/\s+/g, ' ').slice(0, 60);
+  const normalizedGame = String(game).trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!normalizedName || !normalizedGame) return { ok: false, reason: 'invalid_input' };
+  if (!Number.isInteger(capacity) || capacity < 2 || capacity > 20) return { ok: false, reason: 'invalid_capacity' };
+  const data = load(); data.squads[guildId] ??= [];
+  const existing = data.squads[guildId].find(row => row.ownerId === ownerId && row.status === 'open');
+  if (existing) return { ok: false, reason: 'already_owns', row: existing };
+  const row = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, guildId, ownerId, name: normalizedName, game: normalizedGame, capacity, members: [ownerId], status: 'open', createdAt: new Date().toISOString() };
+  data.squads[guildId].push(row); save(data); return { ok: true, row };
+}
+export function listSquads(guildId, { includeClosed = false } = {}) { return load().squads[guildId] ?? []; }
+export function joinSquad(guildId, squadId, userId) {
+  const data = load(); const row = data.squads?.[guildId]?.find(item => item.id === squadId);
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (row.status !== 'open') return { ok: false, reason: 'closed' };
+  if (row.members.includes(userId)) return { ok: false, reason: 'already_joined', row };
+  if (row.members.length >= row.capacity) return { ok: false, reason: 'full', row };
+  row.members.push(userId); save(data); return { ok: true, row };
+}
+export function leaveSquad(guildId, squadId, userId) {
+  const data = load(); const row = data.squads?.[guildId]?.find(item => item.id === squadId);
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (!row.members.includes(userId)) return { ok: false, reason: 'not_member', row };
+  if (row.ownerId === userId) { row.status = 'closed'; row.closedAt = new Date().toISOString(); row.members = []; }
+  else row.members = row.members.filter(id => id !== userId);
+  save(data); return { ok: true, row, closed: row.status === 'closed' };
+}
 export function createEvent(guildId, userId, name, at, channelId) {
   const eventAt = Date.parse(at);
   if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(at) || !Number.isFinite(eventAt) || eventAt <= Date.now() || !channelId) return null;

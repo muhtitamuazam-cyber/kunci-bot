@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
 import { shop, transfer, account, claim, claimMission, gainXp, leaderboard, mission } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
-import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createTournament, finishGiveaway, listEvents, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from '../src/gaming.js';
+import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from '../src/gaming.js';
 import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
@@ -135,6 +135,22 @@ test('automatic moderation excludes administrators and trusted moderators', () =
 test('random teams preserve every unique member', () => {
   const teams = randomTeams(['a', 'b', 'c', 'd', 'a'], 2).flat();
   assert.deepEqual(new Set(teams), new Set(['a', 'b', 'c', 'd']));
+});
+
+test('squad lifecycle enforces ownership, membership and capacity', () => {
+  const guild = `squad-guild-${Date.now()}`;
+  const created = createSquad(guild, 'owner', '  KUNCI   Alpha ', ' MGL ', 2);
+  assert.equal(created.ok, true);
+  assert.equal(created.row.name, 'KUNCI Alpha');
+  assert.equal(listSquads(guild)[0].id, created.row.id);
+  assert.equal(createSquad(guild, 'owner', 'Second', 'MGL').reason, 'already_owns');
+  assert.equal(joinSquad(guild, created.row.id, 'member-a').ok, true);
+  assert.equal(joinSquad(guild, created.row.id, 'member-a').reason, 'already_joined');
+  assert.equal(joinSquad(guild, created.row.id, 'member-b').reason, 'full');
+  assert.equal(leaveSquad(guild, created.row.id, 'member-a').ok, true);
+  assert.equal(leaveSquad(guild, created.row.id, 'owner').closed, true);
+  assert.equal(joinSquad(guild, created.row.id, 'member-b').reason, 'closed');
+  assert.equal(createSquad(guild, 'another', 'bad', 'game', 1).reason, 'invalid_capacity');
 });
 
 test('tournament creation and registration persist', () => {

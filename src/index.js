@@ -4,7 +4,7 @@ import { commands } from './commands.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer } from './economy.js';
 import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
-import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createTournament, finishGiveaway, listEvents, listLfg, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from './gaming.js';
+import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from './social.js';
 import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getLevelRewards, getStarboardChannel, getVerificationRole, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
@@ -522,6 +522,26 @@ client.on(Events.InteractionCreate, async interaction => {
       const sub = interaction.options.getSubcommand();
       if (sub === 'create') { const row = createLfg(interaction.guildId, interaction.user.id, interaction.options.getString('game', true), interaction.options.getString('details', true)); await interaction.reply(`🎮 LFG dibuat untuk **${row.game}**: ${row.details}`); }
       else { const rows = listLfg(interaction.guildId).slice(-10); await interaction.reply(rows.length ? rows.map(row => `🎮 <@${row.userId}> — **${row.game}**: ${row.details}`).join('\n') : 'Belum ada posting LFG.'); }
+      return;
+    }
+    if (interaction.commandName === 'squad') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'create') {
+        const result = createSquad(interaction.guildId, interaction.user.id, interaction.options.getString('name', true), interaction.options.getString('game', true), interaction.options.getInteger('capacity') ?? 5);
+        if (!result.ok) { await interaction.reply({ content: result.reason === 'already_owns' ? `Kamu sudah punya squad terbuka: \`${result.row.id}\`.` : 'Nama, game, atau kapasitas squad tidak valid.', ephemeral: true }); return; }
+        await interaction.reply(`🛡️ Squad **${result.row.name}** untuk **${result.row.game}** dibuat. Kapasitas ${result.row.capacity}, ID \`${result.row.id}\`. Owner otomatis menjadi anggota.`);
+      } else if (sub === 'list') {
+        const rows = listSquads(interaction.guildId).filter(row => row.status === 'open').slice(-15);
+        await interaction.reply(rows.length ? rows.map(row => `🛡️ **${row.name}** — ${row.game} — ${row.members.length}/${row.capacity} — owner <@${row.ownerId}> — ID \`${row.id}\``).join('\n') : 'Belum ada squad terbuka.');
+      } else if (sub === 'join') {
+        const result = joinSquad(interaction.guildId, interaction.options.getString('id', true), interaction.user.id);
+        const messages = { not_found: 'Squad tidak ditemukan.', closed: 'Squad sudah ditutup.', already_joined: 'Kamu sudah menjadi anggota squad ini.', full: 'Squad sudah penuh.' };
+        await interaction.reply(result.ok ? `✅ Kamu bergabung dengan **${result.row.name}** (${result.row.members.length}/${result.row.capacity}).` : { content: messages[result.reason], ephemeral: true });
+      } else {
+        const result = leaveSquad(interaction.guildId, interaction.options.getString('id', true), interaction.user.id);
+        const message = result.reason === 'not_found' ? 'Squad tidak ditemukan.' : 'Kamu bukan anggota squad ini.';
+        await interaction.reply(result.ok ? (result.closed ? `Squad **${result.row.name}** ditutup oleh owner.` : `Kamu keluar dari **${result.row.name}**.`) : { content: message, ephemeral: true });
+      }
       return;
     }
     if (interaction.commandName === 'event') {
