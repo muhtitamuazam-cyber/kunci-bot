@@ -24,6 +24,7 @@ import { createActivityXpGate } from './activity-xp.js';
 import { buildHelpMessage } from './help.js';
 import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton } from './self-role-panel.js';
 import { setCommandRegistrationState } from './command-registration-state.js';
+import { createStarboardReactionHandler } from './starboard.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -49,7 +50,6 @@ const inviteFetchQueues = new Map();
 const joinWindows = new Map();
 let persistenceReady = Promise.resolve();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
-const starboardInFlight = new Set();
 const closingTicketIds = new Set();
 const creatingTicketOwners = new Set();
 const reminderTimers = new Map();
@@ -314,20 +314,13 @@ client.on(Events.MessageCreate, async message => {
   }
 });
 
-client.on(Events.MessageReactionAdd, async reaction => {
-  if (reaction.partial) await reaction.fetch().catch(() => null);
-  const message = reaction.message; if (!message?.guild || reaction.emoji.name !== '⭐' || (reaction.count ?? 0) < 5) return;
-  const channelId = getStarboardChannel(message.guild.id); const target = channelId ? message.guild.channels.cache.get(channelId) : null;
-  const key = `${message.guild.id}:${message.id}`;
-  if (!target?.isTextBased() || starboardInFlight.has(key) || hasStarboardPost(message.guild.id, message.id)) return;
-  starboardInFlight.add(key);
-  try {
-    try { await target.send(`⭐ **${reaction.count}** — ${message.author}\n${message.url}\n> ${(message.content || '[lampiran]').slice(0, 800)}`); }
-    catch { return; }
-    try { markStarboardPosted(message.guild.id, message.id); }
-    catch (error) { console.error('starboard_persistence_error', String(error?.code ?? 'unknown').slice(0, 40)); }
-  } finally { starboardInFlight.delete(key); }
-});
+client.on(Events.MessageReactionAdd, createStarboardReactionHandler({
+  getChannelId: getStarboardChannel,
+  resolveChannel: (guild, channelId) => guild.channels.cache.get(channelId),
+  hasPosted: hasStarboardPost,
+  markPosted: markStarboardPosted,
+  onPersistenceError: error => console.error('starboard_persistence_error', String(error?.code ?? 'unknown').slice(0, 40)),
+}));
 
 client.on(Events.VoiceStateUpdate, (oldState, newState) => {
   const key = `${newState.guild.id}:${newState.id}`;

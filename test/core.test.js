@@ -13,6 +13,7 @@ import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, forgetMemoryForUser, retrieveKnowledge } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif, findGifSnapGif } from '../src/media.js';
+import { createStarboardReactionHandler } from '../src/starboard.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -383,6 +384,65 @@ test('starboard message deduplication persists across module reloads', async () 
   assert.equal(reloaded.markStarboardPosted(guild, message), false);
   assert.equal(reloaded.clearStarboardPosted(guild, message), true);
   assert.equal(hasStarboardPost(guild, message), false);
+});
+
+test('starboard posts at five stars, blocks message mentions, and deduplicates repeats', async () => {
+  const sent = [];
+  const posted = new Set();
+  const target = { isTextBased: () => true, send: async payload => { sent.push(payload); } };
+  const handle = createStarboardReactionHandler({
+    getChannelId: guildId => guildId === 'g1' ? 'starboard' : null,
+    resolveChannel: (_guild, channelId) => channelId === 'starboard' ? target : null,
+    hasPosted: (_guildId, messageId) => posted.has(messageId),
+    markPosted: (_guildId, messageId) => posted.add(messageId),
+  });
+  const reaction = count => ({ count, emoji: { name: '⭐' }, message: {
+    id: 'm1', guild: { id: 'g1' }, author: { id: 'author1' }, url: 'https://discord.test/message', content: '@everyone look at this',
+  } });
+
+  assert.equal(await handle(reaction(4)), false);
+  assert.equal(await handle({ ...reaction(5), emoji: { name: '👍' } }), false);
+  assert.equal(sent.length, 0);
+  assert.equal(await handle(reaction(5)), true);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].allowedMentions, { parse: [], users: ['author1'] });
+  assert.match(sent[0].content, /@everyone/);
+  assert.equal(await handle(reaction(6)), false);
+  assert.equal(sent.length, 1);
+});
+
+test('starboard handler suppresses concurrent duplicate deliveries and retries failed sends', async () => {
+  const posted = new Set();
+  let releaseSend;
+  let sendCalls = 0;
+  let fail = false;
+  const target = {
+    isTextBased: () => true,
+    send: async () => {
+      sendCalls += 1;
+      if (fail) throw new Error('discord unavailable');
+      await new Promise(resolve => { releaseSend = resolve; });
+    },
+  };
+  const handle = createStarboardReactionHandler({
+    getChannelId: () => 'starboard', resolveChannel: () => target,
+    hasPosted: (_guildId, messageId) => posted.has(messageId),
+    markPosted: (_guildId, messageId) => posted.add(messageId),
+  });
+  const reaction = { count: 5, emoji: { name: '⭐' }, message: { id: 'm2', guild: { id: 'g1' }, author: { id: 'u1' }, url: 'url', content: '' } };
+
+  const first = handle(reaction);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(await handle(reaction), false);
+  assert.equal(sendCalls, 1);
+  releaseSend();
+  assert.equal(await first, true);
+  assert.equal(posted.has('m2'), true);
+
+  fail = true;
+  const retryReaction = { ...reaction, message: { ...reaction.message, id: 'm3' } };
+  assert.equal(await handle(retryReaction), false);
+  assert.equal(posted.has('m3'), false);
 });
 
 test('welcome and goodbye channel configuration persists by guild', () => {
