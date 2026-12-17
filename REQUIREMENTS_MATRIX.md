@@ -1,6 +1,6 @@
 # KUNCI BOT — Master Task Evidence Matrix
 
-Tanggal verifikasi: 2026-12-17 (latest historically verified live code build `0626a1f`; current local commit `8e8dc81` is not deployed. Latest smoke could not resolve HOKAS DNS, GitHub push could not resolve `github.com`, and npm audit could not reach registry DNS.)
+Tanggal verifikasi: 2026-12-17 (latest historically verified live code build `0626a1f`; latest local feature commit `8e8dc81` is not deployed. Latest smoke could not resolve HOKAS DNS, GitHub push could not resolve `github.com`, and npm audit could not reach registry DNS.)
 
 | Area master task | Implementasi dan bukti yang tersedia | Status |
 |---|---|---|

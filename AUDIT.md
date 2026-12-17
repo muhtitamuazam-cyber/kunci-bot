@@ -3,7 +3,7 @@
 Tanggal: 17 Desember 2026
 Application ID existing: `1545636382318272552`
 
-Pembaruan lokal terakhir: commit `8e8dc81` pada `codex/kunci-bot-upgrade-20261216`; 90/90 tes lulus. Commit ini belum ter-deploy. XP voice kini hanya menghitung sesi audibel kontinu, mengecualikan bot/mute/deaf/AFK, dan menerapkan durasi minimum 10 menit serta cooldown satu jam. Percobaan terbaru gagal meng-resolve `github.com`, hostname HOKAS, dan npm registry, sehingga catatan “live” di bawah hanya berlaku pada tanggal/build historis yang disebut dan tidak menyatakan kondisi live saat ini.
+Fitur lokal terakhir: commit `8e8dc81` pada `codex/kunci-bot-upgrade-20261216`; dokumentasi status diperbarui sesudahnya. Suite lulus 90/90. Perubahan belum ter-deploy. XP voice kini hanya menghitung sesi audibel kontinu, mengecualikan bot/mute/deaf/AFK, dan menerapkan durasi minimum 10 menit serta cooldown satu jam. Percobaan terbaru gagal meng-resolve `github.com`, hostname HOKAS, dan npm registry, sehingga catatan “live” di bawah hanya berlaku pada tanggal/build historis yang disebut dan tidak menyatakan kondisi live saat ini.
 
 ## Arsitektur saat ini
 
