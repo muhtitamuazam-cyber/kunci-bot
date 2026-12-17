@@ -63,7 +63,7 @@ function metrics() { const economy = jsonSize('economy.json'); const moderation 
 function page(req) {
   const user = session(req);
   const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join('');
-  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, dan turnamen guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div></section><section><h2>Konfigurasi server</h2><p>Masukkan ID role atau kanal Discord. ID kosong tidak mengubah nilai tersimpan.</p><form id="server-config"><label for="autoRoleId">Auto-role ID</label><input id="autoRoleId" name="autoRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="verificationRoleId">Verification role ID</label><input id="verificationRoleId" name="verificationRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="starboardChannelId">Starboard channel ID</label><input id="starboardChannelId" name="starboardChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
+  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, dan turnamen guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div></section><section><h2>Konfigurasi server</h2><p>Masukkan ID role atau kanal Discord. ID kosong menonaktifkan konfigurasi terkait.</p><form id="server-config"><label for="autoRoleId">Auto-role ID</label><input id="autoRoleId" name="autoRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="verificationRoleId">Verification role ID</label><input id="verificationRoleId" name="verificationRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="starboardChannelId">Starboard channel ID</label><input id="starboardChannelId" name="starboardChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="welcomeChannelId">Welcome channel ID</label><input id="welcomeChannelId" name="welcomeChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="goodbyeChannelId">Goodbye channel ID</label><input id="goodbyeChannelId" name="goodbyeChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
   const dashboardScript = user ? `<script>
     const statusBox=document.getElementById('runtime-status');
     const staffBox=document.getElementById('staff-status');
@@ -103,12 +103,12 @@ function page(req) {
         reportList.append(card);
       }
       const values=await config.json();
-      for(const key of ['autoRoleId','verificationRoleId','starboardChannelId'])form.elements[key].value=values[key]||'';
+      for(const key of ['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId'])form.elements[key].value=values[key]||'';
     }
     form.addEventListener('submit',async event=>{
       event.preventDefault(); resultBox.textContent='Menyimpan...';
       try {
-        const values=Object.fromEntries(['autoRoleId','verificationRoleId','starboardChannelId'].map(key=>[key,form.elements[key].value.trim()||null]));
+        const values=Object.fromEntries(['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId'].map(key=>[key,form.elements[key].value.trim()||null]));
         const response=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});
         const body=await response.json(); if(!response.ok)throw new Error(body.error||'Gagal menyimpan konfigurasi.');
         resultBox.textContent='Konfigurasi tersimpan.'; await loadDashboard();
@@ -141,7 +141,7 @@ function staffData(guildId) {
 }
 const configFile = path.resolve('data', 'server-config.json');
 function readConfiguration() { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return {}; } }
-function configuration(guildId) { const data = readConfiguration()[guildId] || {}; return { autoRoleId: data.autoRoleId ?? null, verificationRoleId: data.verificationRoleId ?? null, starboardChannelId: data.starboardChannelId ?? null }; }
+function configuration(guildId) { const data = readConfiguration()[guildId] || {}; return { autoRoleId: data.autoRoleId ?? null, verificationRoleId: data.verificationRoleId ?? null, starboardChannelId: data.starboardChannelId ?? null, welcomeChannelId: data.welcomeChannelId ?? null, goodbyeChannelId: data.goodbyeChannelId ?? null }; }
 async function persistConfiguration(guildId, updates) { const data = readConfiguration(); data[guildId] ??= {}; for (const [key, value] of Object.entries(updates)) { if (value === null) delete data[guildId][key]; else data[guildId][key] = value; } const { writeJsonFile } = await import('./json-persistence.js'); writeJsonFile(configFile, data); }
 async function readJson(req, limit = 4096) { let body = ''; for await (const chunk of req) { body += chunk; if (Buffer.byteLength(body) > limit) throw Object.assign(new Error('body_too_large'), { statusCode: 413 }); } try { return JSON.parse(body); } catch { throw Object.assign(new Error('invalid_json'), { statusCode: 400 }); } }
 function validSnowflake(value) { return typeof value === 'string' && /^\d{17,20}$/.test(value); }
@@ -187,12 +187,12 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     const origin = req.headers.origin; const expectedOrigin = expectedRequestOrigin(req);
     if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
     if (!discordClient?.isReady()) return send(res, 503, { error: 'bot_not_ready' });
-    const body = await readJson(req); const keys = Object.keys(body); const allowed = ['autoRoleId', 'verificationRoleId', 'starboardChannelId'];
+    const body = await readJson(req); const keys = Object.keys(body); const allowed = ['autoRoleId', 'verificationRoleId', 'starboardChannelId', 'welcomeChannelId', 'goodbyeChannelId'];
     if (!keys.length || keys.some(key => !allowed.includes(key)) || Object.values(body).some(value => !(value === null || validSnowflake(value)))) return send(res, 400, { error: 'invalid_configuration' });
     const guild = discordClient.guilds.cache.get(dashboardGuildId); if (!guild) return send(res, 503, { error: 'bot_not_in_dashboard_guild' });
     for (const [key, value] of Object.entries(body)) {
       if (value === null) continue;
-      if (key !== 'starboardChannelId') {
+      if (key === 'autoRoleId' || key === 'verificationRoleId') {
         const role = await guild.roles.fetch(value).catch(() => null);
         if (!roleAssignableByBot(guild, role)) return send(res, 400, { error: 'role_unavailable_or_not_manageable' });
       } else {

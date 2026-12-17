@@ -14,6 +14,10 @@ export function clearVerificationRole(guildId) { const data = load(); if (data[g
 export function setStarboardChannel(guildId, channelId) { const data = load(); data[guildId] ??= {}; data[guildId].starboardChannelId = channelId; save(data); }
 export function getStarboardChannel(guildId) { return load()[guildId]?.starboardChannelId ?? null; }
 export function clearStarboardChannel(guildId) { const data = load(); if (data[guildId]) delete data[guildId].starboardChannelId; save(data); }
+export function setWelcomeChannel(guildId, channelId) { const data = load(); data[guildId] ??= {}; data[guildId].welcomeChannelId = channelId; save(data); }
+export function getWelcomeChannel(guildId) { return load()[guildId]?.welcomeChannelId ?? null; }
+export function setGoodbyeChannel(guildId, channelId) { const data = load(); data[guildId] ??= {}; data[guildId].goodbyeChannelId = channelId; save(data); }
+export function getGoodbyeChannel(guildId) { return load()[guildId]?.goodbyeChannelId ?? null; }
 export function getLevelRewards(guildId) {
   return Object.entries(load()[guildId]?.levelRewards ?? {})
     .map(([level, roleId]) => ({ level: Number(level), roleId }))

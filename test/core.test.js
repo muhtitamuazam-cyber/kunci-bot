@@ -8,7 +8,7 @@ import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthd
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
 import { classifyAutomod, isAutomodExempt } from '../src/moderation-policy.js';
-import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getLevelRewards, getStarboardChannel, getVerificationRole, setLevelReward, setStarboardChannel, setVerificationRole } from '../src/config.js';
+import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setGoodbyeChannel, setLevelReward, setStarboardChannel, setVerificationRole, setWelcomeChannel } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
@@ -310,6 +310,15 @@ test('starboard channel configuration persists', () => {
   assert.equal(getStarboardChannel(guild), 'channel-123');
   clearStarboardChannel(guild);
   assert.equal(getStarboardChannel(guild), null);
+});
+
+test('welcome and goodbye channel configuration persists by guild', () => {
+  const guild = `member-channel-guild-${Date.now()}`;
+  setWelcomeChannel(guild, 'welcome-channel');
+  setGoodbyeChannel(guild, 'goodbye-channel');
+  assert.equal(getWelcomeChannel(guild), 'welcome-channel');
+  assert.equal(getGoodbyeChannel(guild), 'goodbye-channel');
+  assert.equal(getWelcomeChannel(`${guild}-other`), null);
 });
 
 test('level rewards persist in level order and validate IDs and levels', () => {

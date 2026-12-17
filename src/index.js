@@ -7,7 +7,7 @@ import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from './social.js';
-import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getLevelRewards, getStarboardChannel, getVerificationRole, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
+import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from './members.js';
 import { classifyAutomod, isAutomodExempt } from './moderation-policy.js';
@@ -187,15 +187,24 @@ client.on(Events.GuildMemberAdd, async member => {
     writeAudit(member.guild.id, 'invite_used', invite.inviter.id, member.id, `code:${invite.code};uses:${uses}`);
   }
   const autoRoleId = getAutoRole(member.guild.id); const autoRole = autoRoleId ? member.guild.roles.cache.get(autoRoleId) : null;
-  if (autoRole && member.guild.members.me.roles.highest.position > autoRole.position) await member.roles.add(autoRole, 'Configured auto-role').catch(() => {});
-  const channel = member.guild.systemChannel;
+  if (autoRole && roleAssignableByBot(member.guild, autoRole)) {
+    try { await member.roles.add(autoRole, 'Configured auto-role'); }
+    catch (error) { writeAudit(member.guild.id, 'autorole_failed', client.user.id, member.id, `role:${autoRole.id}; code:${String(error?.code ?? 'unknown').slice(0, 40)}`); }
+  } else if (autoRole) {
+    writeAudit(member.guild.id, 'autorole_failed', client.user.id, member.id, `role:${autoRole.id}; bot permission or hierarchy invalid`);
+  }
+  const welcomeId = getWelcomeChannel(member.guild.id);
+  const configuredWelcome = welcomeId ? member.guild.channels.cache.get(welcomeId) : null;
+  const channel = configuredWelcome?.isTextBased() ? configuredWelcome : member.guild.systemChannel;
   if (!channel?.isTextBased()) return;
   await channel.send(`Selamat datang ${member} di **${member.guild.name}**! Gunakan /help untuk melihat fitur KUNCI BOT.`).catch(error => console.error('welcome_error', error));
 });
 
 client.on(Events.GuildMemberRemove, async member => {
   writeAudit(member.guild.id, 'leave', member.client.user.id, member.id, 'member left');
-  const channel = member.guild.systemChannel;
+  const goodbyeId = getGoodbyeChannel(member.guild.id);
+  const configuredGoodbye = goodbyeId ? member.guild.channels.cache.get(goodbyeId) : null;
+  const channel = configuredGoodbye?.isTextBased() ? configuredGoodbye : member.guild.systemChannel;
   if (!channel?.isTextBased()) return;
   await channel.send(`Sampai jumpa **${member.user.username}**. Terima kasih sudah menjadi bagian dari komunitas.`).catch(error => console.error('goodbye_error', error));
 });
