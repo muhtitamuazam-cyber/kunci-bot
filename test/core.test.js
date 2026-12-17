@@ -1048,11 +1048,26 @@ test('forget-me removes the caller memory from every guild and preserves other u
   }
 });
 
+test('forget-me removes the user-wide conversation history key', () => {
+  const userId = `forget-user-wide-${Date.now()}`;
+  const memoryFile = new URL('../data/ai-memory.json', import.meta.url);
+  const prior = fs.existsSync(memoryFile) ? fs.readFileSync(memoryFile, 'utf8') : null;
+  try {
+    const base = prior ? JSON.parse(prior) : {};
+    fs.writeFileSync(memoryFile, JSON.stringify({ ...base, [userId]: [{ role: 'user', content: 'private' }] }));
+    assert.equal(forgetMemoryForUser(userId), 1);
+    assert.equal(JSON.parse(fs.readFileSync(memoryFile, 'utf8'))[userId], undefined);
+  } finally {
+    if (prior === null) fs.rmSync(memoryFile, { force: true });
+    else fs.writeFileSync(memoryFile, prior);
+  }
+});
+
 test('AI memory opt-out is persistent, excludes history from prompts, and stops new storage', async () => {
   const previousKey = process.env.OPENROUTER_API_KEY;
   process.env.OPENROUTER_API_KEY = 'test-key';
   const userId = `memory-optout-${Date.now()}`;
-  const memoryKey = `guild:${userId}`;
+    const memoryKey = userId;
   const memoryFile = new URL('../data/ai-memory.json', import.meta.url);
   const prior = fs.existsSync(memoryFile) ? fs.readFileSync(memoryFile, 'utf8') : null;
   try {

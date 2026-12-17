@@ -346,7 +346,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'ask') {
       await interaction.deferReply();
       try {
-        const result = await askOpenRouter(interaction.options.getString('question', true), `${interaction.guildId ?? 'dm'}:${interaction.user.id}`);
+        const result = await askOpenRouter(interaction.options.getString('question', true), interaction.user.id);
         await interaction.editReply(result.configured ? result.text : 'OpenRouter belum dikonfigurasi. Isi OPENROUTER_API_KEY di environment bot.');
       } catch (error) {
         console.error('openrouter_error', error);
@@ -365,7 +365,7 @@ client.on(Events.InteractionCreate, async interaction => {
             ? `Jelaskan topik berikut untuk pemula dengan contoh:\n${interaction.options.getString('topic', true)}`
             : interaction.options.getString('message', true);
       try {
-        const result = await askOpenRouter(input, `${interaction.guildId ?? 'dm'}:${interaction.user.id}`);
+        const result = await askOpenRouter(input, interaction.user.id);
         await interaction.editReply(result.configured ? result.text : 'OpenRouter belum dikonfigurasi.');
       } catch (error) {
         console.error('openrouter_error', error);
