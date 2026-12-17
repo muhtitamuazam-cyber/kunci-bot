@@ -101,8 +101,14 @@ function page(req) {
       for(const [name,details] of Object.entries(dashboardData.modules||{})){
         const section=document.createElement('section');
         const heading=document.createElement('h3');heading.textContent=name;
-        const summary=document.createElement('pre');summary.textContent=JSON.stringify(details,null,2);
-        section.append(heading,summary);moduleList.append(section);
+        const stats=document.createElement('dl');stats.className='module-stats';
+        for(const [key,value] of Object.entries(details)){
+          const label=document.createElement('dt');label.textContent=key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,letter=>letter.toUpperCase());
+          const detail=document.createElement('dd');
+          detail.textContent=typeof value==='boolean'?(value?'Aktif':'Belum diatur'):Array.isArray(value)?value.map(item=>item&&typeof item==='object'?Object.values(item).join(' — '):String(item)).join(', ')||'—':value&&typeof value==='object'?JSON.stringify(value):String(value??'—');
+          stats.append(label,detail);
+        }
+        section.append(heading,stats);moduleList.append(section);
       }
       const staffData=await staff.json();
       staffBox.textContent=JSON.stringify(staffData,null,2);
@@ -156,7 +162,7 @@ function page(req) {
     });
     loadDashboard().catch(error=>{statusBox.textContent=error.message;moduleList.textContent=error.message;});
   </script>` : '';
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUNCI BOT Dashboard</title><style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 16px;background:#101218;color:#eee}header,section,article{padding:18px;margin:12px 0;background:#1d2029;border-radius:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}article{margin:0}h1,h2{margin-top:0}code{color:#8ee}a{color:#8cf}form{display:grid;gap:10px;max-width:560px}input,select,button{font:inherit;padding:10px;border-radius:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><header><h1>KUNCI BOT</h1><p>Dashboard terintegrasi +KUNCI+ OFFICIAL</p><p>Application ID: <code>${escapeHtml(applicationId)}</code> · Commands: <code>${commands.length}</code> · AI: <code>${escapeHtml(process.env.OPENROUTER_MODEL || 'openrouter/free')}</code> · Knowledge base: <code>${hasKnowledge ? 'ready' : 'missing'}</code></p>${user ? `Login sebagai <b>${escapeHtml(user.username)}</b> · <a href="/auth/logout">Logout</a>` : oauthConfigured ? '<a href="/auth/discord">Login dengan Discord</a>' : 'OAuth2 belum dikonfigurasi; endpoint privat tetap terkunci.'}</header>${adminPanel}<main>${cards}</main>${dashboardScript}</body></html>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUNCI BOT Dashboard</title><style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 16px;background:#101218;color:#eee}header,section,article{padding:18px;margin:12px 0;background:#1d2029;border-radius:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}article{margin:0}h1,h2{margin-top:0}code{color:#8ee}a{color:#8cf}form{display:grid;gap:10px;max-width:560px}input,select,button{font:inherit;padding:10px;border-radius:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.module-stats{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr);gap:8px 14px;margin:0}.module-stats dt{color:#aab4c8}.module-stats dd{margin:0;overflow-wrap:anywhere}</style></head><body><header><h1>KUNCI BOT</h1><p>Dashboard terintegrasi +KUNCI+ OFFICIAL</p><p>Application ID: <code>${escapeHtml(applicationId)}</code> · Commands: <code>${commands.length}</code> · AI: <code>${escapeHtml(process.env.OPENROUTER_MODEL || 'openrouter/free')}</code> · Knowledge base: <code>${hasKnowledge ? 'ready' : 'missing'}</code></p>${user ? `Login sebagai <b>${escapeHtml(user.username)}</b> · <a href="/auth/logout">Logout</a>` : oauthConfigured ? '<a href="/auth/discord">Login dengan Discord</a>' : 'OAuth2 belum dikonfigurasi; endpoint privat tetap terkunci.'}</header>${adminPanel}<main>${cards}</main>${dashboardScript}</body></html>`;
 }
 function dashboardData(req, guild) {
   const user = session(req);
