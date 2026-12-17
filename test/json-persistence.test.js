@@ -131,3 +131,29 @@ test('invalid database snapshot shape cannot overwrite a valid local feature fil
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('MySQL snapshot with the wrong top-level type is healed from a valid local file', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'kunci-json-invalid-mysql-'));
+  const localFile = path.join(directory, 'economy.json');
+  fs.writeFileSync(localFile, JSON.stringify({ source: 'valid-local' }));
+  const old = new Date('2020-01-01T00:00:00Z');
+  fs.utimesSync(localFile, old, old);
+  let stored;
+  const fakePool = {
+    async query(sql) {
+      if (sql.startsWith('SELECT')) return [[{ file_name: 'economy.json', payload: ['wrong-type'], updated_at: '2099-01-01T00:00:00Z' }]];
+      return [[], []];
+    },
+    async execute(_sql, values) { stored = { name: values[0], payload: JSON.parse(values[1]) }; return [[], []]; },
+    async end() {},
+  };
+  try {
+    const status = await initJsonPersistence({ directory, connectionString: 'mysql://test.invalid/db', pool: fakePool });
+    assert.equal(status.connected, true);
+    assert.deepEqual(JSON.parse(fs.readFileSync(localFile, 'utf8')), { source: 'valid-local' });
+    assert.deepEqual(stored, { name: 'economy.json', payload: { source: 'valid-local' } });
+  } finally {
+    await closeJsonPersistence();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
