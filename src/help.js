@@ -1,7 +1,7 @@
 const helpGroups = [
   ['Umum', ['help', 'ping']],
   ['AI', ['ask', 'chat', 'translate', 'summarize', 'explain', 'forgetme']],
-  ['Member & role', ['serverinfo', 'userinfo', 'profile', 'memberstats', 'serverstats', 'invites', 'autorole', 'verification', 'verify', 'role', 'selfrole']],
+  ['Member & role', ['serverinfo', 'userinfo', 'profile', 'memberstats', 'serverstats', 'invites', 'autorole', 'verification', 'verify', 'role', 'selfrole', 'rolepanel']],
   ['Leveling', ['rank', 'leaderboard', 'mission', 'achievements', 'levelrole']],
   ['Ekonomi virtual', ['balance', 'daily', 'work', 'shop', 'buy', 'use', 'inventory', 'transfer', 'claim']],
   ['Komunitas & media', ['avatar', 'banner', 'meme', 'gif', 'poll', 'suggest', 'quote', 'birthday', 'remind', 'emoji', 'emojilist', 'randomemoji', 'sticker', 'randomsticker', 'addemoji', 'starboard']],

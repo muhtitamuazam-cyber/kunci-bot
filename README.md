@@ -30,7 +30,7 @@ Untuk mengaktifkan dashboard OAuth2, isi seluruh variabel berikut di HOKAS: `DIS
 
 ## Status verifikasi
 
-Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 64 slash commands, OpenRouter free routing, dan PostgreSQL untuk snapshots fitur. Pada 17 Desember 2026, live smoke mengonfirmasi build `fc2e167`, bot siap, database tersambung, dan tiga snapshot dipulihkan pada startup dengan tiga salinan lokal dibuat sebelum restore. API `/api/commands` memuat satu `/ask`, dan autocomplete Discord sebelumnya diverifikasi menampilkan satu entri `/ask`. Pemulihan nilai payload belum dibandingkan. Developer Portal mengonfirmasi Discovery aktif; listing pencarian publik belum ditemukan secara independen. HOKAS gratis memerlukan verifikasi berkala. Knowledge approval MGL/AMK+69, acceptance manual alur fitur, dashboard staf penuh, serta backup tingkat hosting masih belum selesai.
+Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 64 slash commands, OpenRouter free routing, dan PostgreSQL untuk snapshots fitur. Pada 17 Desember 2026, live smoke mengonfirmasi build `04dbafc`, bot siap, database tersambung, dan sinkronisasi startup 3 snapshot (2 restore, 1 upload, 2 backup lokal). `/ask` diuji live: alias retrieval aturan kini mengembalikan isi KB dan OpenRouter mencatat 1 request sukses. Halaman produk publik tersedia dan satu command picker `/ask` terkini terlihat di server; kartu populer pada halaman publik masih menampilkan deskripsi lama. Pemulihan nilai payload belum dibandingkan. HOKAS gratis memerlukan verifikasi berkala. Knowledge approval MGL/AMK+69, acceptance manual alur fitur, dashboard staf penuh, serta backup tingkat hosting masih belum selesai.
 
 ## Backup dan recovery JSON
 

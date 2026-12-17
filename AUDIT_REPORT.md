@@ -14,20 +14,20 @@ Audit diperbarui: 17 Desember 2026
 `npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026:
 
 - `/healthz`: sehat; `/api/status`: HTTP berhasil.
-- Build `fc2e167`, bot siap, satu guild, 64 slash commands.
+- Build `04dbafc`, bot siap, satu guild, 64 slash commands.
 - Application ID sesuai aplikasi existing; model `openrouter/free`; knowledge base tersedia; OpenRouter dan OAuth terkonfigurasi.
-- PostgreSQL tersambung. Sesudah deploy `fc2e167`, sinkronisasi terakhir melaporkan 3 snapshot, 3 restore, 0 upload, 3 backup lokal sebelum restore, 0 row tidak dikenal.
+- PostgreSQL tersambung. Sesudah deploy `04dbafc`, sinkronisasi terakhir melaporkan 3 snapshot, 2 restore, 1 upload, 2 backup lokal sebelum restore, 0 row tidak dikenal.
 - Tenor tidak dikonfigurasi. `/gif` memakai fallback tanpa API key.
 - HOKAS gratis memerlukan verifikasi pengguna berkala; perpanjangan +24 jam terakhir dilakukan pengguna. Jangan anggap uptime jangka panjang terjamin.
 
-Discord autocomplete sebelumnya diverifikasi menampilkan satu `/ask`; perbaikan `c78baf3` membersihkan command guild stale saat runtime hosted/default dan skrip registrasi manual. Daftar live API berisi 64 command. Portal Developer Discord saat audit ini menampilkan “You're already in! Click below to disable discoverability.” General Information menampilkan lima tag, deskripsi aplikasi, dan URL Terms/Privacy khusus KUNCI BOT. Statistik portal yang terlihat: 1 server dan 3 pengguna. Listing di hasil pencarian direktori publik belum diverifikasi.
+Discord desktop command picker menampilkan satu `/ask` dengan deskripsi saat ini; perbaikan registrasi membersihkan command guild stale pada runtime hosted/default. Daftar live API berisi 64 command. Halaman produk Discord App Directory dapat dibuka dan Discovery aktif. Setelah hard reload, halaman memuat satu kartu `/ask`, tetapi deskripsinya masih lama (“AI belum dikonfigurasi”); hasil pencarian direktori belum diverifikasi.
 
 ## Repository dan pemeriksaan
 
-- `npm test`: 58 lulus, 0 gagal. Alias retrieval aturan Indonesia baru diuji lokal; belum masuk build produksi.
+- `npm test`: 59 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; `/rolepanel` button role baru diuji lokal dan menunggu deployment.
 - `npm audit --omit=dev`: 0 kerentanan.
 - Tes persistence mensimulasikan restore PostgreSQL, unggah lokal, backup lokal sebelum restore, penulisan, dan restart. Ini bukti simulasi, bukan pembuktian kesamaan setiap payload produksi.
-- Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan tiga snapshot database dan membuat tiga backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.
+- Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan dua snapshot, mengunggah satu snapshot lokal, dan membuat dua backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.
 - Sebagian data JSON workspace lokal jauh lebih besar daripada file HOKAS. Data lokal tidak disalin ke produksi karena berpotensi berisi state/member yang berbeda.
 
 ## Cakupan fitur

@@ -21,6 +21,7 @@ import { filterEmojiCategory } from './emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 import { createActivityXpGate } from './activity-xp.js';
 import { buildHelpMessage } from './help.js';
+import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton } from './self-role-panel.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -330,6 +331,30 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
 });
 
 client.on(Events.InteractionCreate, async interaction => {
+  if (interaction.isButton() && interaction.customId.startsWith('kunci-selfrole:')) {
+    try {
+      if (!interaction.inGuild()) { await interaction.reply({ content: 'Panel role ini hanya tersedia di server asal.', ephemeral: true }); return; }
+      const roleId = parseSelfRoleButton(interaction.customId, interaction.guildId);
+      const role = roleId ? interaction.guild.roles.cache.get(roleId) : null;
+      if (!isSelfRole(role) || !roleAssignableByBot(interaction.guild, role)) {
+        await interaction.reply({ content: 'Role ini tidak tersedia untuk self-service atau bot tidak memiliki izin/hierarki yang diperlukan.', ephemeral: true }); return;
+      }
+      const member = await interaction.guild.members.fetch(interaction.user.id);
+      if (member.roles.cache.has(role.id)) {
+        await member.roles.remove(role, 'Self-role panel button');
+        writeAudit(interaction.guildId, 'selfrole_button_remove', interaction.user.id, role.id, role.name);
+        await interaction.reply({ content: `✅ Role **${role.name}** dilepas.`, ephemeral: true });
+      } else {
+        await member.roles.add(role, 'Self-role panel button');
+        writeAudit(interaction.guildId, 'selfrole_button_add', interaction.user.id, role.id, role.name);
+        await interaction.reply({ content: `✅ Role **${role.name}** ditambahkan.`, ephemeral: true });
+      }
+    } catch (error) {
+      console.error('selfrole_button_error', String(error?.code ?? 'unknown'));
+      if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'Role belum bisa diubah. Periksa izin bot dan hierarki role.', ephemeral: true }).catch(() => {});
+    }
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
   try {
     await persistenceReady;
@@ -574,10 +599,24 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'selfrole') {
       const role = interaction.options.getRole('role', true); const member = interaction.member;
-      if (!/^self[-:]/i.test(role.name)) { await interaction.reply({ content: 'Role self-service harus diberi nama dengan awalan `self-` atau `self:`.', ephemeral: true }); return; }
+      if (!isSelfRole(role)) { await interaction.reply({ content: 'Role self-service harus diberi nama dengan awalan `self-` atau `self:`.', ephemeral: true }); return; }
       if (!canManageRole(interaction, role)) { await interaction.reply({ content: 'Role tidak bisa dikelola berdasarkan hierarki Discord.', ephemeral: true }); return; }
       if (member.roles.cache.has(role.id)) { await member.roles.remove(role, 'Self-role removal'); await interaction.reply({ content: `✅ Role **${role.name}** dihapus.`, ephemeral: true }); }
       else { await member.roles.add(role, 'Self-role assignment'); await interaction.reply({ content: `✅ Role **${role.name}** ditambahkan.`, ephemeral: true }); }
+      return;
+    }
+    if (interaction.commandName === 'rolepanel') {
+      if (!interaction.guild || !interaction.memberPermissions?.has('ManageRoles')) { await interaction.reply({ content: 'Panel role hanya dapat dibuat staff dengan Manage Roles.', ephemeral: true }); return; }
+      const roles = ['role1', 'role2', 'role3', 'role4', 'role5'].map(name => interaction.options.getRole(name)).filter(Boolean);
+      if (roles.some(role => !isSelfRole(role))) { await interaction.reply({ content: 'Semua role panel harus memakai awalan `self-` atau `self:`.', ephemeral: true }); return; }
+      if (roles.some(role => !roleAssignableByBot(interaction.guild, role))) { await interaction.reply({ content: 'Bot perlu Manage Roles dan semua role panel harus berada di bawah role tertinggi bot.', ephemeral: true }); return; }
+      try {
+        const components = [createSelfRolePanelRow(interaction.guildId, roles)];
+        await interaction.reply({ content: 'Pilih role komunitas yang kamu inginkan. Tekan tombol pada role yang sudah dimiliki untuk melepasnya.', components, allowedMentions: { parse: [] } });
+        writeAudit(interaction.guildId, 'selfrole_panel_create', interaction.user.id, null, roles.map(role => role.id).join(','));
+      } catch (error) {
+        await interaction.reply({ content: 'Panel role tidak dapat dibuat. Periksa role yang dipilih.', ephemeral: true }).catch(() => {});
+      }
       return;
     }
     if (interaction.commandName === 'autorole') {

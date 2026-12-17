@@ -17,6 +17,7 @@ import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '.
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
 import { createActivityXpGate } from '../src/activity-xp.js';
+import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton } from '../src/self-role-panel.js';
 import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
@@ -375,8 +376,22 @@ test('backup snapshot captures persisted JSON data', () => {
 });
 
 test('moderation and configuration commands declare permissions', () => {
-  const protectedNames = new Set(['warn', 'timeout', 'kick', 'ban', 'auditlog', 'reports', 'role', 'autorole', 'levelrole', 'verification', 'starboard']);
+  const protectedNames = new Set(['warn', 'timeout', 'kick', 'ban', 'auditlog', 'reports', 'role', 'rolepanel', 'autorole', 'levelrole', 'verification', 'starboard']);
   for (const command of commands.filter(item => protectedNames.has(item.name))) assert.ok(command.default_member_permissions, `${command.name} must declare default permissions`);
+});
+
+test('self-role buttons are limited to unique self-service roles and bound to their guild', () => {
+  const guildId = '1507017917324333137';
+  const role = { id: '1507017917324333138', name: 'self-mgl' };
+  assert.equal(isSelfRole(role), true);
+  assert.equal(isSelfRole({ ...role, name: 'moderator' }), false);
+  const row = createSelfRolePanelRow(guildId, [role, { id: '1507017917324333139', name: 'self:amk69' }]).toJSON();
+  assert.equal(row.components.length, 2);
+  assert.equal(parseSelfRoleButton(row.components[0].custom_id, guildId), role.id);
+  assert.equal(parseSelfRoleButton(row.components[0].custom_id, '1507017917324333140'), null);
+  assert.throws(() => createSelfRolePanelRow(guildId, [{ id: role.id, name: 'Staff' }]), /self-service roles/);
+  assert.throws(() => createSelfRolePanelRow(guildId, [role, role]), /unique/);
+  assert.throws(() => createSelfRolePanelRow(guildId, Array.from({ length: 6 }, (_, index) => ({ id: `15070179173243331${40 + index}`, name: `self-${index}` }))), /one to five/);
 });
 
 test('private ticket channel grants access to staff roles with Manage Channels', () => {
