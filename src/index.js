@@ -264,7 +264,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'help') {
-      await interaction.reply('**KUNCI BOT commands**\nAI: `/ask` `/chat` `/translate` `/summarize` `/explain`\nMember: `/profile` `/memberstats` `/rank` `/achievements`\nEconomy: `/balance` `/daily` `/work` `/shop` `/buy` `/transfer` `/inventory`\nCommunity: `/poll` `/suggest` `/quote` `/birthday` `/remind`\nGaming: `/lfg` `/event` `/randomteam`\nModeration: `/warn` `/warnings` `/timeout` `/kick` `/ban` `/auditlog`\nMedia: `/emoji` `/sticker` `/emojilist` `/randomemoji` `/randomsticker`');
+      await interaction.reply('**KUNCI BOT commands**\nAI: `/ask` `/chat` `/translate` `/summarize` `/explain` `/forgetme`\nMember & leveling: `/profile` `/memberstats` `/rank` `/achievements` `/mission` `/levelrole`\nEconomy: `/balance` `/daily` `/work` `/shop` `/buy` `/transfer` `/inventory`\nCommunity: `/poll` `/suggest` `/quote` `/birthday` `/remind` `/ticket` `/report`\nGaming: `/lfg` `/squad` `/event` `/tournament` `/randomteam` `/giveaway`\nModeration: `/warn` `/warnings` `/timeout` `/kick` `/ban` `/auditlog`\nMedia: `/emoji` `/sticker` `/emojilist` `/randomemoji` `/randomsticker` — kategori tersedia berdasarkan nama emoji/sticker.');
       return;
     }
     if (interaction.commandName === 'ask') {

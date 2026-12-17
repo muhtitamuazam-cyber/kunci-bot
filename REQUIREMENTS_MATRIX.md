@@ -5,7 +5,8 @@ Tanggal verifikasi: 2026-12-17
 | Area master task | Implementasi dan bukti yang tersedia | Status |
 |---|---|---|
 | Existing bot preserved | Existing Discord Application ID `1545636382318272552`, HOKAS service, and GitHub repository retained | Terverifikasi |
-| Slash commands and intents | 62 commands on live `/api/commands`; `/ping` manual test passed; Message Content remains opt-in | Sebagian terverifikasi; full command sweep belum dilakukan |
+| Slash commands and intents | 63 commands on live `/api/commands`; `/ping` manual test passed; Message Content remains opt-in | Sebagian terverifikasi; full command sweep belum dilakukan |
+| Discord Discovery and verification | Developer Portal Discovery Status says “You're ready to go”; existing app has a Discovery profile, support server, locale and policy URLs | Eligible to enable according to portal; app is not yet opted into Discovery; existing Terms/Privacy URLs are for ZONA AI SaaS and must be replaced with KUNCI BOT policies before public listing |
 | AI and knowledge base | Live OpenRouter `openrouter/free`, `/ask` grounding, conversation memory/forget-me, bounded read-only knowledge tool; community approval for MGL and AMK+69 facts is missing | Implemented; partial manual acceptance |
 | Member management | Welcome/goodbye, profiles/stats, role/self-role/auto-role/verification, and invites exist in source; invite and config paths have automated coverage | Implemented; Discord acceptance for welcome/role flows outstanding |
 | Leveling and achievements | Guild-scoped XP, rank/leaderboard, missions, achievements, voice XP, anti-farming, configurable `/levelrole` rewards on XP level-up; unit tests cover guild isolation, XP economy, missions and reward config | Implemented; live Discord role-hierarchy acceptance incomplete |
@@ -18,7 +19,7 @@ Tanggal verifikasi: 2026-12-17
 | PostgreSQL feature persistence | Existing `DATABASE_URL` PostgreSQL stores feature snapshots. Live restart status confirmed 3 found, 3 restored, 0 uploaded, 3 local backups; automated simulation restores exact values | Restore path verified for three production stores; exact live payload comparison and other stores remain unverified |
 | Hosting backup and recovery | Local JSON backups with retention and PostgreSQL snapshots exist. HOKAS built-in hosting backup is a premium feature and is not active | Partial; provider-level backup/recovery remains unverified |
 | Engineering gates | Latest local run: 41/41 tests, `npm audit --omit=dev` 0 vulnerabilities, syntax checks and `git diff --check` pass; production smoke confirms health, OpenRouter and PostgreSQL | Automated and targeted live checks pass; not a full feature acceptance suite |
-| Production runtime | Existing HOKAS service is live on the upgrade branch; latest smoke reports `206b540`, bot ready, 63 commands, database and PostgreSQL snapshot writer connected | Emoji categories pending deploy |
+| Production runtime | Existing HOKAS service is live on the upgrade branch; latest smoke reports `206b540`, bot ready, 63 commands, database and PostgreSQL snapshot writer connected | Emoji categories and updated `/help` pending deploy |
 
 ## Acceptance boundary
 
