@@ -592,9 +592,10 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'role') {
       const target = interaction.options.getMember('member', true); const role = interaction.options.getRole('role', true); const action = interaction.options.getSubcommand();
       if (!roleAssignableByBot(interaction.guild, role) || !canActOnMember(interaction, target) || !canManageRole(interaction, role)) { await interaction.reply({ content: 'Izin atau hierarki role Discord tidak mengizinkan tindakan ini.', ephemeral: true }); return; }
+      await interaction.deferReply();
       if (action === 'add') await target.roles.add(role, `Requested by ${interaction.user.tag}`); else await target.roles.remove(role, `Requested by ${interaction.user.tag}`);
       const audited = writeAuditSafely(interaction.guildId, `role_${action}`, interaction.user.id, target.id, role.name);
-      await interaction.reply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.${auditNotice(audited)}`);
+      await interaction.editReply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.${auditNotice(audited)}`);
       return;
     }
     if (interaction.commandName === 'selfrole') {
@@ -602,10 +603,11 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!isSelfRole(role)) { await interaction.reply({ content: 'Role self-service harus diberi nama dengan awalan `self-` atau `self:`.', ephemeral: true }); return; }
       if (!roleAssignableByBot(interaction.guild, role) || !canManageRole(interaction, role)) { await interaction.reply({ content: 'Role tidak bisa dikelola berdasarkan izin atau hierarki Discord.', ephemeral: true }); return; }
       const removing = member.roles.cache.has(role.id);
+      await interaction.deferReply({ ephemeral: true });
       if (removing) await member.roles.remove(role, 'Self-role removal');
       else await member.roles.add(role, 'Self-role assignment');
       const audited = writeAuditSafely(interaction.guildId, removing ? 'selfrole_remove' : 'selfrole_add', interaction.user.id, role.id, role.name);
-      await interaction.reply({ content: `✅ Role **${role.name}** ${removing ? 'dihapus' : 'ditambahkan'}.${auditNotice(audited)}`, ephemeral: true });
+      await interaction.editReply({ content: `✅ Role **${role.name}** ${removing ? 'dihapus' : 'ditambahkan'}.${auditNotice(audited)}` });
       return;
     }
     if (interaction.commandName === 'rolepanel') {
@@ -614,12 +616,14 @@ client.on(Events.InteractionCreate, async interaction => {
       if (roles.some(role => !isSelfRole(role))) { await interaction.reply({ content: 'Semua role panel harus memakai awalan `self-` atau `self:`.', ephemeral: true }); return; }
       if (roles.some(role => !roleAssignableByBot(interaction.guild, role))) { await interaction.reply({ content: 'Bot perlu Manage Roles dan semua role panel harus berada di bawah role tertinggi bot.', ephemeral: true }); return; }
       try {
+        await interaction.deferReply();
         const components = [createSelfRolePanelRow(interaction.guildId, roles)];
-        await interaction.reply({ content: 'Pilih role komunitas yang kamu inginkan. Tekan tombol pada role yang sudah dimiliki untuk melepasnya.', components, allowedMentions: { parse: [] } });
+        await interaction.editReply({ content: 'Pilih role komunitas yang kamu inginkan. Tekan tombol pada role yang sudah dimiliki untuk melepasnya.', components, allowedMentions: { parse: [] } });
         const audited = writeAuditSafely(interaction.guildId, 'selfrole_panel_create', interaction.user.id, null, roles.map(role => role.id).join(','));
-        if (!audited) await interaction.editReply({ content: `Panel role berhasil dibuat.${auditNotice(false)}` });
+        if (!audited) await interaction.editReply({ content: `Panel role berhasil dibuat.${auditNotice(false)}`, components });
       } catch (error) {
-        await interaction.reply({ content: 'Panel role tidak dapat dibuat. Periksa role yang dipilih.', ephemeral: true }).catch(() => {});
+        if (interaction.deferred || interaction.replied) await interaction.editReply({ content: 'Panel role tidak dapat dibuat. Periksa role yang dipilih.' }).catch(() => {});
+        else await interaction.reply({ content: 'Panel role tidak dapat dibuat. Periksa role yang dipilih.', ephemeral: true }).catch(() => {});
       }
       return;
     }
@@ -863,6 +867,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (creatingTicketOwners.has(creationKey)) { await interaction.reply({ content: 'Ticket kamu sedang dibuat, tunggu sebentar.', ephemeral: true }); return; }
       creatingTicketOwners.add(creationKey);
       try {
+        await interaction.deferReply({ ephemeral: true });
         const name = ticketChannelName(interaction.user.username, interaction.options.getString('subject', true));
         const result = await createTicketChannel({
           createChannel: () => interaction.guild.channels.create({ name, type: 0, topic: `owner:${interaction.user.id}`, permissionOverwrites: ticketPermissionOverwrites(interaction.guildId, interaction.user.id, interaction.guild.members.me.id, interaction.guild.roles.cache.values()) }),
@@ -875,9 +880,9 @@ client.on(Events.InteractionCreate, async interaction => {
         });
         if (!result.ok) {
           const detail = result.rolledBack ? 'Kanal ticket dibersihkan otomatis.' : 'Kanal private mungkin masih ada; hubungi staff untuk menghapusnya.';
-          await interaction.reply({ content: `Ticket gagal disiapkan karena bot tidak dapat mengirim pesan pembuka. ${detail}`, ephemeral: true }); return;
+          await interaction.editReply({ content: `Ticket gagal disiapkan karena bot tidak dapat mengirim pesan pembuka. ${detail}` }); return;
         }
-        await interaction.reply({ content: `✅ Ticket dibuat: ${result.channel}`, ephemeral: true }); return;
+        await interaction.editReply({ content: `✅ Ticket dibuat: ${result.channel}` }); return;
       } finally { creatingTicketOwners.delete(creationKey); }
     }
     if (interaction.commandName === 'remind') {
