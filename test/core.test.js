@@ -17,6 +17,7 @@ import { createStarboardReactionHandler } from '../src/starboard.js';
 import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
 import { buildDashboardModules } from '../src/dashboard-modules.js';
 import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
+import { recordAuditSafely } from '../src/audit-safety.js';
 import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -139,6 +140,16 @@ test('warnings persist by guild and member', () => {
   addWarning(guild, member, 'moderator', 'test reason');
   assert.equal(getWarnings(guild, member).length, 1);
   assert.equal(getWarnings(guild, member)[0].reason, 'test reason');
+});
+
+test('best-effort audit reports persistence failure without throwing into completed action', async () => {
+  const errors = [];
+  const args = ['guild', 'moderation', 'staff', 'member', 'reason'];
+  let received;
+  assert.equal(await recordAuditSafely(async () => (...values) => { received = values; }, args), true);
+  assert.deepEqual(received, args);
+  assert.equal(await recordAuditSafely(async () => { throw new Error('audit unavailable'); }, args, error => errors.push(error.message)), false);
+  assert.deepEqual(errors, ['audit unavailable']);
 });
 
 test('invite counts persist by guild and inviter', () => {

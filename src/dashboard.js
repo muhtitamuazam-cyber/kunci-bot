@@ -13,6 +13,7 @@ import { channelWritableByBot, roleAssignableByBot } from './discord-config-vali
 import { dashboardModerationAuthorization, validateDashboardModerationBody } from './moderation-dashboard.js';
 import { fetchCurrentDashboardStaffMember } from './dashboard-auth.js';
 import { buildDashboardModules } from './dashboard-modules.js';
+import { recordAuditSafely } from './audit-safety.js';
 // HOKAS exposes the web service publicly on its configured web port.  Keep
 // PORT/DASHBOARD_PORT overridable for other providers, but make the default
 // safe for a hosted deployment instead of binding only to loopback.
@@ -243,9 +244,8 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
       console.error('dashboard_moderation_action_failed', { action, code: error?.code ?? 'unknown' });
       return send(res, 502, { error: 'discord_action_failed' });
     }
-    const { writeAudit } = await import('./moderation.js');
-    writeAudit(dashboardGuildId, `dashboard_${action}`, user.userId, userId, reason);
-    return send(res, 200, { ok: true, action, userId });
+    const audited = await recordAuditSafely(async () => (await import('./moderation.js')).writeAudit, [dashboardGuildId, `dashboard_${action}`, user.userId, userId, reason], error => console.error('dashboard_audit_error', error?.message ?? 'unknown'));
+    return send(res, 200, { ok: true, action, userId, audited });
   }
   if (url.pathname === '/api/staff/reports/resolve' && req.method === 'POST') {
     const access = await dashboardAccess(req, res); if (!access) return;
@@ -258,9 +258,8 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     const { resolveReport } = await import('./social.js');
     const result = resolveReport(dashboardGuildId, reportId, user.userId, body.resolution.trim());
     if (!result.ok) return send(res, result.reason === 'not_found' ? 404 : 409, { error: result.reason });
-    const { writeAudit } = await import('./moderation.js');
-    writeAudit(dashboardGuildId, 'report_resolved', user.userId, result.row.subjectId, `report:${reportId}`);
-    return send(res, 200, { ok: true, report: result.row });
+    const audited = await recordAuditSafely(async () => (await import('./moderation.js')).writeAudit, [dashboardGuildId, 'report_resolved', user.userId, result.row.subjectId, `report:${reportId}`], error => console.error('dashboard_audit_error', error?.message ?? 'unknown'));
+    return send(res, 200, { ok: true, report: result.row, audited });
   }
   if (url.pathname === '/api/config' && req.method === 'GET') { if (!await dashboardAccess(req, res)) return; return send(res, 200, configuration(dashboardGuildId)); }
   if (url.pathname === '/api/config' && req.method === 'POST') {
@@ -284,9 +283,12 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     }
     const previous = configuration(dashboardGuildId);
     await persistConfiguration(dashboardGuildId, body);
-    const { writeAudit } = await import('./moderation.js');
-    for (const [key, value] of Object.entries(body)) if (previous[key] !== value) writeAudit(dashboardGuildId, 'dashboard_config_updated', user.userId, null, `${key}:${value ?? 'disabled'}`);
-    return send(res, 200, { ok: true, configuration: configuration(dashboardGuildId) });
+    let audited = true;
+    for (const [key, value] of Object.entries(body)) if (previous[key] !== value) {
+      const recorded = await recordAuditSafely(async () => (await import('./moderation.js')).writeAudit, [dashboardGuildId, 'dashboard_config_updated', user.userId, null, `${key}:${value ?? 'disabled'}`], error => console.error('dashboard_audit_error', error?.message ?? 'unknown'));
+      audited = recorded && audited;
+    }
+    return send(res, 200, { ok: true, audited, configuration: configuration(dashboardGuildId) });
   }
   if (url.pathname === '/api/me') { const user = session(req); return user ? send(res, 200, { user: { id: user.userId, username: user.username }, expiresAt: user.expiresAt }) : send(res, 401, { error: 'authentication_required' }); }
   return send(res, 200, page(req), 'text/html; charset=utf-8');
