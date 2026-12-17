@@ -103,3 +103,31 @@ test('PostgreSQL snapshots restore, upload writes, and recover values after simu
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('invalid database snapshot shape cannot overwrite a valid local feature file', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'kunci-json-invalid-snapshot-'));
+  const localFile = path.join(directory, 'economy.json');
+  fs.writeFileSync(localFile, JSON.stringify({ source: 'valid-local' }));
+  const old = new Date('2020-01-01T00:00:00Z');
+  fs.utimesSync(localFile, old, old);
+  const saved = new Map([['economy.json', { file_name: 'economy.json', payload: ['wrong-top-level-type'], updated_at: '2099-01-01T00:00:00Z' }]]);
+  const fakePool = {
+    async query(sql, values = []) {
+      if (sql.startsWith('SELECT')) return { rows: [...saved.values()] };
+      if (sql.startsWith('INSERT')) saved.set(values[0], { file_name: values[0], payload: JSON.parse(values[1]), updated_at: new Date().toISOString() });
+      return { rows: [] };
+    },
+  };
+  try {
+    const status = await initPostgresJsonPersistence({ directory, pool: fakePool });
+    assert.equal(status.connected, true);
+    assert.equal(status.uploaded, 1);
+    assert.equal(status.restored, 0);
+    assert.deepEqual(JSON.parse(fs.readFileSync(localFile, 'utf8')), { source: 'valid-local' });
+    assert.deepEqual(saved.get('economy.json').payload, { source: 'valid-local' }, 'valid local state heals the malformed database snapshot');
+    assert.equal(fs.existsSync(path.join(directory, 'backups')), false, 'no local file was overwritten or backed up');
+  } finally {
+    await closeJsonPersistence();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

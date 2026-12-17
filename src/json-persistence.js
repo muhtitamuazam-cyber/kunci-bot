@@ -25,8 +25,20 @@ function safeError(error) {
     .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, 'postgresql://[redacted]');
 }
 
-function readLocalJson(target) {
-  try { return { valid: true, payload: JSON.parse(fs.readFileSync(target, 'utf8')) }; }
+function validSnapshotPayload(name, payload) {
+  if (name === 'reminders.json') return Array.isArray(payload);
+  return payload !== null && typeof payload === 'object' && !Array.isArray(payload);
+}
+
+function parseSnapshotPayload(name, value) {
+  try {
+    const payload = typeof value === 'string' ? JSON.parse(value) : value;
+    return validSnapshotPayload(name, payload) ? { valid: true, payload } : { valid: false, payload: null };
+  } catch { return { valid: false, payload: null }; }
+}
+
+function readLocalJson(target, name) {
+  try { return parseSnapshotPayload(name, fs.readFileSync(target, 'utf8')); }
   catch { return { valid: false, payload: null }; }
 }
 
@@ -91,19 +103,24 @@ export async function initJsonPersistence({ directory = dataDir, connectionStrin
       const localExists = localNames.has(name) && fs.existsSync(target);
       const dbTime = new Date(row.updated_at).getTime();
       const localTime = localExists ? fs.statSync(target).mtimeMs : -1;
-      const local = localExists ? readLocalJson(target) : { valid: false, payload: null };
+      const local = localExists ? readLocalJson(target, name) : { valid: false, payload: null };
       if (localExists && local.valid && localTime > dbTime) {
         await persistSnapshot(name, local.payload);
       } else {
+        const database = parseSnapshotPayload(name, row.payload);
+        if (!database.valid) {
+          if (localExists && local.valid) { await persistSnapshot(name, local.payload); continue; }
+          if (localExists) backupLocalFile(target, 'corrupt-mysql-restore', name);
+          throw new Error(`invalid_database_snapshot:${name}`);
+        }
         if (localExists) backupLocalFile(target, local.valid ? 'pre-mysql-restore' : 'corrupt-mysql-restore', name);
-        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-        atomicWriteJson(target, payload);
+        atomicWriteJson(target, database.payload);
       }
     }
     for (const name of localNames) {
       if (!snapshots.has(name)) {
         const target = path.join(directory, name);
-        const local = readLocalJson(target);
+        const local = readLocalJson(target, name);
         if (!local.valid) { backupLocalFile(target, 'corrupt-mysql-upload', name); throw new Error(`invalid_local_json:${name}`); }
         await persistSnapshot(name, local.payload);
       }
@@ -139,24 +156,36 @@ export async function initPostgresJsonPersistence({ directory = dataDir, pool: i
       const localExists = localNames.has(name) && fs.existsSync(target);
       const databaseTime = new Date(row.updated_at).getTime();
       const localTime = localExists ? fs.statSync(target).mtimeMs : -1;
-      const local = localExists ? readLocalJson(target) : { valid: false, payload: null };
+      const local = localExists ? readLocalJson(target, name) : { valid: false, payload: null };
       if (localExists && local.valid && localTime > databaseTime) {
         await persistPostgresSnapshot(name, local.payload);
         syncStats.uploaded += 1;
       } else {
+        const database = parseSnapshotPayload(name, row.payload);
+        if (!database.valid) {
+          if (localExists && local.valid) {
+            await persistPostgresSnapshot(name, local.payload);
+            syncStats.uploaded += 1;
+            continue;
+          }
+          if (localExists) {
+            backupLocalFile(target, 'corrupt-postgres-restore', name);
+            syncStats.backedUp += 1;
+          }
+          throw new Error(`invalid_database_snapshot:${name}`);
+        }
         if (localExists) {
           backupLocalFile(target, local.valid ? 'pre-postgres-restore' : 'corrupt-postgres-restore', name);
           syncStats.backedUp += 1;
         }
-        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-        atomicWriteJson(target, payload);
+        atomicWriteJson(target, database.payload);
         syncStats.restored += 1;
       }
     }
     for (const name of localNames) {
       if (!snapshots.has(name)) {
         const target = path.join(directory, name);
-        const local = readLocalJson(target);
+        const local = readLocalJson(target, name);
         if (!local.valid) { backupLocalFile(target, 'corrupt-postgres-upload', name); throw new Error(`invalid_local_json:${name}`); }
         await persistPostgresSnapshot(name, local.payload);
         syncStats.uploaded += 1;
