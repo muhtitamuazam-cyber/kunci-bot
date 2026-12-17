@@ -412,5 +412,9 @@ test('keyless GIF fallback returns only validated GIF media URLs', async () => {
 
 test('every registered slash command has an interaction handler reference', () => {
   const source = fs.readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
-  for (const command of commands) assert.match(source, new RegExp(`['"]${command.name}['"]`), `${command.name} has no handler reference`);
+  const dispatched = new Set([...source.matchAll(/interaction\.commandName\s*===\s*['"]([^'"]+)['"]/g)].map(match => match[1]));
+  for (const match of source.matchAll(/\[([^\]]+)\]\.includes\(interaction\.commandName\)/g)) {
+    for (const name of match[1].matchAll(/['"]([^'"]+)['"]/g)) dispatched.add(name[1]);
+  }
+  for (const command of commands) assert.ok(dispatched.has(command.name), `${command.name} has no interaction dispatch branch`);
 });
