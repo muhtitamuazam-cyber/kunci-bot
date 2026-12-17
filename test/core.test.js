@@ -10,7 +10,7 @@ import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/membe
 import { classifyAutomod, isAutomodExempt } from '../src/moderation-policy.js';
 import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setGoodbyeChannel, setLevelReward, setStarboardChannel, setVerificationRole, setWelcomeChannel } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
-import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, retrieveKnowledge, setMemoryEnabled } from '../src/ai.js';
+import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, retrieveKnowledge, setMemoryEnabled, testOpenRouter } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif, findGifSnapGif } from '../src/media.js';
 import { createStarboardReactionHandler } from '../src/starboard.js';
@@ -965,6 +965,29 @@ test('AI provider records aggregate usage and redacted error codes', async () =>
     assert.equal(after.completionTokens, before.completionTokens + 7);
     assert.equal(after.lastErrorCode, 'http_429');
     assert.equal(JSON.stringify(after).includes('sensitive upstream detail'), false);
+  } finally {
+    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previous;
+  }
+});
+
+test('AI provider test sends only a fixed no-tools prompt and accepts only the expected response', async () => {
+  const previous = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  let request;
+  try {
+    const result = await testOpenRouter({ fetchImpl: async (_url, options) => {
+      request = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ choices: [{ message: { content: 'KUNCI AI OK' } }] }) };
+    } });
+    assert.equal(result.ok, true);
+    assert.equal(result.configured, true);
+    assert.ok(Number.isFinite(result.latencyMs));
+    assert.equal(request.max_tokens, 24);
+    assert.equal('tools' in request, false);
+    assert.deepEqual(request.messages.map(message => message.role), ['system', 'user']);
+    assert.match(request.messages[1].content, /^Balas persis:/);
+    await assert.rejects(() => testOpenRouter({ fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'Tidak bisa' } }] }) }) }), /provider_unexpected_response/);
   } finally {
     if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = previous;

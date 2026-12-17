@@ -79,7 +79,7 @@ export function forgetMemoryForUser(userId) {
   return removed;
 }
 
-async function requestCompletion(messages, fetchImpl, includeTools = true) {
+async function requestCompletion(messages, fetchImpl, includeTools = true, maxTokens = 700) {
   const key = process.env.OPENROUTER_API_KEY;
   recordAiProviderRequest();
   let response;
@@ -95,7 +95,7 @@ async function requestCompletion(messages, fetchImpl, includeTools = true) {
       model,
       messages,
       temperature: 0.4,
-      max_tokens: 700,
+      max_tokens: maxTokens,
       ...(includeTools ? {
         tools: [{ type: 'function', function: {
           name: 'search_community_knowledge',
@@ -120,6 +120,18 @@ async function requestCompletion(messages, fetchImpl, includeTools = true) {
   if (!response.ok) { recordAiProviderFailure(`http_${response.status}`); throw new Error(`OpenRouter HTTP ${response.status}`); }
   recordAiProviderSuccess(data?.usage);
   return data;
+}
+
+export async function testOpenRouter({ fetchImpl = fetch } = {}) {
+  if (!process.env.OPENROUTER_API_KEY) return { configured: false };
+  const startedAt = Date.now();
+  const data = await requestCompletion([
+    { role: 'system', content: 'Ini adalah pemeriksaan koneksi. Jangan gunakan tools atau data komunitas. Balas persis: KUNCI AI OK' },
+    { role: 'user', content: 'Balas persis: KUNCI AI OK' },
+  ], fetchImpl, false, 24);
+  const text = data?.choices?.[0]?.message?.content?.trim() || '';
+  if (text !== 'KUNCI AI OK') throw new Error('provider_unexpected_response');
+  return { configured: true, ok: true, latencyMs: Date.now() - startedAt };
 }
 
 function runReadOnlyKnowledgeTool(toolCall) {

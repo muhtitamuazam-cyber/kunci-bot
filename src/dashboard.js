@@ -15,6 +15,7 @@ import { dashboardRoleChangeAuthorization, validateDashboardRoleBody } from './d
 import { fetchCurrentDashboardStaffMember } from './dashboard-auth.js';
 import { buildDashboardModules } from './dashboard-modules.js';
 import { recordAuditSafely } from './audit-safety.js';
+import { createSlidingWindowRateLimiter } from './rate-limiter.js';
 // HOKAS exposes the web service publicly on its configured web port.  Keep
 // PORT/DASHBOARD_PORT overridable for other providers, but make the default
 // safe for a hosted deployment instead of binding only to loopback.
@@ -40,6 +41,7 @@ let discordClient = null;
 export function setDashboardClient(client) { discordClient = client; }
 const requestWindows = new Map();
 const requestLimit = 120;
+const providerTestLimiter = createSlidingWindowRateLimiter({ limit: 1, windowMs: 5 * 60_000, maxKeys: 5_000 });
 const hasKnowledge = fs.existsSync(path.resolve('data', 'knowledge.json'));
 const policyPages = {
   '/terms-of-service': new URL('../public/terms-of-service.html', import.meta.url),
@@ -80,7 +82,7 @@ function metrics() { const economy = jsonSize('economy.json'); const moderation 
 function page(req) {
   const user = session(req);
   const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join('');
-  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Ringkasan modul server</h2><div id="module-list" aria-live="polite">Memuat modul...</div></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, turnamen, dan scrim guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div><h3>Tindakan moderasi</h3><p>Setiap tindakan memeriksa izin staff, izin bot, dan hierarchy role Discord. Semua tindakan dicatat di audit log.</p><form id="moderation-action"><label for="moderation-type">Tindakan</label><select id="moderation-type" name="action"><option value="timeout">Timeout</option><option value="kick">Kick</option><option value="ban">Ban</option></select><label for="moderation-user">User ID</label><input id="moderation-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="moderation-reason">Alasan</label><input id="moderation-reason" name="reason" maxlength="500" required><label for="moderation-minutes">Durasi timeout (menit; 1–40320)</label><input id="moderation-minutes" name="minutes" type="number" min="1" max="40320" value="10"><button type="submit">Jalankan tindakan</button><output id="moderation-result" aria-live="polite"></output></form></section><section><h2>Role Management</h2><p>Staff yang punya Manage Roles dapat mengatur role yang berada di bawah hierarchy mereka dan bot.</p><form id="dashboard-role-action"><label for="dashboard-role-action-type">Tindakan</label><select id="dashboard-role-action-type" name="action"><option value="add">Tambahkan role</option><option value="remove">Lepas role</option></select><label for="dashboard-role-user">Member ID</label><input id="dashboard-role-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="dashboard-role-id">Role</label><select id="dashboard-role-id" name="roleId"><option value="">Memuat role...</option></select><button type="submit" disabled>Ubah role</button><output id="dashboard-role-result" aria-live="polite"></output></form></section><section><h2>Konfigurasi server</h2><p>Pilih role/kanal dari server. Pilihan kosong menonaktifkan konfigurasi terkait.</p><form id="server-config"><label for="autoRoleId">Auto-role</label><select id="autoRoleId" name="autoRoleId"><option value="">Memuat role…</option></select><label for="verificationRoleId">Verification role</label><select id="verificationRoleId" name="verificationRoleId"><option value="">Memuat role…</option></select><label for="starboardChannelId">Starboard channel</label><select id="starboardChannelId" name="starboardChannelId"><option value="">Memuat kanal…</option></select><label for="welcomeChannelId">Welcome channel</label><select id="welcomeChannelId" name="welcomeChannelId"><option value="">Memuat kanal…</option></select><label for="goodbyeChannelId">Goodbye channel</label><select id="goodbyeChannelId" name="goodbyeChannelId"><option value="">Memuat kanal…</option></select><button type="submit" disabled>Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
+  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Ringkasan modul server</h2><div id="module-list" aria-live="polite">Memuat modul...</div></section><section><h2>AI Center — Uji provider</h2><p>Mengirim prompt uji tetap ke model aktif. Tidak memakai memory percakapan.</p><form id="ai-provider-test"><button type="submit">Uji koneksi AI</button><output id="ai-provider-result" aria-live="polite"></output></form></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, turnamen, dan scrim guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div><h3>Tindakan moderasi</h3><p>Setiap tindakan memeriksa izin staff, izin bot, dan hierarchy role Discord. Semua tindakan dicatat di audit log.</p><form id="moderation-action"><label for="moderation-type">Tindakan</label><select id="moderation-type" name="action"><option value="timeout">Timeout</option><option value="kick">Kick</option><option value="ban">Ban</option></select><label for="moderation-user">User ID</label><input id="moderation-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="moderation-reason">Alasan</label><input id="moderation-reason" name="reason" maxlength="500" required><label for="moderation-minutes">Durasi timeout (menit; 1–40320)</label><input id="moderation-minutes" name="minutes" type="number" min="1" max="40320" value="10"><button type="submit">Jalankan tindakan</button><output id="moderation-result" aria-live="polite"></output></form></section><section><h2>Role Management</h2><p>Staff yang punya Manage Roles dapat mengatur role yang berada di bawah hierarchy mereka dan bot.</p><form id="dashboard-role-action"><label for="dashboard-role-action-type">Tindakan</label><select id="dashboard-role-action-type" name="action"><option value="add">Tambahkan role</option><option value="remove">Lepas role</option></select><label for="dashboard-role-user">Member ID</label><input id="dashboard-role-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="dashboard-role-id">Role</label><select id="dashboard-role-id" name="roleId"><option value="">Memuat role...</option></select><button type="submit" disabled>Ubah role</button><output id="dashboard-role-result" aria-live="polite"></output></form></section><section><h2>Konfigurasi server</h2><p>Pilih role/kanal dari server. Pilihan kosong menonaktifkan konfigurasi terkait.</p><form id="server-config"><label for="autoRoleId">Auto-role</label><select id="autoRoleId" name="autoRoleId"><option value="">Memuat role…</option></select><label for="verificationRoleId">Verification role</label><select id="verificationRoleId" name="verificationRoleId"><option value="">Memuat role…</option></select><label for="starboardChannelId">Starboard channel</label><select id="starboardChannelId" name="starboardChannelId"><option value="">Memuat kanal…</option></select><label for="welcomeChannelId">Welcome channel</label><select id="welcomeChannelId" name="welcomeChannelId"><option value="">Memuat kanal…</option></select><label for="goodbyeChannelId">Goodbye channel</label><select id="goodbyeChannelId" name="goodbyeChannelId"><option value="">Memuat kanal…</option></select><button type="submit" disabled>Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
   const dashboardScript = user ? `<script>
     const statusBox=document.getElementById('runtime-status');
     const moduleList=document.getElementById('module-list');
@@ -92,6 +94,8 @@ function page(req) {
     const moderationResult=document.getElementById('moderation-result');
     const roleForm=document.getElementById('dashboard-role-action');
     const roleResult=document.getElementById('dashboard-role-result');
+    const aiTestForm=document.getElementById('ai-provider-test');
+    const aiTestResult=document.getElementById('ai-provider-result');
     const moderationType=document.getElementById('moderation-type');
     const moderationMinutes=document.getElementById('moderation-minutes');
     moderationType.addEventListener('change',()=>{moderationMinutes.disabled=moderationType.value!=='timeout';});
@@ -188,6 +192,16 @@ function page(req) {
         moderationResult.textContent=result.audited?'Tindakan berhasil dan tercatat di audit log.':'Tindakan berhasil, tetapi pencatatan audit gagal.';moderationForm.reset();moderationMinutes.disabled=moderationType.value!=='timeout';await loadDashboard();
       }catch(error){moderationResult.textContent=error.message;}
     });
+    aiTestForm.addEventListener('submit',async event=>{
+      event.preventDefault();const button=aiTestForm.querySelector('button[type="submit"]');button.disabled=true;aiTestResult.textContent='Menguji provider...';
+      try{
+        const response=await fetch('/api/ai/test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+        const result=await response.json();if(!response.ok)throw new Error(result.error||'Uji provider gagal.');
+        aiTestResult.textContent=result.ok?'Provider merespons · '+result.latencyMs+' ms.':'API key OpenRouter belum dikonfigurasi.';
+        await loadDashboard();
+      }catch(error){aiTestResult.textContent=error.message;}
+      finally{button.disabled=false;}
+    });
     loadDashboard().catch(error=>{statusBox.textContent=error.message;moduleList.textContent=error.message;});
   </script>` : '';
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUNCI BOT Dashboard</title><style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 16px;background:#101218;color:#eee}header,section,article{padding:18px;margin:12px 0;background:#1d2029;border-radius:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}article{margin:0}h1,h2{margin-top:0}code{color:#8ee}a{color:#8cf}form{display:grid;gap:10px;max-width:560px}input,select,button{font:inherit;padding:10px;border-radius:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.module-stats{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr);gap:8px 14px;margin:0}.module-stats dt{color:#aab4c8}.module-stats dd{margin:0;overflow-wrap:anywhere}</style></head><body><header><h1>KUNCI BOT</h1><p>Dashboard terintegrasi +KUNCI+ OFFICIAL</p><p>Application ID: <code>${escapeHtml(applicationId)}</code> · Commands: <code>${commands.length}</code> · AI: <code>${escapeHtml(process.env.OPENROUTER_MODEL || 'openrouter/free')}</code> · Knowledge base: <code>${hasKnowledge ? 'ready' : 'missing'}</code></p>${user ? `Login sebagai <b>${escapeHtml(user.username)}</b> · <a href="/auth/logout">Logout</a>` : oauthConfigured ? '<a href="/auth/discord">Login dengan Discord</a>' : 'OAuth2 belum dikonfigurasi; endpoint privat tetap terkunci.'}</header>${adminPanel}<main>${cards}</main>${dashboardScript}</body></html>`;
@@ -257,6 +271,24 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (url.pathname === '/api/metrics') { if (!await dashboardAccess(req, res)) return; return send(res, 200, metrics()); }
   if (url.pathname === '/api/dashboard') { const access = await dashboardAccess(req, res); if (!access) return; return send(res, 200, dashboardData(req, access.guild)); }
   if (url.pathname === '/api/staff') { if (!await dashboardAccess(req, res)) return; return send(res, 200, staffData(dashboardGuildId)); }
+  if (url.pathname === '/api/ai/test' && req.method === 'POST') {
+    const access = await dashboardAccess(req, res); if (!access) return;
+    const origin = req.headers.origin; const expectedOrigin = expectedRequestOrigin(req);
+    if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
+    const body = await readJson(req);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) return send(res, 400, { error: 'invalid_provider_test' });
+    try { providerTestLimiter.consume(access.user.userId); }
+    catch { return send(res, 429, { error: 'provider_test_rate_limited' }, 'application/json; charset=utf-8', { 'Retry-After': '300' }); }
+    try {
+      const { testOpenRouter } = await import('./ai.js');
+      const result = await testOpenRouter();
+      if (!result.configured) return send(res, 200, { configured: false, ok: false });
+      return send(res, 200, { configured: true, ok: true, latencyMs: result.latencyMs });
+    } catch {
+      console.error('dashboard_ai_test_error provider_test_failed');
+      return send(res, 502, { error: 'provider_test_failed' });
+    }
+  }
   if (url.pathname === '/api/staff/moderation' && req.method === 'POST') {
     const access = await dashboardAccess(req, res); if (!access) return;
     const { user, guild, actor } = access;
