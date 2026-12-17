@@ -17,7 +17,7 @@ import { createStarboardReactionHandler } from '../src/starboard.js';
 import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
 import { buildDashboardModules } from '../src/dashboard-modules.js';
 import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
-import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
+import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
 import { createActivityXpGate } from '../src/activity-xp.js';
@@ -669,6 +669,50 @@ test('ticket channel names are Discord-safe and one owner ticket is reused', () 
   const guild = { channels: { cache: new Map([['ticket', existing]]) } };
   assert.equal(findOpenTicket(guild, '123'), existing);
   assert.equal(findOpenTicket(guild, '456'), null);
+});
+
+test('ticket creation and close outcomes remain accurate when audit persistence fails', async () => {
+  const channel = { id: 'ticket-1', name: 'ticket-member-help' };
+  const events = [];
+  const errors = [];
+  const created = await createTicketChannel({
+    createChannel: async () => channel,
+    sendOpeningMessage: async actual => { assert.equal(actual, channel); events.push('opened'); },
+    rollbackChannel: async () => { events.push('rollback'); },
+    recordAudit: () => { throw new Error('audit storage offline'); },
+    guildId: 'guild', actorId: 'member', logError: event => errors.push(event),
+  });
+  assert.equal(created.ok, true);
+  assert.equal(created.audited, false);
+  assert.deepEqual(events, ['opened']);
+  assert.deepEqual(errors, ['ticket_create_audit_error']);
+
+  const closed = await closeTicketChannel({
+    channel,
+    deleteChannel: async actual => { assert.equal(actual, channel); events.push('deleted'); },
+    recordAudit: () => { throw new Error('audit storage offline'); },
+    guildId: 'guild', actorId: 'staff', subjectId: 'member', logError: event => errors.push(event),
+  });
+  assert.equal(closed.ok, true);
+  assert.equal(closed.audited, false);
+  assert.ok(events.includes('deleted'));
+  assert.ok(errors.includes('ticket_close_audit_error'));
+});
+
+test('ticket creation rolls back a private channel if opening message cannot be sent', async () => {
+  const events = [];
+  const errors = [];
+  const result = await createTicketChannel({
+    createChannel: async () => ({ id: 'ticket-2', name: 'ticket-member-help' }),
+    sendOpeningMessage: async () => { throw Object.assign(new Error('send denied'), { code: 50013 }); },
+    rollbackChannel: async () => { events.push('rolled_back'); },
+    recordAudit: (_guild, type, _actor, _subject, detail) => events.push([type, detail]),
+    guildId: 'guild', actorId: 'member', logError: event => errors.push(event),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.rolledBack, true);
+  assert.deepEqual(events, ['rolled_back', ['ticket_create_failed', 'channel:ticket-2; rollback:true; code:50013']]);
+  assert.deepEqual(errors, []);
 });
 
 test('AI knowledge retrieval returns only relevant community context', () => {

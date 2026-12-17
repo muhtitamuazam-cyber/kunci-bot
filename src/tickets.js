@@ -25,3 +25,35 @@ export function ticketPermissionOverwrites(guildId, ownerId, botId, roles = []) 
   overwrites.push({ id: botId, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'ManageChannels'] });
   return overwrites;
 }
+
+export async function createTicketChannel({ createChannel, sendOpeningMessage, rollbackChannel, recordAudit, guildId, actorId, logError = () => {} }) {
+  const channel = await createChannel();
+  try {
+    await sendOpeningMessage(channel);
+  } catch (error) {
+    let rolledBack = false;
+    try { await rollbackChannel(channel); rolledBack = true; }
+    catch (rollbackError) { logError('ticket_rollback_error', rollbackError); }
+    try { recordAudit(guildId, 'ticket_create_failed', actorId, actorId, `channel:${channel.id}; rollback:${rolledBack}; code:${String(error?.code ?? 'unknown').slice(0, 40)}`); }
+    catch (auditError) { logError('ticket_create_failure_audit_error', auditError); }
+    return { ok: false, reason: 'opening_message_failed', channel, rolledBack };
+  }
+
+  let audited = true;
+  try { recordAudit(guildId, 'ticket_create', actorId, actorId, channel.name); }
+  catch (error) { audited = false; logError('ticket_create_audit_error', error); }
+  return { ok: true, channel, audited };
+}
+
+export async function closeTicketChannel({ channel, deleteChannel, recordAudit, guildId, actorId, subjectId, logError = () => {} }) {
+  try { await deleteChannel(channel); }
+  catch (error) {
+    try { recordAudit(guildId, 'ticket_close_failed', actorId, subjectId, `code:${String(error?.code ?? 'unknown').slice(0, 40)}`); }
+    catch (auditError) { logError('ticket_close_failure_audit_error', auditError); }
+    return { ok: false, reason: 'delete_failed' };
+  }
+  let audited = true;
+  try { recordAudit(guildId, 'ticket_close', actorId, subjectId, channel.name); }
+  catch (error) { audited = false; logError('ticket_close_audit_error', error); }
+  return { ok: true, audited };
+}

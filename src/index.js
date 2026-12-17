@@ -17,7 +17,7 @@ import { findCommonsGif, findGifSnapGif } from './media.js';
 import { closeDatabase, initDatabase, markDatabaseError } from './database.js';
 import { closeJsonPersistence, flushJsonPersistence, initJsonPersistence, initPostgresJsonPersistence } from './json-persistence.js';
 import { setDashboardClient } from './dashboard.js';
-import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from './tickets.js';
+import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from './tickets.js';
 import { filterEmojiCategory } from './emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 import { createActivityXpGate } from './activity-xp.js';
@@ -825,8 +825,17 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({ content: '🔒 Ticket akan dihapus dalam 5 detik.' });
         const channel = interaction.channel; const guildId = interaction.guildId; const actorId = interaction.user.id;
         setTimeout(async () => {
-          try { await channel.delete('Ticket closed'); writeAudit(guildId, 'ticket_close', actorId, interaction.user.id, channel.name); }
-          catch (error) { closingTicketIds.delete(channel.id); writeAudit(guildId, 'ticket_close_failed', actorId, interaction.user.id, `code:${String(error?.code ?? 'unknown').slice(0, 40)}`); }
+          const result = await closeTicketChannel({
+            channel,
+            deleteChannel: target => target.delete('Ticket closed'),
+            recordAudit: writeAudit,
+            guildId,
+            actorId,
+            subjectId: interaction.user.id,
+            logError: (event, error) => console.error(event, error?.message ?? 'unknown'),
+          });
+          if (!result.ok) await channel.send('Ticket belum berhasil ditutup karena Discord menolak penghapusan. Coba lagi atau hubungi staff.').catch(() => {});
+          closingTicketIds.delete(channel.id);
         }, 5000);
         return;
       }
@@ -838,14 +847,20 @@ client.on(Events.InteractionCreate, async interaction => {
       creatingTicketOwners.add(creationKey);
       try {
         const name = ticketChannelName(interaction.user.username, interaction.options.getString('subject', true));
-        const channel = await interaction.guild.channels.create({ name, type: 0, topic: `owner:${interaction.user.id}`, permissionOverwrites: ticketPermissionOverwrites(interaction.guildId, interaction.user.id, interaction.guild.members.me.id, interaction.guild.roles.cache.values()) });
-        try { await channel.send({ content: `Halo ${interaction.user}, staff akan membantu. Gunakan /ticket close setelah selesai.`, allowedMentions: { users: [interaction.user.id] } }); }
-        catch (error) {
-          await channel.delete('Ticket setup failed').catch(() => {});
-          writeAudit(interaction.guildId, 'ticket_create_failed', interaction.user.id, interaction.user.id, `channel:${channel.id}; code:${String(error?.code ?? 'unknown').slice(0, 40)}`);
-          await interaction.reply({ content: 'Ticket gagal disiapkan karena bot tidak dapat mengirim pesan pembuka. Coba lagi nanti.', ephemeral: true }); return;
+        const result = await createTicketChannel({
+          createChannel: () => interaction.guild.channels.create({ name, type: 0, topic: `owner:${interaction.user.id}`, permissionOverwrites: ticketPermissionOverwrites(interaction.guildId, interaction.user.id, interaction.guild.members.me.id, interaction.guild.roles.cache.values()) }),
+          sendOpeningMessage: channel => channel.send({ content: `Halo <@${interaction.user.id}>, staff akan membantu. Gunakan /ticket close setelah selesai.`, allowedMentions: { users: [interaction.user.id] } }),
+          rollbackChannel: channel => channel.delete('Ticket setup failed'),
+          recordAudit: writeAudit,
+          guildId: interaction.guildId,
+          actorId: interaction.user.id,
+          logError: (event, error) => console.error(event, error?.message ?? 'unknown'),
+        });
+        if (!result.ok) {
+          const detail = result.rolledBack ? 'Kanal ticket dibersihkan otomatis.' : 'Kanal private mungkin masih ada; hubungi staff untuk menghapusnya.';
+          await interaction.reply({ content: `Ticket gagal disiapkan karena bot tidak dapat mengirim pesan pembuka. ${detail}`, ephemeral: true }); return;
         }
-        writeAudit(interaction.guildId, 'ticket_create', interaction.user.id, interaction.user.id, channel.name); await interaction.reply({ content: `✅ Ticket dibuat: ${channel}`, ephemeral: true }); return;
+        await interaction.reply({ content: `✅ Ticket dibuat: ${result.channel}`, ephemeral: true }); return;
       } finally { creatingTicketOwners.delete(creationKey); }
     }
     if (interaction.commandName === 'remind') {
