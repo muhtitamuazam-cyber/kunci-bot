@@ -12,6 +12,8 @@ services:
         value: production
       - key: REGISTER_COMMANDS_ON_START
         value: "true"
+      - key: ENABLE_MESSAGE_CONTENT_INTENT
+        value: "true"
       - key: OPENROUTER_MODEL
         value: openrouter/free
       - key: DISCORD_TOKEN
