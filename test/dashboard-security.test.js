@@ -77,7 +77,7 @@ test('dashboard analytics endpoints remain private when OAuth is unconfigured', 
       };
       child.stdout.on('data', check); child.stderr.on('data', check); child.on('exit', check);
     });
-    for (const endpoint of ['/api/metrics', '/api/dashboard', '/api/config', '/api/staff']) {
+    for (const endpoint of ['/api/metrics', '/api/dashboard', '/api/config', '/api/config/options', '/api/staff']) {
       const response = await fetch(`http://127.0.0.1:${port}${endpoint}`);
       assert.equal(response.status, 401, `${endpoint} must require authentication`);
       assert.deepEqual(await response.json(), { error: 'authentication_required' });
