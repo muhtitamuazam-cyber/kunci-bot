@@ -7,10 +7,10 @@ Starter project untuk **Application KUNCI BOT existing** (`1545636382318272552`)
 1. Salin `.env.example` menjadi `.env`.
 2. Gunakan token bot existing di `DISCORD_TOKEN` dalam `.env` lokal. Jangan reset atau mengganti token existing sebagai bagian dari setup ini.
 3. Jalankan `npm install`.
-4. Isi `DISCORD_GUILD_ID` untuk testing cepat, lalu jalankan `npm run register` di development.
+4. Untuk testing slash command pada server development, set `NODE_ENV=development` dan isi `DISCORD_GUILD_ID`, lalu jalankan `npm run register`.
 5. Jalankan `npm start`.
 
-Di production, bot mendaftarkan command global dan menghapus scope guild stale pada `DISCORD_GUILD_ID` agar member tidak melihat command duplikat. Untuk testing lokal, `npm run register` tetap dapat mendaftarkan command ke global dan guild sekaligus. Command global dapat memerlukan waktu propagasi Discord.
+Di production, bot mendaftarkan command global dan menghapus scope guild stale pada `DISCORD_GUILD_ID` agar member tidak melihat command duplikat. Skrip `npm run register` mengikuti aturan yang sama: hanya `NODE_ENV=development` yang mendaftarkan command ke global dan guild sekaligus; mode default membersihkan scope guild. Command global dapat memerlukan waktu propagasi Discord.
 
 Pengumuman ulang tahun memakai zona waktu `Asia/Jakarta` secara default; set `BOT_TIMEZONE` ke zona waktu IANA lain jika server memakai zona berbeda.
 
@@ -30,7 +30,7 @@ Untuk mengaktifkan dashboard OAuth2, isi seluruh variabel berikut di HOKAS: `DIS
 
 ## Status verifikasi
 
-Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 63 slash commands, OpenRouter free routing, dan PostgreSQL untuk snapshots fitur. Production restore telah diverifikasi lewat restart. Discord Developer Portal mengonfirmasi Discovery aktif (“You're already in”); listing dapat memerlukan hingga 24 jam untuk muncul di permukaan publik. Kebijakan KUNCI BOT tersedia pada `/terms-of-service` dan `/privacy-policy` di service; teks listing ada di [DISCOVERY_LISTING_DRAFT.md](DISCOVERY_LISTING_DRAFT.md). Penerimaan manual seluruh fitur Discord, knowledge approval MGL/AMK+69, dashboard staf penuh, dan backup level hosting masih belum selesai. Preview Discovery masih menampilkan deskripsi lama untuk `/ask` dan metadata akses Presence yang belum mencerminkan pengaturan runtime terkini.
+Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 64 slash commands, OpenRouter free routing, dan PostgreSQL untuk snapshots fitur. Per 17 Desember 2026, `/api/status` melaporkan build `c78baf3`, bot siap, dan PostgreSQL tersambung; API `/api/commands` memuat satu `/ask`, dan autocomplete klien Discord telah diverifikasi menampilkan satu entri `/ask`. Sinkronisasi snapshot startup terakhir melaporkan 3 upload dan 0 restore; ini perlu dibandingkan dengan payload database sebelum klaim pemulihan produksi penuh. HOKAS +24 jam berhasil diperpanjang melalui verifikasi pengguna; halaman sekarang menunjukkan sekitar 36 jam sebelum server berhenti, dan opsi +24 jam cooldown 6 jam. Kelanjutan layanan gratis jangka panjang tetap memerlukan verifikasi berkala. Discovery telah diaktifkan di Developer Portal, tetapi propagasi direktori publik dan penerimaan manual seluruh fitur Discord masih perlu diverifikasi. Knowledge approval MGL/AMK+69, dashboard staf penuh, serta backup level hosting juga belum selesai.
 
 ## Backup dan recovery JSON
 
