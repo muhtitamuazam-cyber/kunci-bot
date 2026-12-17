@@ -17,7 +17,7 @@ import { createStarboardReactionHandler } from '../src/starboard.js';
 import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
 import { buildDashboardModules } from '../src/dashboard-modules.js';
 import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
-import { recordAuditSafely, tryWriteAudit } from '../src/audit-safety.js';
+import { auditNotice, recordAuditSafely, tryWriteAudit } from '../src/audit-safety.js';
 import { deliverEventReminder } from '../src/event-reminders.js';
 import { setupGiveaway } from '../src/giveaway-setup.js';
 import { deliverGiveawayEnd } from '../src/giveaway-delivery.js';
@@ -157,6 +157,12 @@ test('best-effort audit reports persistence failure without throwing into comple
   assert.deepEqual(errors, ['audit unavailable']);
   assert.equal(tryWriteAudit(() => { throw new Error('sync audit unavailable'); }, args, error => errors.push(error.message)), false);
   assert.equal(errors.at(-1), 'sync audit unavailable');
+});
+
+test('audit warning text distinguishes a completed action from a failed audit write', () => {
+  assert.equal(auditNotice(true), '');
+  assert.match(auditNotice(false), /Tindakan berhasil/);
+  assert.match(auditNotice(false), /audit log tidak tersimpan/);
 });
 
 test('invite counts persist by guild and inviter', () => {

@@ -31,7 +31,7 @@ import { deliverEventReminder } from './event-reminders.js';
 import { setupGiveaway } from './giveaway-setup.js';
 import { deliverGiveawayEnd } from './giveaway-delivery.js';
 import { createCooldownGate, createWindowCounter } from './moderation-state.js';
-import { tryWriteAudit } from './audit-safety.js';
+import { auditNotice, tryWriteAudit } from './audit-safety.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -377,15 +377,15 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'forgetme') { forgetMemoryForUser(interaction.user.id); await interaction.reply({ content: '✅ Semua memory AI kamu di server mana pun sudah dihapus.', ephemeral: true }); return; }
     if (interaction.commandName === 'verification') {
       const sub = interaction.options.getSubcommand();
-      if (sub === 'set') { const role = interaction.options.getRole('role', true); if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot perlu Manage Roles dan role verifikasi harus berada di bawah role tertinggi bot.', ephemeral: true }); return; } setVerificationRole(interaction.guildId, role.id); writeAudit(interaction.guildId, 'verification_role_set', interaction.user.id, role.id, role.name); await interaction.reply('✅ Role verifikasi disimpan. Member dapat memakai `/verify`.'); }
-      else if (sub === 'disable') { clearVerificationRole(interaction.guildId); writeAudit(interaction.guildId, 'verification_disabled', interaction.user.id, null); await interaction.reply('✅ Sistem verifikasi dimatikan.'); }
+      if (sub === 'set') { const role = interaction.options.getRole('role', true); if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot perlu Manage Roles dan role verifikasi harus berada di bawah role tertinggi bot.', ephemeral: true }); return; } setVerificationRole(interaction.guildId, role.id); const audited = writeAuditSafely(interaction.guildId, 'verification_role_set', interaction.user.id, role.id, role.name); await interaction.reply(`✅ Role verifikasi disimpan. Member dapat memakai \/verify.${auditNotice(audited)}`); }
+      else if (sub === 'disable') { clearVerificationRole(interaction.guildId); const audited = writeAuditSafely(interaction.guildId, 'verification_disabled', interaction.user.id, null); await interaction.reply(`✅ Sistem verifikasi dimatikan.${auditNotice(audited)}`); }
       else { const roleId = getVerificationRole(interaction.guildId); await interaction.reply(roleId ? `Role verifikasi: <@&${roleId}>` : 'Role verifikasi belum diatur.'); }
       return;
     }
     if (interaction.commandName === 'starboard') {
       const sub = interaction.options.getSubcommand();
-      if (sub === 'set') { const channel = interaction.options.getChannel('channel', true); if (!channelWritableByBot(interaction.guild, channel)) { await interaction.reply({ content: 'Bot perlu akses View Channel dan Send Messages pada kanal starboard.', ephemeral: true }); return; } setStarboardChannel(interaction.guildId, channel.id); writeAudit(interaction.guildId, 'starboard_channel_set', interaction.user.id, channel.id, channel.name); await interaction.reply('✅ Starboard disimpan. Pesan dengan 5 ⭐ akan diposting di kanal tersebut.'); }
-      else if (sub === 'disable') { clearStarboardChannel(interaction.guildId); writeAudit(interaction.guildId, 'starboard_disabled', interaction.user.id, null); await interaction.reply('✅ Starboard dimatikan.'); }
+      if (sub === 'set') { const channel = interaction.options.getChannel('channel', true); if (!channelWritableByBot(interaction.guild, channel)) { await interaction.reply({ content: 'Bot perlu akses View Channel dan Send Messages pada kanal starboard.', ephemeral: true }); return; } setStarboardChannel(interaction.guildId, channel.id); const audited = writeAuditSafely(interaction.guildId, 'starboard_channel_set', interaction.user.id, channel.id, channel.name); await interaction.reply(`✅ Starboard disimpan. Pesan dengan 5 ⭐ akan diposting di kanal tersebut.${auditNotice(audited)}`); }
+      else if (sub === 'disable') { clearStarboardChannel(interaction.guildId); const audited = writeAuditSafely(interaction.guildId, 'starboard_disabled', interaction.user.id, null); await interaction.reply(`✅ Starboard dimatikan.${auditNotice(audited)}`); }
       else { const channelId = getStarboardChannel(interaction.guildId); await interaction.reply(channelId ? `Kanal starboard: <#${channelId}>` : 'Starboard belum diatur.'); }
       return;
     }
@@ -393,7 +393,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const roleId = getVerificationRole(interaction.guildId); const role = roleId ? interaction.guild.roles.cache.get(roleId) : null;
       if (!role) { await interaction.reply({ content: 'Sistem verifikasi belum dikonfigurasi staff.', ephemeral: true }); return; }
       if (!interaction.guild.members.me.permissions.has('ManageRoles') || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Bot tidak memiliki izin atau posisi role verifikasi terlalu tinggi.', ephemeral: true }); return; }
-      await interaction.member.roles.add(role, 'Member self-verification'); writeAudit(interaction.guildId, 'verification_completed', interaction.user.id, interaction.user.id, `role:${role.id}`); await interaction.reply({ content: `✅ Kamu berhasil diverifikasi dengan role ${role}.`, ephemeral: true });
+      await interaction.member.roles.add(role, 'Member self-verification'); const audited = writeAuditSafely(interaction.guildId, 'verification_completed', interaction.user.id, interaction.user.id, `role:${role.id}`); await interaction.reply({ content: `✅ Kamu berhasil diverifikasi dengan role ${role}.${auditNotice(audited)}`, ephemeral: true });
       return;
     }
     if (interaction.commandName === 'serverinfo') {
@@ -580,16 +580,19 @@ client.on(Events.InteractionCreate, async interaction => {
       const target = interaction.options.getMember('member', true); const role = interaction.options.getRole('role', true); const action = interaction.options.getSubcommand();
       if (!canActOnMember(interaction, target) || !canManageRole(interaction, role)) { await interaction.reply({ content: 'Hierarki role Discord tidak mengizinkan tindakan ini.', ephemeral: true }); return; }
       if (action === 'add') await target.roles.add(role, `Requested by ${interaction.user.tag}`); else await target.roles.remove(role, `Requested by ${interaction.user.tag}`);
-      writeAudit(interaction.guildId, `role_${action}`, interaction.user.id, target.id, role.name);
-      await interaction.reply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.`);
+      const audited = writeAuditSafely(interaction.guildId, `role_${action}`, interaction.user.id, target.id, role.name);
+      await interaction.reply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.${auditNotice(audited)}`);
       return;
     }
     if (interaction.commandName === 'selfrole') {
       const role = interaction.options.getRole('role', true); const member = interaction.member;
       if (!isSelfRole(role)) { await interaction.reply({ content: 'Role self-service harus diberi nama dengan awalan `self-` atau `self:`.', ephemeral: true }); return; }
       if (!canManageRole(interaction, role)) { await interaction.reply({ content: 'Role tidak bisa dikelola berdasarkan hierarki Discord.', ephemeral: true }); return; }
-      if (member.roles.cache.has(role.id)) { await member.roles.remove(role, 'Self-role removal'); await interaction.reply({ content: `✅ Role **${role.name}** dihapus.`, ephemeral: true }); }
-      else { await member.roles.add(role, 'Self-role assignment'); await interaction.reply({ content: `✅ Role **${role.name}** ditambahkan.`, ephemeral: true }); }
+      const removing = member.roles.cache.has(role.id);
+      if (removing) await member.roles.remove(role, 'Self-role removal');
+      else await member.roles.add(role, 'Self-role assignment');
+      const audited = writeAuditSafely(interaction.guildId, removing ? 'selfrole_remove' : 'selfrole_add', interaction.user.id, role.id, role.name);
+      await interaction.reply({ content: `✅ Role **${role.name}** ${removing ? 'dihapus' : 'ditambahkan'}.${auditNotice(audited)}`, ephemeral: true });
       return;
     }
     if (interaction.commandName === 'rolepanel') {
@@ -600,7 +603,8 @@ client.on(Events.InteractionCreate, async interaction => {
       try {
         const components = [createSelfRolePanelRow(interaction.guildId, roles)];
         await interaction.reply({ content: 'Pilih role komunitas yang kamu inginkan. Tekan tombol pada role yang sudah dimiliki untuk melepasnya.', components, allowedMentions: { parse: [] } });
-        writeAudit(interaction.guildId, 'selfrole_panel_create', interaction.user.id, null, roles.map(role => role.id).join(','));
+        const audited = writeAuditSafely(interaction.guildId, 'selfrole_panel_create', interaction.user.id, null, roles.map(role => role.id).join(','));
+        if (!audited) await interaction.editReply({ content: `Panel role berhasil dibuat.${auditNotice(false)}` });
       } catch (error) {
         await interaction.reply({ content: 'Panel role tidak dapat dibuat. Periksa role yang dipilih.', ephemeral: true }).catch(() => {});
       }
@@ -608,10 +612,10 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'autorole') {
       const sub = interaction.options.getSubcommand();
-      if (sub === 'disable') { clearAutoRole(interaction.guildId); writeAudit(interaction.guildId, 'autorole_disabled', interaction.user.id, null); await interaction.reply({ content: '✅ Auto-role dimatikan.', ephemeral: true }); return; }
+      if (sub === 'disable') { clearAutoRole(interaction.guildId); const audited = writeAuditSafely(interaction.guildId, 'autorole_disabled', interaction.user.id, null); await interaction.reply({ content: `✅ Auto-role dimatikan.${auditNotice(audited)}`, ephemeral: true }); return; }
       if (sub === 'status') { const id = getAutoRole(interaction.guildId); await interaction.reply({ content: id ? `Auto-role aktif: <@&${id}>` : 'Auto-role belum diatur.', ephemeral: true }); return; }
       const role = interaction.options.getRole('role', true); if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot perlu Manage Roles dan role auto-role harus berada di bawah role tertinggi bot.', ephemeral: true }); return; }
-      setAutoRole(interaction.guildId, role.id); writeAudit(interaction.guildId, 'autorole_set', interaction.user.id, role.id, role.name); await interaction.reply({ content: `✅ Auto-role diatur ke **${role.name}**.`, ephemeral: true }); return;
+      setAutoRole(interaction.guildId, role.id); const audited = writeAuditSafely(interaction.guildId, 'autorole_set', interaction.user.id, role.id, role.name); await interaction.reply({ content: `✅ Auto-role diatur ke **${role.name}**.${auditNotice(audited)}`, ephemeral: true }); return;
     }
     if (interaction.commandName === 'levelrole') {
       const sub = interaction.options.getSubcommand();
@@ -623,8 +627,8 @@ client.on(Events.InteractionCreate, async interaction => {
       const level = interaction.options.getInteger('level', true);
       if (sub === 'remove') {
         clearLevelReward(interaction.guildId, level);
-        writeAudit(interaction.guildId, 'level_reward_remove', interaction.user.id, null, `level:${level}`);
-        await interaction.reply({ content: `Reward level ${level} dihapus dari konfigurasi. Role yang sudah dimiliki member tidak dihapus otomatis.`, ephemeral: true });
+        const audited = writeAuditSafely(interaction.guildId, 'level_reward_remove', interaction.user.id, null, `level:${level}`);
+        await interaction.reply({ content: `Reward level ${level} dihapus dari konfigurasi. Role yang sudah dimiliki member tidak dihapus otomatis.${auditNotice(audited)}`, ephemeral: true });
         return;
       }
       const role = interaction.options.getRole('role', true);
@@ -633,8 +637,8 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
       setLevelReward(interaction.guildId, level, role.id);
-      writeAudit(interaction.guildId, 'level_reward_set', interaction.user.id, role.id, `level:${level} role:${role.name}`);
-      await interaction.reply({ content: `✅ Role **${role.name}** akan diberikan mulai level ${level}. Role reward level lebih rendah yang dikonfigurasi akan diganti.`, ephemeral: true });
+      const audited = writeAuditSafely(interaction.guildId, 'level_reward_set', interaction.user.id, role.id, `level:${level} role:${role.name}`);
+      await interaction.reply({ content: `✅ Role **${role.name}** akan diberikan mulai level ${level}. Role reward level lebih rendah yang dikonfigurasi akan diganti.${auditNotice(audited)}`, ephemeral: true });
       return;
     }
     if (interaction.commandName === 'lfg') {
@@ -733,16 +737,16 @@ client.on(Events.InteractionCreate, async interaction => {
       if (interaction.commandName === 'timeout') await target.timeout(interaction.options.getInteger('minutes', true) * 60_000, reason);
       if (interaction.commandName === 'kick') await target.kick(reason);
       if (interaction.commandName === 'ban') await target.ban({ reason });
-      writeAudit(interaction.guildId, interaction.commandName, interaction.user.id, target.id, reason);
-      await interaction.reply(`✅ ${target.user.tag} berhasil diproses: **${interaction.commandName}**.`);
+      const audited = writeAuditSafely(interaction.guildId, interaction.commandName, interaction.user.id, target.id, reason);
+      await interaction.reply(`✅ ${target.user.tag} berhasil diproses: **${interaction.commandName}**.${auditNotice(audited)}`);
       return;
     }
     if (interaction.commandName === 'warn') {
       const member = interaction.options.getMember('member');
       if (!canActOnMember(interaction, member)) { await interaction.reply({ content: 'Hierarki role Discord tidak mengizinkan peringatan untuk member ini.', ephemeral: true }); return; }
       const reason = interaction.options.getString('reason', true); const warnings = addWarning(interaction.guildId, member.id, interaction.user.id, reason);
-      writeAudit(interaction.guildId, 'warn', interaction.user.id, member.id, reason);
-      await interaction.reply(`⚠️ ${member} mendapat peringatan. Total: **${warnings.length}**.`);
+      const audited = writeAuditSafely(interaction.guildId, 'warn', interaction.user.id, member.id, reason);
+      await interaction.reply(`⚠️ ${member} mendapat peringatan. Total: **${warnings.length}**.${auditNotice(audited)}`);
       return;
     }
     if (interaction.commandName === 'warnings') {
@@ -782,8 +786,8 @@ client.on(Events.InteractionCreate, async interaction => {
       if (interaction.options.getSubcommand() === 'resolve') {
         const result = resolveReport(interaction.guildId, interaction.options.getString('id', true), interaction.user.id, interaction.options.getString('note') || '');
         if (!result.ok) { await interaction.reply({ content: result.reason === 'not_found' ? 'ID laporan tidak ditemukan.' : 'Laporan ini sudah diselesaikan.', ephemeral: true }); return; }
-        writeAudit(interaction.guildId, 'report_resolved', interaction.user.id, result.row.subjectId, `report:${result.row.id}`);
-        await interaction.reply({ content: `✅ Laporan #${result.row.id} ditandai selesai.`, ephemeral: true }); return;
+        const audited = writeAuditSafely(interaction.guildId, 'report_resolved', interaction.user.id, result.row.subjectId, `report:${result.row.id}`);
+        await interaction.reply({ content: `✅ Laporan #${result.row.id} ditandai selesai.${auditNotice(audited)}`, ephemeral: true }); return;
       }
       const rows = reports(interaction.guildId).filter(row => row.status === 'open').slice(-20);
       await interaction.reply({ content: rows.length ? rows.map(row => `#${row.id}: <@${row.subjectId}> — ${row.reason} (oleh <@${row.reporterId}>)`).join('\n') : 'Tidak ada laporan terbuka.', ephemeral: true, allowedMentions: { parse: [] } });

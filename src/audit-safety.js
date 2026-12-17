@@ -18,3 +18,7 @@ export function tryWriteAudit(writeAudit, args, logError = () => {}) {
     return false;
   }
 }
+
+export function auditNotice(audited) {
+  return audited ? '' : '\n⚠️ Tindakan berhasil, tetapi audit log tidak tersimpan.';
+}
