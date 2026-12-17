@@ -98,4 +98,48 @@ sebagai `+KUNCI+FREEMASON`. Semua hasil di bawah adalah pengamatan langsung, buk
 - Konten MGL/AMK+69 belum ada di knowledge base (butuh data resmi dari pemilik).
 - Kesamaan payload PostgreSQL dengan file produksi, restore produksi, backup tingkat
   penyedia (HOKAS premium), dan uptime jangka panjang belum terbukti.
-- Commit dokumentasi `6292fbe` masih lokal (ahead 1), belum di-push ke GitHub.
+- Commit dokumentasi `6292fbe` dan `bcfc5bc` sudah di-push bersama perbaikan `339c058`; live sekarang build `339c058`.
+
+## Tindak lanjut build `339c058` (perbaikan crash PostgreSQL)
+
+- Akar masalah 502 berulang: `pg.Pool` tanpa listener `'error'` → event error koneksi idle menjadi uncaught exception dan proses mati. Diperbaiki di `src/database.js`, `src/json-persistence.js`, `src/index.js`, dengan 2 tes regresi baru (`test/database-resilience.test.js`). Suite lokal: **108/108 lulus**.
+- Deploy `339c058` lewat panel HOKAS (push GitHub + Pull now) sukses; smoke pascadeploy: `/healthz` ok, `buildSha=339c058`, `botReady=true`, 67 command global, DB connected, `jsonPersistence` connected.
+- Saat koneksi PostgreSQL kembali timeout sekitar 22:47 WIB (`jsonPersistence.connected=false`, `lastError=Connection terminated due to connection timeout`), proses **tidak mati**: penghitung `aiUsage` tetap sama sejak start dan status pulih sendiri menjadi `connected=true` dengan 7 snapshot tanpa restart. Ini membuktikan perbaikan crash bekerja.
+
+### Hasil live tambahan di build `339c058`
+
+| Command / aksi | Hasil live |
+|---|---|
+| `/explain topic:fotosintesis` | Jawaban lengkap bahasa Indonesia |
+| `/explain topic:gravitasi` | Jawaban lengkap; `aiUsage` mencatat sukses |
+| `/translate text:... language:English` | "Terjemahan: Good morning, hope you're having a nice day." |
+| `/summarize text:...` | Sempat gagal `invalid_response` dari OpenRouter; bot membalas "AI sedang tidak tersedia. Coba lagi nanti." dengan benar |
+| `/forgetme` | "Semua riwayat AI kamu di server mana pun sudah dihapus." |
+| `/memory disable` lalu `/memory enable` | Dimatikan + riwayat dihapus, lalu diaktifkan kembali |
+| `/birthday set 12-25` | "Ulang tahun kamu disimpan: 12-25." (dipilih manual entri KUNCI BOT di picker karena Carl-bot juga punya `/birthday`) |
+| `/birthday list` (KUNCI BOT) | "@K+Mimin`HD — 12-25" |
+| `/remind minutes:1 message:Tes pengingat dari KUNCI BOT` | Pengingat disetel; setelah ±1 menit DM KUNCI BOT terkirim (terlihat "KUNCI BOT, 1 unread message") dan `/remind` berikutnya menunjukkan tidak ada pengingat aktif |
+| `/lfg create game:Mobile Legends details:Mabar santai 5 menit` | LFG dibuat (ID `1797521974264`) |
+| `/lfg join` → `/lfg leave` → `/lfg close` | "Minat kamu dicatat...", "Minat kamu sudah dibatalkan.", "Posting LFG kamu ditutup." |
+| `/squad create name:Tim Uji game:Mobile Legends` | Squad dibuat, kapasitas 5, ID `1797522025147-cbw5u8` |
+| `/squad leave` (owner) lalu `/squad join` | Leave owner menutup squad; join ditolak "Squad sudah ditutup." |
+| `/scrim create name:Scrim Uji game:Mobile Legends time:2026-12-18T12:00:00Z` | Scrim dibuat (ID `1797522068780`) |
+| `/scrim register` → `/scrim close` | Terdaftar (1/10) lalu ditutup |
+| `/event create name:Event Uji time:2026-12-18T13:00:00Z` | Event tersimpan dan tampil di `/event list`; balasan interaksi sempat `Unknown interaction` karena latensi jaringan |
+| `/tournament create name:Turnamen Uji game:Mobile Legends time:2026-12-18T14:00:00Z` | Turnamen dibuat (ID `1797522179686`) |
+| `/tournament register 1797522179686` | "Kamu terdaftar di Turnamen Uji." |
+| `/randomteam members:... size:2` | Terbagi menjadi Tim 1 dan Tim 2 |
+| `/ticket create subject:Tes tiket otomatis` | Channel privat `ticket-marvel01664-tes-tiket-otomatis` dibuat + pesan pembuka terkirim; balasan ephemeral create sempat timeout |
+| `/ticket close` di channel ticket | "Ticket akan dihapus dalam 5 detik." Channel terhapus dan Discord mengalihkan ke channel lain |
+| `/report member:@self reason:Tes laporan otomatis dari owner` | Laporan #1797522397334 diteruskan ke staff |
+| `/reports list` | Menampilkan laporan #1797522397334 |
+| `/reports resolve id:1797522397334` | Laporan selesai (daftar laporan terbuka berikutnya kosong); balasan sempat timeout saat DB timeout |
+| `/warnings member:@self` | "@K+Mimin`HD belum memiliki peringatan." |
+| Dashboard OAuth ulang | Login `+KUNCI+FREEMASON` sukses; `/api/dashboard` 200; halaman `/dashboard` menampilkan build `339c058`, 67 command, 11 modul |
+| Developer Portal | Presence Intent, Server Members Intent, Message Content Intent tercentang; Discovery Settings Summary/Expanded Description memuat `/ask` terbaru |
+
+### Catatan stabilitas
+
+- Timeout balasan `/event create`, `/ticket create`, dan `/reports resolve` terjadi saat koneksi PostgreSQL dari HOKAS timeout; operasi intinya tetap selesai. Ini keterbatasan latensi host free tier, bukan crash (proses tetap hidup).
+- `jsonPersistence` saat akhir verifikasi: `connected=true`, `backend=postgresql`, `snapshots=7`.
+- `aiUsage`: 4 request, 3 sukses, 1 gagal (`invalid_response`).

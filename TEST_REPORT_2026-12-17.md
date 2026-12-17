@@ -46,3 +46,16 @@ Sesudah push `93012f6`, startup sempat menampilkan `botReady=false`/DB belum ter
 - Persetujuan komunitas terhadap fakta MGL/AMK+69 dan tampilan akhir Discovery/command picker pada klien Discord.
 
 Tes unit, health check, dan smoke tidak membuktikan acceptance seluruh fitur. Status master task **belum selesai**.
+
+---
+
+## Addendum 22:50 WIB (15:50 UTC) — build `339c058`
+
+- **Perbaikan crash DB**: `pg.Pool` diberi listener `'error'` (`attachPoolErrorHandler`), `markDatabaseConnected()` dipanggil saat snapshot PostgreSQL sukses, listener error client Discord + `uncaughtException`, dan 2 tes regresi di `test/database-resilience.test.js`.
+- **Suite lokal**: `node --test test/*.test.js` → **108/108 lulus**.
+- **Deploy**: commit `339c058` di-push ke `origin/codex/kunci-bot-upgrade-20261216` dan di-pull lewat panel HOKAS. Live: `/healthz` ok, `buildSha=339c058`, `botReady=true`, 67 command (67 global/0 guild), `intents.messageContent=true`, DB connected, `jsonPersistence.backend=postgresql`, 7 snapshot.
+- **Verifikasi perbaikan**: ketika PostgreSQL timeout lagi sekitar 22:47 WIB (`jsonPersistence.connected=false`), proses tetap hidup (penghitung `aiUsage` tetap 4 sejak start) dan pulih ke `connected=true` tanpa restart.
+- **Acceptance live baru** (rincian di `LIVE_ACCEPTANCE_2026-12-17.md`): `/explain`, `/translate`, `/summarize` (fallback saat `invalid_response`), `/forgetme`, `/memory disable|enable`, `/birthday set|list` (KUNCI BOT), `/remind` + DM aktual, `/lfg create|join|leave|close`, `/squad create|leave|join`, `/scrim create|register|close`, `/event create|list`, `/tournament create|register`, `/randomteam`, `/ticket create|close`, `/report`, `/reports list|resolve`, `/warnings`, `/giveaway` end-to-end (sudah tercatat sebelumnya), dashboard OAuth ulang (`/api/dashboard` 200, build `339c058`), Developer Portal (Message Content Intent tercentang; Discovery Settings memuat `/ask` terbaru).
+- **Timeout interaksi non-fatal**: `/event create`, `/ticket create`, `/reports resolve` sempat dibalas `Unknown interaction` saat jaringan/DB HOKAS timeout, tetapi operasinya tetap tersimpan (event ada di `/event list`; channel ticket dibuat dan bisa ditutup; laporan ter-resolve dan hilang dari daftar terbuka).
+- **Tes live yang belum dilakukan**: `/rolepanel`/`/selfrole` (tidak ada role `self-`), `/addemoji`, `/role add|remove`, moderasi destruktif (`warn/timeout/kick/ban`) ke member asli, `/buy`/`/use`/`/transfer`, pemicu starboard 5 reaksi, pengingat event H-10, dan kategori aset emoji/sticker.
+- **Cakupan akhir**: seluruh command inti dan alur utama sudah teruji live atau unit test; sisa gap adalah item yang sengaja tidak dilakukan ke data/member asli, konten resmi MGL/AMK+69 yang belum tersedia, ekivalensi/restore payload PostgreSQL, backup premium HOKAS, dan stabilitas jangka panjang host gratis.
