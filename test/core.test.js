@@ -961,9 +961,12 @@ test('AI provider records aggregate usage and redacted error codes', async () =>
   const previous = process.env.OPENROUTER_API_KEY;
   process.env.OPENROUTER_API_KEY = 'test-key';
   const before = getAiUsageMetrics();
+  let generationRequest;
   try {
-    const success = await askOpenRouter('test usage metrics', null, { fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'jawaban tes' } }], usage: { prompt_tokens: 12, completion_tokens: 7 } }) }) });
+    const success = await askOpenRouter('test usage metrics', null, { fetchImpl: async (_url, init) => { generationRequest = JSON.parse(init.body); return { ok: true, json: async () => ({ choices: [{ message: { content: 'jawaban tes' } }], usage: { prompt_tokens: 12, completion_tokens: 7 } }) }; } });
     assert.equal(success.text, 'jawaban tes');
+    assert.equal(generationRequest.reasoning_effort, 'minimal');
+    assert.equal(generationRequest.max_tokens, 2_048);
     await assert.rejects(() => askOpenRouter('test provider error', null, { fetchImpl: async () => ({ ok: false, status: 429, json: async () => ({ error: { message: 'sensitive upstream detail' } }) }) }), /OpenRouter HTTP 429/);
     const after = getAiUsageMetrics();
     assert.equal(after.requests, before.requests + 2);
@@ -991,7 +994,7 @@ test('AI provider test sends a fixed no-tools prompt and accepts a non-empty res
     assert.equal(result.ok, true);
     assert.equal(result.configured, true);
     assert.ok(Number.isFinite(result.latencyMs));
-    assert.equal(request.max_tokens, 256);
+    assert.equal(request.max_tokens, 1_024);
     assert.equal(request.reasoning_effort, 'minimal');
     assert.equal('tools' in request, false);
     assert.deepEqual(request.messages.map(message => message.role), ['system', 'user']);

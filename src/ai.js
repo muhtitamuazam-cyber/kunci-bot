@@ -79,7 +79,7 @@ export function forgetMemoryForUser(userId) {
   return removed;
 }
 
-async function requestCompletion(messages, fetchImpl, includeTools = true, maxTokens = 700) {
+async function requestCompletion(messages, fetchImpl, includeTools = true, maxTokens = 2_048) {
   const key = process.env.OPENROUTER_API_KEY;
   recordAiProviderRequest();
   let response;
@@ -129,7 +129,7 @@ export async function testOpenRouter({ fetchImpl = fetch } = {}) {
   const data = await requestCompletion([
     { role: 'system', content: 'Ini adalah pemeriksaan koneksi. Jangan gunakan tools atau data komunitas. Balas singkat: KUNCI AI OK' },
     { role: 'user', content: 'Balas singkat: KUNCI AI OK' },
-  ], fetchImpl, false, 256);
+  ], fetchImpl, false, 1_024);
   const text = data?.choices?.[0]?.message?.content?.trim() || '';
   if (!text) throw new Error('provider_empty_response');
   return { configured: true, ok: true, latencyMs: Date.now() - startedAt };
