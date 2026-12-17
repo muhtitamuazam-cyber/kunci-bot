@@ -19,6 +19,7 @@ import { buildDashboardModules } from '../src/dashboard-modules.js';
 import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
 import { recordAuditSafely } from '../src/audit-safety.js';
 import { deliverEventReminder } from '../src/event-reminders.js';
+import { setupGiveaway } from '../src/giveaway-setup.js';
 import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -346,6 +347,37 @@ test('giveaways persist across restart and select a non-bot winner once', () => 
   createGiveaway('guild', 'channel', cancelledId, 'host', 'KUNCI badge', Date.now());
   assert.equal(cancelGiveaway(cancelledId, 'message_deleted').status, 'cancelled');
   assert.equal(activeGiveaways().some(item => item.id === cancelledId), false);
+});
+
+test('giveaway setup rolls back visible posts on persistence or reaction failure', async () => {
+  const events = [];
+  const logs = [];
+  const message = { id: 'giveaway-msg', delete: async () => { events.push('deleted'); }, react: async () => { events.push('reacted'); } };
+  const persistenceFailure = await setupGiveaway({
+    postMessage: async () => message,
+    persist: async () => { throw new Error('snapshot write failed'); },
+    addReaction: async () => assert.fail('cannot react before persistence exists'),
+    cancel: () => assert.fail('cannot cancel missing persistence'),
+    rollbackMessage: async () => { events.push('deleted'); },
+    schedule: () => assert.fail('cannot schedule failed giveaway'),
+    recordAudit: () => {}, guildId: 'guild', actorId: 'staff', logError: event => logs.push(event),
+  });
+  assert.deepEqual(persistenceFailure, { ok: false, reason: 'persistence_failed', rolledBack: true, message });
+  assert.equal(events.shift(), 'deleted');
+
+  const reactionFailure = await setupGiveaway({
+    postMessage: async () => message,
+    persist: async () => ({ messageId: message.id, guildId: 'guild', status: 'active' }),
+    addReaction: async () => { throw Object.assign(new Error('reaction permission denied'), { code: 50013 }); },
+    cancel: id => events.push(['cancelled', id]),
+    rollbackMessage: async () => { events.push('deleted'); },
+    schedule: () => assert.fail('cannot schedule giveaway without participant reaction'),
+    recordAudit: () => { throw new Error('audit backend down'); }, guildId: 'guild', actorId: 'staff', logError: event => logs.push(event),
+  });
+  assert.equal(reactionFailure.ok, false);
+  assert.equal(reactionFailure.rolledBack, true);
+  assert.deepEqual(events, [['cancelled', message.id], 'deleted']);
+  assert.deepEqual(logs, ['giveaway_persistence_error', 'giveaway_failure_audit_error']);
 });
 
 test('events require an explicit timezone and retain one pending reminder across restart', () => {

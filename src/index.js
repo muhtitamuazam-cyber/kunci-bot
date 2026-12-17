@@ -27,6 +27,7 @@ import { setCommandRegistrationState } from './command-registration-state.js';
 import { createStarboardReactionHandler } from './starboard.js';
 import { processMemberJoin, processMemberLeave } from './member-join.js';
 import { deliverEventReminder } from './event-reminders.js';
+import { setupGiveaway } from './giveaway-setup.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -737,17 +738,24 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'giveaway') {
       const minutes = interaction.options.getInteger('minutes', true); const prize = interaction.options.getString('prize', true);
-      const message = await interaction.reply({ content: `🎉 **Giveaway!**\nHadiah: **${prize}**\nReact 🎉 untuk ikut. Berakhir dalam ${minutes} menit.`, fetchReply: true, allowedMentions: { parse: [] } });
-      const giveaway = createGiveaway(interaction.guildId, interaction.channelId, message.id, interaction.user.id, prize, Date.now() + minutes * 60_000);
-      try { await message.react('🎉'); }
-      catch (error) {
-        cancelGiveaway(giveaway.messageId, 'reaction_setup_failed');
-        await message.delete().catch(() => {});
-        writeAudit(interaction.guildId, 'giveaway_create_failed', interaction.user.id, null, `message:${message.id}; code:${String(error?.code ?? 'unknown').slice(0, 40)}`);
-        await interaction.followUp({ content: 'Giveaway gagal disiapkan karena bot tidak dapat menambahkan reaksi. Periksa permission Add Reactions.', ephemeral: true });
+      const result = await setupGiveaway({
+        postMessage: () => interaction.reply({ content: `🎉 **Giveaway!**\nHadiah: **${prize}**\nReact 🎉 untuk ikut. Berakhir dalam ${minutes} menit.`, fetchReply: true, allowedMentions: { parse: [] } }),
+        persist: message => createGiveaway(interaction.guildId, interaction.channelId, message.id, interaction.user.id, prize, Date.now() + minutes * 60_000),
+        addReaction: message => message.react('🎉'),
+        cancel: cancelGiveaway,
+        rollbackMessage: message => message.delete(),
+        schedule: scheduleGiveaway,
+        recordAudit: writeAudit,
+        guildId: interaction.guildId,
+        actorId: interaction.user.id,
+        logError: (event, error) => console.error(event, error?.message ?? 'unknown'),
+      });
+      if (!result.ok) {
+        const cleanup = result.rolledBack ? 'Pesan giveaway dibersihkan.' : 'Pesan giveaway mungkin masih terlihat; staff perlu menghapusnya.';
+        const reason = result.reason === 'persistence_failed' ? 'Penyimpanan giveaway gagal.' : 'Bot tidak dapat menambahkan reaksi 🎉.';
+        await interaction.followUp({ content: `${reason} ${cleanup}`, ephemeral: true });
         return;
       }
-      scheduleGiveaway(giveaway);
       return;
     }
     if (['timeout', 'kick', 'ban'].includes(interaction.commandName)) {
