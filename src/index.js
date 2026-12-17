@@ -6,7 +6,7 @@ import { hasCommandPermission, requiredCommandPermission } from './command-permi
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
 import { askOpenRouter, forgetMemoryForUser } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
-import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from './gaming.js';
+import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, closeScrim, createEvent, createGiveaway, createLfg, createScrim, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listScrims, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerScrim, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, hasStarboardPost, isValidBirthday, markBirthdayAnnounced, markStarboardPosted, reports, resolveReport, setBirthday } from './social.js';
 import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, hasReminder, pendingReminders, removeReminder } from './reminders.js';
@@ -704,6 +704,31 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({ content: message, ephemeral: !result.ok });
       }
       return;
+    }
+    if (interaction.commandName === 'scrim') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'create') {
+        const row = createScrim(interaction.guildId, interaction.user.id, interaction.options.getString('name', true), interaction.options.getString('game', true), interaction.options.getString('time', true), interaction.options.getInteger('capacity') ?? 10);
+        if (!row) { await interaction.reply({ content: 'Data scrim tidak valid. Waktu harus ISO 8601 dengan zona waktu dan berada di masa depan; kapasitas 2-100 pemain.', ephemeral: true }); return; }
+        const audited = writeAuditSafely(interaction.guildId, 'scrim_created', interaction.user.id, row.id, `${row.game} capacity:${row.capacity}`);
+        await interaction.reply({ content: `✅ Scrim **${row.name}** (${row.game}) dibuat pada <t:${Math.floor(row.eventAt / 1000)}:F>. Kapasitas ${row.capacity}. ID: \`${row.id}\`${auditNotice(audited)}`, allowedMentions: { parse: [] } }); return;
+      }
+      if (sub === 'list') {
+        const rows = listScrims(interaction.guildId).slice(0, 20);
+        await interaction.reply({ content: rows.length ? rows.map(row => `🎮 **${row.name}** — ${row.game} — <t:${Math.floor(row.eventAt / 1000)}:F> — ${row.participants.length}/${row.capacity} pemain — ID \`${row.id}\``).join('\n') : 'Belum ada scrim mendatang yang terbuka.', allowedMentions: { parse: [] } }); return;
+      }
+      const id = interaction.options.getString('id', true);
+      const result = sub === 'register'
+        ? registerScrim(interaction.guildId, id, interaction.user.id)
+        : closeScrim(interaction.guildId, id, interaction.user.id, interaction.memberPermissions?.has('ManageEvents') || interaction.memberPermissions?.has('Administrator'));
+      const messages = { not_found: 'Scrim tidak ditemukan.', closed: 'Pendaftaran scrim sudah ditutup.', already_registered: 'Kamu sudah terdaftar pada scrim ini.', full: 'Slot pemain scrim sudah penuh.', not_owner: 'Hanya pembuat scrim atau staff Manage Events yang dapat menutupnya.' };
+      const content = result.ok
+        ? sub === 'register' ? `✅ Kamu terdaftar untuk scrim **${result.row.name}** (${result.row.participants.length}/${result.row.capacity}).` : `✅ Scrim **${result.row.name}** ditutup.`
+        : messages[result.reason];
+      const audited = result.ok && sub === 'close'
+        ? writeAuditSafely(interaction.guildId, 'scrim_closed', interaction.user.id, result.row.id, result.row.name)
+        : true;
+      await interaction.reply({ content: `${content}${result.ok && sub === 'close' ? auditNotice(audited) : ''}`, ephemeral: !result.ok, allowedMentions: { parse: [] } }); return;
     }
     if (interaction.commandName === 'giveaway') {
       const minutes = interaction.options.getInteger('minutes', true); const prize = interaction.options.getString('prize', true);

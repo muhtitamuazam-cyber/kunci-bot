@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
 import { shop, transfer, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, useItem } from '../src/economy.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from '../src/moderation.js';
-import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from '../src/gaming.js';
+import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, closeScrim, createEvent, createGiveaway, createLfg, createScrim, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listScrims, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerScrim, registerTournament } from '../src/gaming.js';
 import { birthdayDateParts, clearStarboardPosted, createReport, hasBirthdayAnnouncement, hasStarboardPost, isValidBirthday, markBirthdayAnnounced, markStarboardPosted, reports, resolveReport, setBirthday } from '../src/social.js';
 import { addReminder, hasReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
@@ -384,6 +384,27 @@ test('tournament creation and registration persist', () => {
   assert.deepEqual(listTournaments(guild)[0].participants, ['player']);
 });
 
+test('scrim registration persists capacity, duplicate prevention, and owner/staff close permissions', () => {
+  const guild = `scrim-guild-${Date.now()}`;
+  const time = new Date(Date.now() + 60 * 60_000).toISOString();
+  const row = createScrim(guild, 'host', '  Friday   Scrim ', ' MGL ', time, 2);
+  assert.ok(row);
+  assert.equal(row.name, 'Friday Scrim');
+  assert.equal(row.game, 'MGL');
+  assert.equal(createScrim(guild, 'host', 'Bad capacity', 'MGL', time, 1), null);
+  assert.equal(createScrim(guild, 'host', 'Bad time', 'MGL', '2030-01-01T00:00:00'), null);
+  assert.equal(listScrims(guild)[0].id, row.id);
+  assert.equal(registerScrim(guild, row.id, 'player-a').ok, true);
+  assert.equal(registerScrim(guild, row.id, 'player-a').reason, 'already_registered');
+  assert.equal(registerScrim(guild, row.id, 'player-b').ok, true);
+  assert.equal(registerScrim(guild, row.id, 'player-c').reason, 'full');
+  assert.equal(closeScrim(guild, row.id, 'stranger').reason, 'not_owner');
+  assert.equal(closeScrim(guild, row.id, 'staff', true).ok, true);
+  assert.deepEqual(listScrims(guild), []);
+  assert.equal(listScrims(guild, { includeClosed: true })[0].status, 'closed');
+  assert.equal(registerScrim(guild, row.id, 'late-player').reason, 'closed');
+});
+
 test('giveaways persist across restart and select a non-bot winner once', () => {
   const id = `giveaway-${Date.now()}`;
   const row = createGiveaway('guild', 'channel', id, 'host', 'KUNCI badge', Date.now() + 60_000);
@@ -622,6 +643,7 @@ test('command set includes verification and tournament workflows', () => {
   assert.ok(names.includes('verify'));
   assert.ok(names.includes('verification'));
   assert.ok(names.includes('tournament'));
+  assert.ok(names.includes('scrim'));
 });
 
 test('starboard channel configuration persists', () => {

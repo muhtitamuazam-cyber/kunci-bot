@@ -19,6 +19,7 @@ const commandPermissions = Object.freeze({
 const subcommandPermissions = Object.freeze({
   'event:create': 'ManageEvents',
   'tournament:create': 'ManageEvents',
+  'scrim:create': 'ManageEvents',
 });
 
 export function requiredCommandPermission(commandName, subcommand = null) {

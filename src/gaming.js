@@ -4,7 +4,7 @@ import { writeJsonFile } from './json-persistence.js';
 
 const file = path.resolve('data', 'gaming.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
-function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); data.giveaways ??= {}; data.squads ??= {}; return data; } catch { return { lfg: {}, events: {}, tournaments: {}, giveaways: {}, squads: {} }; } }
+function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); data.giveaways ??= {}; data.squads ??= {}; data.scrims ??= {}; return data; } catch { return { lfg: {}, events: {}, tournaments: {}, scrims: {}, giveaways: {}, squads: {} }; } }
 function save(data) { writeJsonFile(file, data); }
 function uniqueTimestampId(rows) { const used = new Set(rows.map(row => String(row.id))); let id = Date.now(); while (used.has(String(id))) id += 1; return String(id); }
 function zonedFutureTime(value) { if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return null; const timestamp = Date.parse(value); return Number.isFinite(timestamp) && timestamp > Date.now() ? timestamp : null; }
@@ -124,6 +124,34 @@ export function registerTournament(guildId, tournamentId, userId) {
   if (!Number.isFinite(eventAt) || eventAt <= Date.now()) return { ok: false, reason: 'closed', row };
   if (row.participants.includes(userId)) return { ok: false, reason: 'already_registered', row };
   row.participants.push(userId); save(data); return { ok: true, row };
+}
+export function createScrim(guildId, userId, name, game, at, capacity = 10) {
+  const eventAt = zonedFutureTime(at);
+  const normalizedName = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 100) : '';
+  const normalizedGame = typeof game === 'string' ? game.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
+  if (!eventAt || !normalizedName || !normalizedGame || !Number.isInteger(capacity) || capacity < 2 || capacity > 100) return null;
+  const data = load(); data.scrims ??= {}; data.scrims[guildId] ??= [];
+  const row = { id: uniqueTimestampId(data.scrims[guildId]), guildId, userId, name: normalizedName, game: normalizedGame, at: new Date(eventAt).toISOString(), eventAt, capacity, participants: [], status: 'open', createdAt: new Date().toISOString() };
+  data.scrims[guildId].push(row); save(data); return row;
+}
+export function listScrims(guildId, { includeClosed = false } = {}) {
+  const rows = load().scrims?.[guildId] ?? [];
+  return rows.filter(row => includeClosed || (row.status === 'open' && row.eventAt > Date.now()));
+}
+export function registerScrim(guildId, scrimId, userId) {
+  const data = load(); const row = data.scrims?.[guildId]?.find(item => String(item.id) === String(scrimId));
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (row.status !== 'open' || row.eventAt <= Date.now()) return { ok: false, reason: 'closed', row };
+  if (row.participants.includes(userId)) return { ok: false, reason: 'already_registered', row };
+  if (row.participants.length >= row.capacity) return { ok: false, reason: 'full', row };
+  row.participants.push(userId); save(data); return { ok: true, row };
+}
+export function closeScrim(guildId, scrimId, userId, canManageEvents = false) {
+  const data = load(); const row = data.scrims?.[guildId]?.find(item => String(item.id) === String(scrimId));
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (row.status !== 'open') return { ok: false, reason: 'closed', row };
+  if (row.userId !== userId && !canManageEvents) return { ok: false, reason: 'not_owner', row };
+  row.status = 'closed'; row.closedAt = new Date().toISOString(); row.closedBy = userId; save(data); return { ok: true, row };
 }
 export function randomTeams(ids, size = 2, random = Math.random) {
   if (!Number.isInteger(size) || size < 1) throw new RangeError('Team size must be a positive integer.');
