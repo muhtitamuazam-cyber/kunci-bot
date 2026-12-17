@@ -17,7 +17,7 @@ import { createStarboardReactionHandler } from '../src/starboard.js';
 import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
 import { buildDashboardModules } from '../src/dashboard-modules.js';
 import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
-import { recordAuditSafely } from '../src/audit-safety.js';
+import { recordAuditSafely, tryWriteAudit } from '../src/audit-safety.js';
 import { deliverEventReminder } from '../src/event-reminders.js';
 import { setupGiveaway } from '../src/giveaway-setup.js';
 import { createCooldownGate, createWindowCounter } from '../src/moderation-state.js';
@@ -153,6 +153,8 @@ test('best-effort audit reports persistence failure without throwing into comple
   assert.deepEqual(received, args);
   assert.equal(await recordAuditSafely(async () => { throw new Error('audit unavailable'); }, args, error => errors.push(error.message)), false);
   assert.deepEqual(errors, ['audit unavailable']);
+  assert.equal(tryWriteAudit(() => { throw new Error('sync audit unavailable'); }, args, error => errors.push(error.message)), false);
+  assert.equal(errors.at(-1), 'sync audit unavailable');
 });
 
 test('invite counts persist by guild and inviter', () => {

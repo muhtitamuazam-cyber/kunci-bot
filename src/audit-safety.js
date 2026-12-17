@@ -8,3 +8,13 @@ export async function recordAuditSafely(loadAudit, args, logError = () => {}) {
     return false;
   }
 }
+
+export function tryWriteAudit(writeAudit, args, logError = () => {}) {
+  try {
+    writeAudit(...args);
+    return true;
+  } catch (error) {
+    logError(error);
+    return false;
+  }
+}

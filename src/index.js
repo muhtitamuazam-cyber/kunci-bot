@@ -29,6 +29,7 @@ import { processMemberJoin, processMemberLeave } from './member-join.js';
 import { deliverEventReminder } from './event-reminders.js';
 import { setupGiveaway } from './giveaway-setup.js';
 import { createCooldownGate, createWindowCounter } from './moderation-state.js';
+import { tryWriteAudit } from './audit-safety.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -53,6 +54,7 @@ const inviteCache = new Map();
 const inviteFetchQueues = new Map();
 const joinWindows = new Map();
 let persistenceReady = Promise.resolve();
+function writeAuditSafely(...args) { return tryWriteAudit(writeAudit, args, error => console.error('audit_write_error', error?.message ?? 'unknown')); }
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 const closingTicketIds = new Set();
 const creatingTicketOwners = new Set();
@@ -84,7 +86,7 @@ async function syncLevelReward(member, level) {
     if (previousRoles.size) await member.roles.remove(previousRoles, 'Replacing lower level reward role');
     if (!member.roles.cache.has(target.id)) await member.roles.add(target, `Reached level ${level}`);
     if (!member.roles.cache.has(target.id)) return null;
-    writeAudit(member.guild.id, 'level_reward', client.user.id, member.id, `level:${targetRow.level} role:${target.id}`);
+    writeAuditSafely(member.guild.id, 'level_reward', client.user.id, member.id, `level:${targetRow.level} role:${target.id}`);
     return target;
   } catch (error) {
     console.error('level_reward_error', error.message);
@@ -281,7 +283,7 @@ client.on(Events.GuildMemberRemove, async member => {
 client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
   const before = new Set(oldMember.roles.cache.keys()); const after = new Set(newMember.roles.cache.keys());
   const added = [...after].filter(id => !before.has(id)); const removed = [...before].filter(id => !after.has(id));
-  if (added.length || removed.length) writeAudit(newMember.guild.id, 'role_change', newMember.client.user.id, newMember.id, `added:${added.join(',')} removed:${removed.join(',')}`);
+  if (added.length || removed.length) writeAuditSafely(newMember.guild.id, 'role_change', newMember.client.user.id, newMember.id, `added:${added.join(',')} removed:${removed.join(',')}`);
 });
 
 client.on(Events.MessageCreate, async message => {
@@ -299,17 +301,17 @@ client.on(Events.MessageCreate, async message => {
   const action = automodExempt ? null : classifyAutomod({ recentCount: recentCount, massMention, phishing });
   if (action === 'phishing') {
     const deleted = await message.delete().then(() => true).catch(() => false);
-    writeAudit(message.guild.id, 'auto_phishing', client.user.id, message.author.id, deleted ? 'suspicious URL removed' : 'suspicious URL detected; message deletion failed');
+    writeAuditSafely(message.guild.id, 'auto_phishing', client.user.id, message.author.id, deleted ? 'suspicious URL removed' : 'suspicious URL detected; message deletion failed');
   }
   if (action && message.member.moderatable && moderationCooldown.consume(key, now)) {
     const reason = action === 'phishing' ? 'KUNCI anti phishing' : action === 'mass_mention' ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst';
     const type = action === 'mass_mention' ? 'auto_mass_mention' : action === 'spam' ? 'auto_spam' : 'auto_phishing';
     try {
       await message.member.timeout(60_000, reason);
-      writeAudit(message.guild.id, type, client.user.id, message.author.id, '60 second timeout applied');
+      writeAuditSafely(message.guild.id, type, client.user.id, message.author.id, '60 second timeout applied');
     } catch (error) {
       const code = String(error?.code ?? error?.status ?? 'unknown').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
-      writeAudit(message.guild.id, type, client.user.id, message.author.id, `60 second timeout failed (code:${code || 'unknown'})`);
+      writeAuditSafely(message.guild.id, type, client.user.id, message.author.id, `60 second timeout failed (code:${code || 'unknown'})`);
       console.error('automod_timeout_error', code || 'unknown');
     }
   }
@@ -337,7 +339,7 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
       const oldXp = account(newState.id, newState.guild.id).xp;
       const result = gainXp(newState.id, 25, newState.guild.id);
       if (result.level > Math.floor(oldXp / 100) + 1) void newState.guild.members.fetch(newState.id).then(member => syncLevelReward(member, result.level)).catch(() => {});
-      writeAudit(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`);
+      writeAuditSafely(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`);
     }
   }
 });
