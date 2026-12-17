@@ -20,6 +20,7 @@ import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '.
 import { filterEmojiCategory } from './emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 import { createActivityXpGate } from './activity-xp.js';
+import { buildHelpMessage } from './help.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -337,7 +338,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'help') {
-      await interaction.reply('**KUNCI BOT commands**\nAI: `/ask` `/chat` `/translate` `/summarize` `/explain` `/forgetme`\nMember & leveling: `/profile` `/memberstats` `/rank` `/achievements` `/mission` `/levelrole`\nEconomy: `/balance` `/daily` `/work` `/shop` `/buy` `/use` `/transfer` `/inventory`\nCommunity: `/poll` `/suggest` `/quote` `/birthday` `/remind` `/ticket` `/report`\nGaming: `/lfg` `/squad` `/event` `/tournament` `/randomteam` `/giveaway`\nModeration: `/warn` `/warnings` `/timeout` `/kick` `/ban` `/auditlog`\nMedia: `/emoji` `/sticker` `/emojilist` `/randomemoji` `/randomsticker` — kategori tersedia berdasarkan nama emoji/sticker.');
+      await interaction.reply({ content: buildHelpMessage(commands), allowedMentions: { parse: [] } });
       return;
     }
     if (interaction.commandName === 'ask') {

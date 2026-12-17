@@ -1,91 +1,48 @@
-# KUNCI BOT — Audit & Deployment Report
+# KUNCI BOT — Audit & Status Implementasi
 
-Tanggal audit: 2026-12-17
+Audit diperbarui: 17 Desember 2026
 
-## 1. Kondisi awal
+## Identitas dan arsitektur
 
-- Repository existing dipertahankan; tidak membuat Discord Application, bot, atau server baru.
-- Application ID tetap `1545636382318272552`.
-- Arsitektur: Node.js ES modules, Discord.js 14, JSON feature stores, dashboard HTTP, PostgreSQL primary database and feature snapshots (legacy optional MySQL snapshot path retained).
-- Hosting existing HOKAS dipertahankan.
+- Aplikasi Discord existing dipertahankan: Application ID `1545636382318272552`.
+- Node.js ES modules, Discord.js 14, modul fitur lokal berbasis JSON, dashboard HTTP, PostgreSQL untuk audit/runtime dan snapshot fitur.
+- Service existing berjalan di HOKAS dari repository ini. Token, OAuth secret, dan API key tetap berada di environment hosting; nilainya tidak dicatat di laporan.
+- Bot meminta intents yang diperlukan; Message Content tetap opt-in dan harus diaktifkan hanya setelah persetujuan Discord.
 
-## 2. Fitur yang tersedia
+## Kondisi live yang diuji
 
-- 63 slash commands dengan registration idempotent dan permission checks.
-- AI: `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, knowledge retrieval, memory opt-out.
-- Member: welcome/goodbye, auto-role, verification, self-role, invite tracking, profile/statistics.
-- Leveling: XP chat/voice/command, rank, leaderboard, missions, achievements, anti-farming cooldown, configurable level reward roles.
-- Media/social: categorized emoji/sticker filters by existing names, meme, keyless GIF fallback, avatar/banner, birthday, poll, suggestion, starboard, reminder, quote.
-- Gaming: LFG, persistent squad create/list/join/leave, events, tournaments, random teams, giveaway.
-- Moderation/security: anti-spam, anti-phishing, anti-mass-mention, anti-raid alert, warn/timeout/kick/ban, audit log, role hierarchy.
-- Economy: balance, daily, work, shop, inventory, transfer, claim, missions, XP/coin leaderboards with valid member IDs.
-- Staff: reports, tickets, moderation logs, protected commands.
-- Dashboard: health, status, command inventory, OAuth2 login, guild permission checks, protected metrics, module overview, read-only staff console, and validated auto-role, verification-role, and starboard settings endpoints.
+`npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026:
 
-## 3. Engineering and security
+- `/healthz`: sehat; `/api/status`: HTTP berhasil.
+- Build `c78baf3`, bot siap, satu guild, 64 slash commands.
+- Application ID sesuai aplikasi existing; model `openrouter/free`; knowledge base tersedia; OpenRouter dan OAuth terkonfigurasi.
+- PostgreSQL tersambung. Sinkronisasi terakhir melaporkan 3 snapshot, 0 restore, 3 upload, 0 backup lokal, 0 row tidak dikenal.
+- Tenor tidak dikonfigurasi. `/gif` memakai fallback tanpa API key.
+- HOKAS gratis memerlukan verifikasi pengguna berkala; perpanjangan +24 jam terakhir dilakukan pengguna. Jangan anggap uptime jangka panjang terjamin.
 
-- Secrets remain in hosting environment; none are committed to source.
-- Slash commands are preferred; privileged Message Content intent is opt-in only.
-- Input validation, rate/cooldown controls, permission checks, hierarchy checks, structured error paths, migrations, and JSON backups are present.
-- `npm audit --omit=dev`: 0 vulnerabilities.
+Discord autocomplete sebelumnya diverifikasi menampilkan satu `/ask`; perbaikan `c78baf3` membersihkan command guild stale saat runtime hosted/default dan skrip registrasi manual. Daftar live API berisi 64 command. Portal Developer Discord saat audit ini menampilkan “You're already in! Click below to disable discoverability.” General Information menampilkan lima tag, deskripsi aplikasi, dan URL Terms/Privacy khusus KUNCI BOT. Statistik portal yang terlihat: 1 server dan 3 pengguna. Listing di hasil pencarian direktori publik belum diverifikasi.
 
-## 4. Verification evidence
+## Repository dan pemeriksaan
 
-- Current source verification: 41/41 tests pass, including PostgreSQL snapshot startup, write, simulated restart restore, squad lifecycle and emoji category filtering; `npm audit --omit=dev` reports zero vulnerabilities; syntax checks and `git diff --check` are clean.
-- `git diff --check`: clean.
-- Production host `kunci-bot-762ce3.subhub.tr` `/healthz`: HTTP 200 with `botReady: true`.
-- Production `/api/status`: HTTP 200; one guild, PostgreSQL `connected: true`, and OpenRouter/OAuth/knowledge base configured.
-- Production `/api/commands`: HTTP 200 with 63 commands.
-- Production application ID matches the existing Discord application.
-- Latest production smoke confirms branch `codex/kunci-bot-upgrade-20261216`, build `b04dbf3`, `botReady: true`, 63 commands, OpenRouter and PostgreSQL connected; startup restored 2 snapshots, uploaded 1, and backed up 2.
-- Discord Developer Portal Discovery Status says “You're ready to go! Click below to become discoverable.” Discovery remains disabled. Existing TOS/Privacy URLs belong to a separate ZONA AI commercial service; KUNCI-specific drafts are in `DISCOVERY_LISTING_DRAFT.md` and await owner review before publication.
+- `npm test`: 56 lulus, 0 gagal.
+- `npm audit --omit=dev`: 0 kerentanan.
+- Tes persistence mensimulasikan restore PostgreSQL, unggah lokal, backup lokal sebelum restore, penulisan, dan restart. Ini bukti simulasi, bukan pembuktian kesamaan setiap payload produksi.
+- Di File Manager HOKAS, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). `backups/` ada, tetapi isi folder belum diperiksa. Tiga file yang berubah pada 17 Desember adalah AI memory, economy, dan moderation; hasil ini konsisten dengan tiga snapshot database. Isi data member tidak dibaca.
+- Sebagian data JSON workspace lokal jauh lebih besar daripada file HOKAS. Data lokal tidak disalin ke produksi karena berpotensi berisi state/member yang berbeda.
 
-## 5. Known limitations
+## Cakupan fitur
 
-- PostgreSQL JSON snapshots are active in production (`jsonPersistence.backend: postgresql`, `connected: true`). After deployment, production status reported `snapshots: 3`, `restored: 3`, `uploaded: 0`, `backedUp: 3`, and `unrecognized: 0`, with bot and database healthy. A read-only Supabase query found three feature rows (`ai-memory.json`, `economy.json`, `moderation.json`). Exact payload equality has not been read back because it contains live member data.
-- HOKAS free server has about 26 hours remaining on its current timer and shows a quick verification step to extend it; keep the existing host account active.
-- Full Discord acceptance coverage for welcome/roles, leveling, achievements, emoji, moderation, and dashboard settings remains outstanding. Production snapshot startup is verified by counters; exact live member-data equality has not been read back. Prior `/ping`, `/balance`, and grounded `/ask` manual checks are recorded in `AUDIT.md`.
-- Provider consoles may display credentials to an authenticated account; no credential values belong in source or reports. Rotation status should be verified in the corresponding provider without copying secrets into chat.
-- Render free deployment was not created because Render requested billing-card setup; the existing HOKAS service remains the active host.
-- Tenor is optional and not configured; GIF fallback uses a keyless Wikimedia path.
+Implementasi memiliki 64 slash commands dan modul untuk AI, member, leveling/achievement, emoji/sticker, sosial, gaming/event, moderasi, ekonomi, ticket/report staf, serta OAuth dashboard. Keberadaan command dan tes unit tidak membuktikan setiap alur Discord berhasil untuk server ini.
 
-## 6. Deployment history
+Hal yang masih perlu verifikasi/penyelesaian:
 
-- Latest production source is upgrade branch commit `b04dbf3`; HOKAS smoke confirms deploy and restart.
+1. Penerimaan langsung di Discord untuk welcome/goodbye, role/verification, leveling/reward role, achievement, emoji/sticker, moderation, ticket, reminder, event, dan giveaway.
+2. Alur AI lebih luas daripada satu panggilan teruji; fakta MGL dan AMK+69 perlu disetujui komunitas sebelum dijadikan pengetahuan.
+3. Aksi dashboard staf terautentikasi perlu diuji end-to-end dengan akun staf dan permission Discord yang sesuai.
+4. Verifikasi nilai data produksi setelah restart tanpa membuka payload privat; audit ini hanya memiliki bukti counter sinkronisasi, bukan pembandingan nilai.
+5. Isi `data/backups/`, prosedur pemulihan hosting, dan backup level penyedia perlu diverifikasi.
+6. Propagasi listing Discovery publik perlu diperiksa pada Discord.
 
-## 7. Changes included in deployed upgrade
+## Ringkasan
 
-- Added optional MySQL JSON snapshots for eight feature stores, preserving local JSON and backing up a local file before restoring a newer database snapshot. Discrete host/port/user/password/database env values are supported for HOKAS built-in MySQL.
-- Giveaway records now persist and resume after restart; birthday input rejects impossible month/day values and announcements run once per year in the configured timezone.
-- Event scheduling now requires an explicit timezone and resumes one 10-minute reminder after restart.
-- Dashboard metrics and data endpoints now require a valid session even when OAuth is not configured; OAuth activation requires an HTTPS callback and a configured guild permission target.
-- Dashboard process no longer runs bot JSON migrations/backups, preventing concurrent writes when hosted separately.
-- Authenticated dashboard configuration endpoints can read/update auto-role, verification role, and starboard channel, with same-origin JSON checks and validation against the connected bot's guild, role hierarchy, and channel permissions.
-- Invite tracking now persists by guild and inviter rather than living only in process memory.
-- Invite snapshots are serialized per guild and their usage deltas account for multiple joins between updates.
-- `/leaderboard` now supports XP and KUNCI Coin ranking and emits valid user mentions instead of the internal composite storage key.
-- Daily and weekly missions now track real XP-granting activity, use ISO week boundaries, and reject claims until the activity target is met.
-- Ticket channels now grant access to server roles with Manage Channels so staff can respond; ordinary roles remain excluded.
-- Automatic moderation now exempts users with Administrator, Manage Messages, or Manage Guild.
-- Staff can resolve open member reports with `/reports resolve`; the actor and timestamp are persisted and an audit event is recorded.
-- Render manifest and dashboard default now select `openrouter/free` rather than `openrouter/auto`, to honor the free-provider preference. OpenRouter free routing still has provider availability and quota limits.
-- `/healthz` now reports unhealthy until the Discord gateway is ready, and `/api/status` reports bot readiness and guild count.
-- AI status now reports aggregate request outcomes and token counts without exposing prompts, API keys, or raw upstream error messages.
-- AI conversation history is filtered to user/assistant text and explicitly treated as untrusted context rather than policy or community facts.
-- AI may make one validated, read-only `search_community_knowledge` tool call per answer; it cannot invoke server administration tools.
-- Added deterministic persistence, feature, policy, economy-invariant, dashboard authorization, and HTTP endpoint coverage. Local suite passes 38/38 and `npm audit --omit=dev` reports zero vulnerabilities.
-- Upgrade branch commit `34667a0` is deployed on the existing HOKAS service. PostgreSQL stores feature snapshots in the existing connected project. Three feature files have snapshots so far; other files are inserted on first write.
-- Tenor is not configured; the keyless Wikimedia GIF fallback remains active.
-
-## 8. Manual next actions
-
-1. Keep the existing HOKAS service alive by completing its quick verification before the current timer expires.
-2. Finish remaining Discord feature acceptance checks and verify selected production feature values after restart without exposing member data.
-3. Owner to review the KUNCI BOT terms/privacy/listing draft, publish the approved policies, update the mismatched ZONA AI links, and explicitly opt into Discovery. Discord verification/Discovery requirements are satisfied according to the current portal checklist, but public discovery is not enabled yet.
-
-## 9. Persistence implementation and verification
-
-- Added PostgreSQL JSON snapshot persistence for the eight feature JSON stores using the existing `DATABASE_URL` connection. Startup compares file timestamps with database snapshots, backs up local files before restores, uploads local-only or newer files, and retains unrecognized database snapshot rows as recovery files.
-- Writes are serialized per feature file; a failed PostgreSQL snapshot connection retries. Graceful shutdown flushes snapshots before closing the PostgreSQL pool.
-- The deployed revision `b04dbf3` has been restarted normally and returned ready with PostgreSQL persistence connected. Latest live counters report 3 snapshots, 2 restored, 1 uploaded and 2 local backups. Automated simulated restart also restores all seeded feature files with exact JSON values.
-- Startup counters (`snapshots`, `restored`, `uploaded`, `backedUp`, `unrecognized`) are exposed in `/api/status` and startup logs. Manual Discord feature acceptance remains outstanding.
+Bot live dan fondasi fiturnya operasional, tetapi master task belum selesai. Jangan menyebut 99% atau 100% sampai acceptance test fitur, pemulihan data produksi, dashboard staf, dan status publik Discovery memiliki bukti langsung.
