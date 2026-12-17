@@ -982,6 +982,28 @@ test('AI provider records aggregate usage and redacted error codes', async () =>
   }
 });
 
+test('AI retries one empty free-router response with a known free fallback model', async () => {
+  const previous = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const requests = [];
+  try {
+    const result = await askOpenRouter('test empty response fallback', null, { fetchImpl: async (_url, init) => {
+      const request = JSON.parse(init.body);
+      requests.push(request);
+      return { ok: true, json: async () => ({ choices: [{ message: { content: requests.length === 1 ? '' : 'Jawaban fallback.' } }] }) };
+    } });
+    assert.equal(result.text, 'Jawaban fallback.');
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].model, 'openrouter/free');
+    assert.ok(Array.isArray(requests[0].tools));
+    assert.equal(requests[1].model, 'nvidia/nemotron-3-ultra-550b-a55b:free');
+    assert.equal('tools' in requests[1], false);
+  } finally {
+    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previous;
+  }
+});
+
 test('AI provider test sends a fixed no-tools prompt and accepts a non-empty response', async () => {
   const previous = process.env.OPENROUTER_API_KEY;
   process.env.OPENROUTER_API_KEY = 'test-key';
