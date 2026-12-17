@@ -61,7 +61,13 @@ export function isMemoryEnabled(userId) {
 }
 export function setMemoryEnabled(userId, enabled) {
   if (typeof userId !== 'string' || !userId || typeof enabled !== 'boolean') throw new TypeError('A user ID and boolean memory setting are required.');
-  const data = readMemory(); data._preferences ??= {}; data._preferences[userId] = { enabled, updatedAt: new Date().toISOString() }; writeMemory(data);
+  const data = readMemory();
+  const preferences = data._preferences && typeof data._preferences === 'object' && !Array.isArray(data._preferences) ? data._preferences : {};
+  if (enabled) delete preferences[userId];
+  else preferences[userId] = { enabled: false, updatedAt: new Date().toISOString() };
+  if (Object.keys(preferences).length) data._preferences = preferences;
+  else delete data._preferences;
+  writeMemory(data);
   return enabled;
 }
 export function forgetMemoryForUser(userId) {

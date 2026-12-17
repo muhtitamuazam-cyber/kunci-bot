@@ -1050,6 +1050,8 @@ test('AI memory opt-out is persistent, excludes history from prompts, and stops 
 
     setMemoryEnabled(userId, true);
     assert.equal(isMemoryEnabled(userId), true);
+    const afterOptIn = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
+    assert.equal(afterOptIn._preferences?.[userId], undefined, 'the default-enabled preference is not retained');
   } finally {
     if (prior === null) fs.rmSync(memoryFile, { force: true });
     else fs.writeFileSync(memoryFile, prior);
