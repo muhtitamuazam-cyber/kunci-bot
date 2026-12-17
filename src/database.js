@@ -38,7 +38,10 @@ export async function initDatabase() {
   if (state.connected) return state;
   if (initPromise) return initPromise;
   if (!pool) {
-    try { pool = new Pool({ connectionString: connectionString(), ssl: { rejectUnauthorized: false }, max: 3, connectionTimeoutMillis: 3000, idleTimeoutMillis: 10000, statement_timeout: 5000 }); }
+    try {
+      const created = new Pool({ connectionString: connectionString(), ssl: { rejectUnauthorized: false }, max: 3, connectionTimeoutMillis: 3000, idleTimeoutMillis: 10000, statement_timeout: 5000 });
+      pool = attachPoolErrorHandler(created);
+    }
     catch (error) { markDatabaseError(error); throw error; }
   }
   initPromise = (async () => {
@@ -78,6 +81,23 @@ export async function initDatabase() {
 }
 
 export function getDatabaseStatus() { return { ...state }; }
+
+// node-postgres emits 'error' on the pool when an idle client loses its
+// connection. Without a listener Node treats it as an uncaught exception and
+// the whole bot process exits (observed on the free HOKAS host during
+// PostgreSQL network timeouts). Keep the process alive; the pool will open a
+// fresh client on the next query and the retry loop restores snapshots.
+export function attachPoolErrorHandler(targetPool, log = console.error) {
+  targetPool.on('error', error => {
+    markDatabaseError(error);
+    log('postgres_pool_error', state.lastError);
+  });
+  return targetPool;
+}
+
+export function markDatabaseConnected() {
+  state = { configured: true, connected: true, lastError: null };
+}
 
 export function getDatabasePool() { return pool; }
 

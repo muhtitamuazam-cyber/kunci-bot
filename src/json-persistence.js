@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import mysql from 'mysql2/promise';
-import { getDatabasePool } from './database.js';
+import { getDatabasePool, markDatabaseConnected } from './database.js';
 
 const dataDir = path.resolve('data');
 const persistedFiles = new Set(['economy.json', 'moderation.json', 'gaming.json', 'social.json', 'server-config.json', 'reminders.json', 'ai-memory.json', 'member-stats.json']);
@@ -200,6 +200,7 @@ export async function initPostgresJsonPersistence({ directory = dataDir, pool: i
     }
     snapshotWriter = (name, data) => persistPostgresSnapshot(name, data);
     state = { configured: true, connected: true, lastError: null, backend: 'postgresql', ...syncStats };
+    markDatabaseConnected();
     if (postgresRetryTimer) clearTimeout(postgresRetryTimer);
     postgresRetryTimer = null;
   } catch (error) {
@@ -221,6 +222,7 @@ async function persistPostgresSnapshot(name, data) {
   await postgresPool.query(`INSERT INTO kunci_json_snapshots(file_name, payload) VALUES ($1, $2::jsonb)
     ON CONFLICT (file_name) DO UPDATE SET payload=EXCLUDED.payload, updated_at=now()`, [name, JSON.stringify(data)]);
   state = { ...state, configured: true, connected: true, lastError: null, backend: 'postgresql' };
+  markDatabaseConnected();
 }
 
 export function writeJsonFile(filePath, data, { directory = dataDir } = {}) {

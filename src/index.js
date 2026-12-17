@@ -46,6 +46,8 @@ const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, Gatew
 // Developer Portal; moderation still handles mentions without this intent.
 if (process.env.ENABLE_MESSAGE_CONTENT_INTENT === 'true') intents.push(GatewayIntentBits.MessageContent);
 const client = new Client({ intents });
+client.on(Events.Error, error => console.error('discord_client_error', error?.message ?? error));
+client.on(Events.ShardError, error => console.error('discord_shard_error', error?.message ?? error));
 setDashboardClient(client);
 const spamWindows = createWindowCounter({ windowMs: 10_000, maxKeys: 20_000 });
 const moderationCooldown = createCooldownGate({ cooldownMs: 60_000, maxKeys: 20_000 });
@@ -914,6 +916,7 @@ client.on(Events.InteractionCreate, async interaction => {
 });
 
 process.on('unhandledRejection', error => console.error('unhandled_rejection', error));
+process.on('uncaughtException', error => console.error('uncaught_exception', error));
 let shutdownPromise;
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
   shutdownPromise ??= (async () => {
