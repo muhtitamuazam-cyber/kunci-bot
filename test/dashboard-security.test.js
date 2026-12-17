@@ -5,6 +5,27 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fetchCurrentDashboardStaffMember, isDashboardStaffMember } from '../src/dashboard-auth.js';
+import { dashboardConfigurationOptions } from '../src/discord-config-validation.js';
+
+test('dashboard resource options expose only roles and channels the bot can safely use', () => {
+  const guild = { id: 'guild', members: { me: { permissions: { has: permission => permission === 'ManageRoles' }, roles: { highest: { position: 10 } } } } };
+  const roles = new Map([
+    ['base', { id: 'guild', name: '@everyone', position: 0 }],
+    ['low', { id: 'low', name: 'Member', position: 2 }],
+    ['high', { id: 'high', name: 'Admin', position: 12 }],
+    ['managed', { id: 'managed', name: 'Integration', position: 1, managed: true }],
+  ]);
+  const channels = new Map([
+    ['ok', { id: 'ok', name: 'welcome', guildId: 'guild', isTextBased: () => true, permissionsFor: () => ({ has: permissions => Array.isArray(permissions) && permissions.includes('ViewChannel') && permissions.includes('SendMessages') }) }],
+    ['read-only', { id: 'read-only', name: 'read-only', guildId: 'guild', isTextBased: () => true, permissionsFor: () => ({ has: () => false }) }],
+    ['foreign', { id: 'foreign', name: 'foreign', guildId: 'other', isTextBased: () => true, permissionsFor: () => ({ has: () => true }) }],
+    ['voice', { id: 'voice', name: 'voice', guildId: 'guild', isTextBased: () => false, permissionsFor: () => ({ has: () => true }) }],
+  ]);
+  assert.deepEqual(dashboardConfigurationOptions(guild, roles, channels), {
+    roles: [{ id: 'low', name: 'Member' }],
+    channels: [{ id: 'ok', name: 'welcome' }],
+  });
+});
 
 test('dashboard staff access is refreshed from Discord and honors current permissions', async () => {
   const guild = { ownerId: 'owner' };

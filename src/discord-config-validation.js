@@ -13,3 +13,10 @@ export function channelWritableByBot(guild, channel) {
     channel.permissionsFor(botMember)?.has(['ViewChannel', 'SendMessages']),
   );
 }
+
+export function dashboardConfigurationOptions(guild, roles, channels) {
+  return {
+    roles: [...roles.values()].filter(role => roleAssignableByBot(guild, role)).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+    channels: [...channels.values()].filter(channel => channelWritableByBot(guild, channel)).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}

@@ -9,7 +9,7 @@ import { getAiUsageMetrics } from './ai-usage.js';
 import { getDatabaseStatus } from './database.js';
 import { getJsonPersistenceStatus } from './json-persistence.js';
 import { getCommandRegistrationState } from './command-registration-state.js';
-import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
+import { channelWritableByBot, dashboardConfigurationOptions, roleAssignableByBot } from './discord-config-validation.js';
 import { dashboardModerationAuthorization, validateDashboardModerationBody } from './moderation-dashboard.js';
 import { fetchCurrentDashboardStaffMember } from './dashboard-auth.js';
 import { buildDashboardModules } from './dashboard-modules.js';
@@ -143,8 +143,8 @@ function page(req) {
       for(const key of ['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId']){
         const select=form.elements[key];const items=key.endsWith('RoleId')?choices.roles:choices.channels;
         select.replaceChildren(new Option('Tidak digunakan',''));
-        for(const item of items){const option=new Option(item.name+' ('+item.id+')',item.id);select.add(option);}
-        if(values[key]&&!items.some(item=>item.id===values[key]))select.add(new Option('Konfigurasi lama dipertahankan ('+values[key]+')',values[key]));
+        for(const item of items){const option=document.createElement('option');option.value=item.id;option.textContent=item.name+' ('+item.id+')';select.add(option);}
+        if(values[key]&&!items.some(item=>item.id===values[key])){const option=document.createElement('option');option.value=values[key];option.textContent='Konfigurasi lama dipertahankan ('+values[key]+')';select.add(option);}
         select.value=values[key]||'';
       }
     }
@@ -282,10 +282,7 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     const { guild } = access;
     try {
       const [roles, channels] = await Promise.all([guild.roles.fetch(), guild.channels.fetch()]);
-      return send(res, 200, {
-        roles: [...roles.values()].filter(role => roleAssignableByBot(guild, role)).map(role => ({ id: role.id, name: role.name })).sort((a, b) => a.name.localeCompare(b.name)),
-        channels: [...channels.values()].filter(channel => channelWritableByBot(guild, channel)).map(channel => ({ id: channel.id, name: channel.name })).sort((a, b) => a.name.localeCompare(b.name)),
-      });
+      return send(res, 200, dashboardConfigurationOptions(guild, roles, channels));
     } catch { return send(res, 503, { error: 'guild_options_unavailable' }); }
   }
   if (url.pathname === '/api/config' && req.method === 'POST') {
