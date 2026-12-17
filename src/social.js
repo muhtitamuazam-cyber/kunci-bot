@@ -3,7 +3,7 @@ import path from 'node:path';
 import { writeJsonFile } from './json-persistence.js';
 const file = path.resolve('data', 'social.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
-function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); data.birthdays ??= {}; data.birthdayAnnouncements ??= {}; data.reports ??= {}; return data; } catch { return { birthdays: {}, birthdayAnnouncements: {}, reports: {} }; } }
+function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); data.birthdays ??= {}; data.birthdayAnnouncements ??= {}; data.reports ??= {}; data.starboardPosts ??= {}; return data; } catch { return { birthdays: {}, birthdayAnnouncements: {}, reports: {}, starboardPosts: {} }; } }
 function save(data) { writeJsonFile(file, data); }
 export function setBirthday(guildId, userId, date) { const data = load(); data.birthdays[guildId] ??= {}; data.birthdays[guildId][userId] = date; save(data); return date; }
 export function isValidBirthday(date) {
@@ -32,4 +32,19 @@ export function resolveReport(guildId, reportId, resolverId, resolution = '') {
   if (row.status !== 'open') return { ok: false, reason: 'already_resolved', row };
   row.status = 'resolved'; row.resolvedBy = resolverId; row.resolvedAt = new Date().toISOString(); row.resolution = String(resolution).slice(0, 500);
   save(data); return { ok: true, row };
+}
+export function hasStarboardPost(guildId, messageId) { return load().starboardPosts[guildId]?.includes(messageId) ?? false; }
+export function markStarboardPosted(guildId, messageId) {
+  const data = load(); data.starboardPosts[guildId] ??= [];
+  const posted = data.starboardPosts[guildId];
+  if (posted.includes(messageId)) return false;
+  posted.push(messageId); data.starboardPosts[guildId] = posted.slice(-2000); save(data); return true;
+}
+export function clearStarboardPosted(guildId, messageId) {
+  const data = load();
+  if (!data.starboardPosts[guildId]) return false;
+  const posted = data.starboardPosts[guildId]; const next = posted.filter(id => id !== messageId);
+  if (next.length === posted.length) return false;
+  if (next.length) data.starboardPosts[guildId] = next; else delete data.starboardPosts[guildId];
+  save(data); return true;
 }

@@ -4,7 +4,7 @@ import { commands } from '../src/commands.js';
 import { shop, transfer, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, useItem } from '../src/economy.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from '../src/moderation.js';
 import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from '../src/gaming.js';
-import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
+import { birthdayDateParts, clearStarboardPosted, createReport, hasBirthdayAnnouncement, hasStarboardPost, isValidBirthday, markBirthdayAnnounced, markStarboardPosted, reports, resolveReport, setBirthday } from '../src/social.js';
 import { addReminder, hasReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
 import { classifyAutomod, isAutomodExempt } from '../src/moderation-policy.js';
@@ -370,6 +370,19 @@ test('starboard channel configuration persists', () => {
   assert.equal(getStarboardChannel(guild), 'channel-123');
   clearStarboardChannel(guild);
   assert.equal(getStarboardChannel(guild), null);
+});
+
+test('starboard message deduplication persists across module reloads', async () => {
+  const guild = `starboard-dedupe-guild-${Date.now()}`;
+  const message = `starboard-message-${Date.now()}`;
+  assert.equal(hasStarboardPost(guild, message), false);
+  assert.equal(markStarboardPosted(guild, message), true);
+  assert.equal(markStarboardPosted(guild, message), false);
+  const reloaded = await import(`../src/social.js?starboard-reload=${Date.now()}`);
+  assert.equal(reloaded.hasStarboardPost(guild, message), true);
+  assert.equal(reloaded.markStarboardPosted(guild, message), false);
+  assert.equal(reloaded.clearStarboardPosted(guild, message), true);
+  assert.equal(hasStarboardPost(guild, message), false);
 });
 
 test('welcome and goodbye channel configuration persists by guild', () => {
