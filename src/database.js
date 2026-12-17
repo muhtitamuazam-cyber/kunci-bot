@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { assertSafePostgresConnectionString } from './database-config.js';
 
 const { Pool } = pg;
 let pool;
@@ -8,7 +9,7 @@ let state = { configured: databaseConfigured(), connected: false, lastError: nul
 export function databaseConfigured() { return Boolean(process.env.DATABASE_URL); }
 
 function connectionString() {
-  const raw = process.env.DATABASE_URL;
+  const raw = assertSafePostgresConnectionString(process.env.DATABASE_URL);
   if (!raw) return raw;
   try {
     const url = new URL(raw);
@@ -36,7 +37,10 @@ export async function initDatabase() {
   if (!databaseConfigured()) return state;
   if (state.connected) return state;
   if (initPromise) return initPromise;
-  pool ??= new Pool({ connectionString: connectionString(), ssl: { rejectUnauthorized: false }, max: 3, connectionTimeoutMillis: 3000, idleTimeoutMillis: 10000, statement_timeout: 5000 });
+  if (!pool) {
+    try { pool = new Pool({ connectionString: connectionString(), ssl: { rejectUnauthorized: false }, max: 3, connectionTimeoutMillis: 3000, idleTimeoutMillis: 10000, statement_timeout: 5000 }); }
+    catch (error) { markDatabaseError(error); throw error; }
+  }
   initPromise = (async () => {
     let client;
     try {
