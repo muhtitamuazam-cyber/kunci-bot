@@ -24,7 +24,7 @@ export function markBirthdayAnnounced(guildId, userId, year) {
   if (!years.includes(String(year))) years.push(String(year));
   data.birthdayAnnouncements[guildId][userId] = years.slice(-5); save(data);
 }
-export function createReport(guildId, reporterId, subjectId, reason) { const data = load(); data.reports[guildId] ??= []; const row = { id: `${Date.now()}`, reporterId, subjectId, reason, status: 'open', at: new Date().toISOString() }; data.reports[guildId].push(row); save(data); return row; }
+export function createReport(guildId, reporterId, subjectId, reason) { const data = load(); data.reports[guildId] ??= []; let id = String(Date.now()); while (data.reports[guildId].some(report => report.id === id)) id = String(Number(id) + 1); const row = { id, reporterId, subjectId, reason, status: 'open', at: new Date().toISOString() }; data.reports[guildId].push(row); save(data); return row; }
 export function reports(guildId) { return load().reports[guildId] ?? []; }
 export function resolveReport(guildId, reportId, resolverId, resolution = '') {
   const data = load(); const row = data.reports[guildId]?.find(report => report.id === reportId);

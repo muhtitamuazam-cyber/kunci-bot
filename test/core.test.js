@@ -204,6 +204,8 @@ test('birthday and reports persist', () => {
   const guild = `social-guild-${Date.now()}`;
   assert.equal(setBirthday(guild, 'member', '12-31'), '12-31');
   const row = createReport(guild, 'reporter', 'member', 'spam');
+  const concurrentRow = createReport(guild, 'reporter-2', 'member-2', 'scam');
+  assert.notEqual(concurrentRow.id, row.id, 'reports created in the same millisecond must have distinct IDs');
   assert.equal(reports(guild)[0].id, row.id);
   assert.equal(reports(guild)[0].status, 'open');
   const resolved = resolveReport(guild, row.id, 'moderator', 'reviewed');
