@@ -18,6 +18,7 @@ import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
 import { buildDashboardModules } from '../src/dashboard-modules.js';
 import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
 import { recordAuditSafely } from '../src/audit-safety.js';
+import { deliverEventReminder } from '../src/event-reminders.js';
 import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -359,6 +360,34 @@ test('events require an explicit timezone and retain one pending reminder across
   assert.equal(markEventReminderSent(guild, row.id).reminderSent, true);
   assert.equal(markEventReminderSent(guild, row.id), null);
   assert.equal(pendingEventReminders().some(event => event.id === row.id), false);
+});
+
+test('event reminder retries transient delivery failures and stops after delivery', async () => {
+  const event = { guildId: 'guild', id: 'event-1', channelId: 'channel', name: 'KUNCI Cup', eventAt: 2_000_000 };
+  const errors = [];
+  const failedFetch = await deliverEventReminder(event, {
+    fetchChannel: async () => { throw new Error('Discord unavailable'); }, markSent: () => assert.fail('must not persist failed delivery'),
+    now: () => 1_000_000, logError: name => errors.push(name),
+  });
+  assert.deepEqual(failedFetch, { status: 'retry', retry: true });
+
+  let payload;
+  let marked;
+  const sent = await deliverEventReminder(event, {
+    fetchChannel: async () => ({ isTextBased: () => true, send: async value => { payload = value; return { id: 'message' }; } }),
+    markSent: (...args) => { marked = args; }, now: () => 1_000_000,
+  });
+  assert.deepEqual(sent, { status: 'sent', retry: false });
+  assert.deepEqual(marked, ['guild', 'event-1']);
+  assert.deepEqual(payload.allowedMentions, { parse: [] });
+
+  const sentButUnrecorded = await deliverEventReminder(event, {
+    fetchChannel: async () => ({ isTextBased: () => true, send: async () => ({ id: 'message-2' }) }),
+    markSent: () => { throw new Error('snapshot write failed'); }, now: () => 1_000_000,
+    logError: name => errors.push(name),
+  });
+  assert.deepEqual(sentButUnrecorded, { status: 'sent_unrecorded', retry: false });
+  assert.deepEqual(errors, ['event_reminder_channel_error', 'event_reminder_persist_error']);
 });
 
 test('birthday and reports persist', () => {

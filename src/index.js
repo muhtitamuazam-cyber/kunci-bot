@@ -26,6 +26,7 @@ import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton, toggleSelfRole
 import { setCommandRegistrationState } from './command-registration-state.js';
 import { createStarboardReactionHandler } from './starboard.js';
 import { processMemberJoin, processMemberLeave } from './member-join.js';
+import { deliverEventReminder } from './event-reminders.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -221,11 +222,12 @@ function scheduleEventReminder(event) {
   const wait = reminderAt - Date.now();
   if (wait > 2_147_000_000) { setTimeout(() => scheduleEventReminder(event), 2_147_000_000); return; }
   setTimeout(async () => {
-    const channel = await client.channels.fetch(event.channelId).catch(() => null);
-    if (!channel?.isTextBased()) { if (event.eventAt > Date.now()) setTimeout(() => scheduleEventReminder(event), 60_000); return; }
-    const message = await channel.send({ content: `⏰ Pengingat: event **${event.name}** dimulai <t:${Math.floor(event.eventAt / 1000)}:R> (<t:${Math.floor(event.eventAt / 1000)}:f>).`, allowedMentions: { parse: [] } }).catch(() => null);
-    if (message) markEventReminderSent(event.guildId, event.id);
-    else if (event.eventAt > Date.now()) setTimeout(() => scheduleEventReminder(event), 60_000);
+    const result = await deliverEventReminder(event, {
+      fetchChannel: channelId => client.channels.fetch(channelId),
+      markSent: markEventReminderSent,
+      logError: (name, error) => console.error(name, error?.message ?? 'unknown'),
+    });
+    if (result.retry) setTimeout(() => scheduleEventReminder(event), 60_000);
   }, Math.max(0, wait));
 }
 
