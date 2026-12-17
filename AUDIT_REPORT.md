@@ -30,7 +30,7 @@ Portal Discord mengonfirmasi aplikasi sudah masuk Discovery. Smoke live kini men
 
 ## Repository dan pemeriksaan
 
-- `npm test`: 63 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; squad/random teams teruji unit dan terdeploy pada `6c62085`; dashboard revalidation izin staf teruji unit dan live pada `7f5df0f`.
+- Fitur LFG kini mendukung create/list/join/leave/close, pembatasan close ke pemilik, dan balasan tanpa mention otomatis. `npm test`: 64 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; squad/random teams teruji unit dan terdeploy pada `6c62085`; dashboard revalidation izin staf teruji unit dan live pada `7f5df0f`.
 - `npm audit --omit=dev`: 0 kerentanan.
 - Tes persistence mensimulasikan restore PostgreSQL, unggah lokal, backup lokal sebelum restore, penulisan, dan restart. Ini bukti simulasi, bukan pembuktian kesamaan setiap payload produksi.
 - Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan dua snapshot, mengunggah satu snapshot lokal, dan membuat dua backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.

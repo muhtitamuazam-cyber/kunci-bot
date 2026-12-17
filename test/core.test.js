@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
 import { shop, transfer, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, useItem } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
-import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, createEvent, createGiveaway, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from '../src/gaming.js';
+import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from '../src/gaming.js';
 import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
 import { addReminder, hasReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
@@ -192,6 +192,23 @@ test('random teams shuffle uniformly with Fisher-Yates and preserve every unique
   const flattened = teams.flat();
   assert.deepEqual(new Set(flattened), new Set(['a', 'b', 'c', 'd']));
   assert.throws(() => randomTeams(['a'], 0), RangeError);
+});
+
+test('LFG interest lifecycle persists, rejects duplicate joins and limits closing to its owner', () => {
+  const guild = `lfg-guild-${Date.now()}`;
+  const row = createLfg(guild, 'owner', 'MGL', 'Cari 2 teman');
+  assert.equal(row.status, 'open');
+  assert.deepEqual(listLfg(guild), [row]);
+  assert.equal(joinLfg(guild, row.id, 'member').ok, true);
+  assert.equal(joinLfg(guild, row.id, 'member').reason, 'already_joined');
+  assert.equal(listLfg(guild)[0].participants.length, 1);
+  assert.equal(leaveLfg(guild, row.id, 'member').ok, true);
+  assert.equal(leaveLfg(guild, row.id, 'member').reason, 'not_joined');
+  assert.equal(closeLfg(guild, row.id, 'stranger').reason, 'not_owner');
+  assert.equal(closeLfg(guild, row.id, 'owner').ok, true);
+  assert.deepEqual(listLfg(guild), []);
+  assert.equal(listLfg(guild, { includeClosed: true })[0].status, 'closed');
+  assert.equal(joinLfg(guild, row.id, 'member').reason, 'closed');
 });
 
 test('squad lifecycle enforces ownership, membership and capacity', () => {

@@ -8,8 +8,34 @@ function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); 
 function save(data) { writeJsonFile(file, data); }
 function uniqueTimestampId(rows) { const used = new Set(rows.map(row => String(row.id))); let id = Date.now(); while (used.has(String(id))) id += 1; return String(id); }
 function zonedFutureTime(value) { if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return null; const timestamp = Date.parse(value); return Number.isFinite(timestamp) && timestamp > Date.now() ? timestamp : null; }
-export function createLfg(guildId, userId, game, details) { const data = load(); data.lfg[guildId] ??= []; const row = { id: uniqueTimestampId(data.lfg[guildId]), userId, game, details, at: new Date().toISOString() }; data.lfg[guildId].push(row); save(data); return row; }
-export function listLfg(guildId) { return load().lfg[guildId] ?? []; }
+export function createLfg(guildId, userId, game, details) { const data = load(); data.lfg[guildId] ??= []; const row = { id: uniqueTimestampId(data.lfg[guildId]), userId, game: String(game).trim().slice(0, 60), details: String(details).trim().slice(0, 500), participants: [], status: 'open', at: new Date().toISOString() }; data.lfg[guildId].push(row); save(data); return row; }
+export function listLfg(guildId, { includeClosed = false } = {}) {
+  const rows = load().lfg[guildId] ?? [];
+  return includeClosed ? rows : rows.filter(row => row.status !== 'closed');
+}
+export function joinLfg(guildId, lfgId, userId) {
+  const data = load(); const row = data.lfg?.[guildId]?.find(item => String(item.id) === String(lfgId));
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (row.status === 'closed') return { ok: false, reason: 'closed', row };
+  row.participants ??= [];
+  if (row.participants.includes(userId)) return { ok: false, reason: 'already_joined', row };
+  row.participants.push(userId); save(data); return { ok: true, row };
+}
+export function leaveLfg(guildId, lfgId, userId) {
+  const data = load(); const row = data.lfg?.[guildId]?.find(item => String(item.id) === String(lfgId));
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (row.status === 'closed') return { ok: false, reason: 'closed', row };
+  row.participants ??= [];
+  if (!row.participants.includes(userId)) return { ok: false, reason: 'not_joined', row };
+  row.participants = row.participants.filter(id => id !== userId); save(data); return { ok: true, row };
+}
+export function closeLfg(guildId, lfgId, userId) {
+  const data = load(); const row = data.lfg?.[guildId]?.find(item => String(item.id) === String(lfgId));
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (row.status === 'closed') return { ok: false, reason: 'closed', row };
+  if (row.userId !== userId) return { ok: false, reason: 'not_owner', row };
+  row.status = 'closed'; row.closedAt = new Date().toISOString(); save(data); return { ok: true, row };
+}
 export function createSquad(guildId, ownerId, name, game, capacity = 5) {
   const normalizedName = String(name).trim().replace(/\s+/g, ' ').slice(0, 60);
   const normalizedGame = String(game).trim().replace(/\s+/g, ' ').slice(0, 40);

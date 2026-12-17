@@ -5,7 +5,7 @@ import { registerSlashCommands, shouldClearGuildCommands } from './command-regis
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
 import { askOpenRouter, forgetMemoryForUser } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
-import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from './gaming.js';
+import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from './social.js';
 import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, hasReminder, pendingReminders, removeReminder } from './reminders.js';
@@ -662,8 +662,15 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'lfg') {
       const sub = interaction.options.getSubcommand();
-      if (sub === 'create') { const row = createLfg(interaction.guildId, interaction.user.id, interaction.options.getString('game', true), interaction.options.getString('details', true)); await interaction.reply(`🎮 LFG dibuat untuk **${row.game}**: ${row.details}`); }
-      else { const rows = listLfg(interaction.guildId).slice(-10); await interaction.reply(rows.length ? rows.map(row => `🎮 <@${row.userId}> — **${row.game}**: ${row.details}`).join('\n') : 'Belum ada posting LFG.'); }
+      if (sub === 'create') { const row = createLfg(interaction.guildId, interaction.user.id, interaction.options.getString('game', true), interaction.options.getString('details', true)); await interaction.reply({ content: `🎮 LFG dibuat untuk **${row.game}**: ${row.details}\nID: \`${row.id}\``, allowedMentions: { parse: [] } }); }
+      else if (sub === 'list') { const rows = listLfg(interaction.guildId).slice(-10); await interaction.reply({ content: rows.length ? rows.map(row => `🎮 <@${row.userId}> — **${row.game}**: ${row.details} — ${row.participants?.length ?? 0} tertarik — ID \`${row.id}\``).join('\n') : 'Belum ada posting LFG.', allowedMentions: { parse: [] } }); }
+      else {
+        const id = interaction.options.getString('id', true);
+        const result = sub === 'join' ? joinLfg(interaction.guildId, id, interaction.user.id) : sub === 'leave' ? leaveLfg(interaction.guildId, id, interaction.user.id) : closeLfg(interaction.guildId, id, interaction.user.id);
+        const success = sub === 'join' ? `✅ Minat kamu dicatat untuk LFG **${result.row?.game}**.` : sub === 'leave' ? 'Minat kamu sudah dibatalkan.' : 'Posting LFG kamu ditutup.';
+        const failures = { not_found: 'Posting LFG tidak ditemukan.', closed: 'Posting LFG sudah ditutup.', already_joined: 'Minat kamu sudah tercatat.', not_joined: 'Kamu belum bergabung pada posting ini.', not_owner: 'Hanya pembuat posting yang dapat menutupnya.' };
+        await interaction.reply({ content: result.ok ? success : failures[result.reason], ephemeral: !result.ok, allowedMentions: { parse: [] } });
+      }
       return;
     }
     if (interaction.commandName === 'squad') {
