@@ -13,10 +13,10 @@ Application ID existing: `1545636382318272552`
 
 ## Bukti status terkini
 
-- Smoke live read-only lulus: build `c78baf3`, bot ready, satu guild, 64 commands, knowledge base tersedia, OpenRouter dan OAuth terkonfigurasi, PostgreSQL connected.
-- Sinkronisasi snapshot terakhir: 3 ditemukan, 0 restore, 3 upload, 0 backup lokal, 0 row tidak dikenal. File Manager HOKAS menunjukkan lima file JSON/schema di `data/`; tiga data aktif terbaru adalah AI memory, economy, dan moderation. Isi payload tidak diperiksa.
+- Smoke live read-only lulus: build `fc2e167`, bot ready, satu guild, 64 commands, knowledge base tersedia, OpenRouter dan OAuth terkonfigurasi, PostgreSQL connected.
+- Sinkronisasi terbaru setelah deploy: 3 ditemukan, 3 restore, 0 upload, 3 backup lokal sebelum restore, 0 row tidak dikenal. File Manager HOKAS sebelumnya menunjukkan lima file JSON/schema di `data/`; isi payload tidak diperiksa.
 - Satu `/ask` terverifikasi di autocomplete sebelumnya; propagasi listing Discovery publik belum dibuktikan.
-- Verifikasi lokal saat audit ini: 56/56 tes lulus; `npm audit --omit=dev` menemukan 0 kerentanan.
+- Verifikasi lokal saat audit ini: 58/58 tes lulus; `npm audit --omit=dev` menemukan 0 kerentanan. Patch retrieval aturan berbahasa Indonesia masih perlu live deploy/verification.
 - HOKAS free tier perlu verifikasi berkala. Perpanjangan +24 jam terakhir diselesaikan pengguna; uptime berkelanjutan tidak terjamin.
 
 ## Batas bukti dan pekerjaan tersisa

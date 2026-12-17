@@ -407,6 +407,13 @@ test('AI knowledge retrieval returns only relevant community context', () => {
   assert.equal(result.topics, undefined);
 });
 
+test('AI knowledge retrieval maps Indonesian rule questions to the rules section', () => {
+  const result = JSON.parse(retrieveKnowledge('Apa saja aturan umum komunitas?'));
+  assert.ok(Array.isArray(result.rules));
+  assert.equal(result.topics, undefined);
+  assert.ok(result.rules.some(rule => rule.includes('spam')));
+});
+
 test('AI rejects invalid input before provider configuration lookup', async () => {
   await assert.rejects(() => askOpenRouter(''), /question is required/);
   await assert.rejects(() => askOpenRouter('x'.repeat(2_001)), /too long/);

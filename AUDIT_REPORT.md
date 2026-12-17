@@ -14,9 +14,9 @@ Audit diperbarui: 17 Desember 2026
 `npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026:
 
 - `/healthz`: sehat; `/api/status`: HTTP berhasil.
-- Build `c78baf3`, bot siap, satu guild, 64 slash commands.
+- Build `fc2e167`, bot siap, satu guild, 64 slash commands.
 - Application ID sesuai aplikasi existing; model `openrouter/free`; knowledge base tersedia; OpenRouter dan OAuth terkonfigurasi.
-- PostgreSQL tersambung. Sinkronisasi terakhir melaporkan 3 snapshot, 0 restore, 3 upload, 0 backup lokal, 0 row tidak dikenal.
+- PostgreSQL tersambung. Sesudah deploy `fc2e167`, sinkronisasi terakhir melaporkan 3 snapshot, 3 restore, 0 upload, 3 backup lokal sebelum restore, 0 row tidak dikenal.
 - Tenor tidak dikonfigurasi. `/gif` memakai fallback tanpa API key.
 - HOKAS gratis memerlukan verifikasi pengguna berkala; perpanjangan +24 jam terakhir dilakukan pengguna. Jangan anggap uptime jangka panjang terjamin.
 
@@ -24,10 +24,10 @@ Discord autocomplete sebelumnya diverifikasi menampilkan satu `/ask`; perbaikan 
 
 ## Repository dan pemeriksaan
 
-- `npm test`: 56 lulus, 0 gagal.
+- `npm test`: 58 lulus, 0 gagal. Alias retrieval aturan Indonesia baru diuji lokal; belum masuk build produksi.
 - `npm audit --omit=dev`: 0 kerentanan.
 - Tes persistence mensimulasikan restore PostgreSQL, unggah lokal, backup lokal sebelum restore, penulisan, dan restart. Ini bukti simulasi, bukan pembuktian kesamaan setiap payload produksi.
-- Di File Manager HOKAS, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). `backups/` ada, tetapi isi folder belum diperiksa. Tiga file yang berubah pada 17 Desember adalah AI memory, economy, dan moderation; hasil ini konsisten dengan tiga snapshot database. Isi data member tidak dibaca.
+- Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan tiga snapshot database dan membuat tiga backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.
 - Sebagian data JSON workspace lokal jauh lebih besar daripada file HOKAS. Data lokal tidak disalin ke produksi karena berpotensi berisi state/member yang berbeda.
 
 ## Cakupan fitur

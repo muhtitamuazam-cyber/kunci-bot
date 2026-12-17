@@ -6,6 +6,11 @@ const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
 const model = process.env.OPENROUTER_MODEL || 'openrouter/free';
 const memoryFile = path.resolve('data', 'ai-memory.json');
 const requests = new Map();
+const knowledgeAliases = {
+  community: new Set(['community', 'komunitas', 'server', 'guild']),
+  rules: new Set(['rule', 'rules', 'aturan', 'peraturan', 'ketentuan', 'larangan', 'promosi', 'spam', 'scam', 'phishing']),
+  topics: new Set(['topic', 'topics', 'topik', 'game', 'gaming', 'mgl', 'amk', 'point', 'blank']),
+};
 fs.mkdirSync(path.dirname(memoryFile), { recursive: true });
 function knowledge() { try { return fs.readFileSync(path.resolve('data', 'knowledge.json'), 'utf8'); } catch { return '{}'; } }
 export function retrieveKnowledge(query) {
@@ -14,6 +19,7 @@ export function retrieveKnowledge(query) {
   const terms = String(query).toLocaleLowerCase('id-ID').split(/[^\p{L}\p{N}]+/u).filter(term => term.length >= 3);
   const entries = Object.entries(source);
   const selected = entries.filter(([key, value]) => {
+    if (terms.some(term => knowledgeAliases[key]?.has(term))) return true;
     const text = `${key} ${Array.isArray(value) ? value.join(' ') : String(value)}`.toLocaleLowerCase('id-ID');
     return terms.some(term => text.includes(term));
   });
