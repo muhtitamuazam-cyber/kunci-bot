@@ -22,6 +22,7 @@ export const commands = [
   new SlashCommandBuilder().setName('summarize').setDescription('Ringkas teks.').addStringOption(o => o.setName('text').setDescription('Teks').setRequired(true)),
   new SlashCommandBuilder().setName('explain').setDescription('Jelaskan topik.').addStringOption(o => o.setName('topic').setDescription('Topik').setRequired(true)),
   new SlashCommandBuilder().setName('forgetme').setDescription('Hapus memory AI pribadi kamu.'),
+  new SlashCommandBuilder().setName('memory').setDescription('Atur privasi penyimpanan riwayat AI kamu.').addSubcommand(s => s.setName('status').setDescription('Lihat pengaturan penyimpanan AI')).addSubcommand(s => s.setName('disable').setDescription('Matikan dan hapus riwayat AI kamu')).addSubcommand(s => s.setName('enable').setDescription('Aktifkan kembali penyimpanan riwayat AI')),
   new SlashCommandBuilder()
     .setName('serverinfo')
     .setDescription('Menampilkan informasi server saat ini.'),

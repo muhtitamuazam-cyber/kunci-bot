@@ -4,7 +4,7 @@ import { commands } from './commands.js';
 import { registerSlashCommands, shouldClearGuildCommands } from './command-registration.js';
 import { hasCommandPermission, requiredCommandPermission } from './command-permissions.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
-import { askOpenRouter, forgetMemoryForUser } from './ai.js';
+import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, setMemoryEnabled } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, closeScrim, createEvent, createGiveaway, createLfg, createScrim, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listScrims, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerScrim, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, hasStarboardPost, isValidBirthday, markBirthdayAnnounced, markStarboardPosted, reports, resolveReport, setBirthday } from './social.js';
@@ -374,7 +374,19 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       return;
     }
-    if (interaction.commandName === 'forgetme') { forgetMemoryForUser(interaction.user.id); await interaction.reply({ content: '✅ Semua memory AI kamu di server mana pun sudah dihapus.', ephemeral: true }); return; }
+    if (interaction.commandName === 'forgetme') { forgetMemoryForUser(interaction.user.id); await interaction.reply({ content: '✅ Semua riwayat AI kamu di server mana pun sudah dihapus.', ephemeral: true }); return; }
+    if (interaction.commandName === 'memory') {
+      const action = interaction.options.getSubcommand();
+      if (action === 'status') {
+        await interaction.reply({ content: isMemoryEnabled(interaction.user.id) ? 'Penyimpanan riwayat AI aktif. Gunakan `/memory disable` untuk mematikan dan menghapus riwayat yang tersimpan.' : 'Penyimpanan riwayat AI nonaktif. Percakapan baru tidak disimpan.', ephemeral: true }); return;
+      }
+      if (action === 'disable') {
+        setMemoryEnabled(interaction.user.id, false); forgetMemoryForUser(interaction.user.id);
+        await interaction.reply({ content: '✅ Penyimpanan riwayat AI dimatikan dan riwayat lama kamu dihapus di semua server.', ephemeral: true }); return;
+      }
+      setMemoryEnabled(interaction.user.id, true);
+      await interaction.reply({ content: '✅ Penyimpanan riwayat AI diaktifkan kembali untuk percakapan berikutnya.', ephemeral: true }); return;
+    }
     if (interaction.commandName === 'verification') {
       const sub = interaction.options.getSubcommand();
       if (sub === 'set') { const role = interaction.options.getRole('role', true); if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot perlu Manage Roles dan role verifikasi harus berada di bawah role tertinggi bot.', ephemeral: true }); return; } setVerificationRole(interaction.guildId, role.id); const audited = writeAuditSafely(interaction.guildId, 'verification_role_set', interaction.user.id, role.id, role.name); await interaction.reply(`✅ Role verifikasi disimpan. Member dapat memakai \/verify.${auditNotice(audited)}`); }

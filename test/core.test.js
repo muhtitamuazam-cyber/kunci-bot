@@ -10,7 +10,7 @@ import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/membe
 import { classifyAutomod, isAutomodExempt } from '../src/moderation-policy.js';
 import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setGoodbyeChannel, setLevelReward, setStarboardChannel, setVerificationRole, setWelcomeChannel } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
-import { askOpenRouter, forgetMemoryForUser, retrieveKnowledge } from '../src/ai.js';
+import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, retrieveKnowledge, setMemoryEnabled } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif, findGifSnapGif } from '../src/media.js';
 import { createStarboardReactionHandler } from '../src/starboard.js';
@@ -1021,6 +1021,40 @@ test('forget-me removes the caller memory from every guild and preserves other u
   } finally {
     if (prior === null) fs.rmSync(memoryFile, { force: true });
     else fs.writeFileSync(memoryFile, prior);
+  }
+});
+
+test('AI memory opt-out is persistent, excludes history from prompts, and stops new storage', async () => {
+  const previousKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  const userId = `memory-optout-${Date.now()}`;
+  const memoryKey = `guild:${userId}`;
+  const memoryFile = new URL('../data/ai-memory.json', import.meta.url);
+  const prior = fs.existsSync(memoryFile) ? fs.readFileSync(memoryFile, 'utf8') : null;
+  try {
+    const fixture = prior ? JSON.parse(prior) : {};
+    fixture[memoryKey] = [{ role: 'assistant', content: 'private previous conversation' }];
+    fs.writeFileSync(memoryFile, JSON.stringify(fixture));
+    assert.equal(isMemoryEnabled(userId), true);
+    setMemoryEnabled(userId, false);
+    assert.equal(isMemoryEnabled(userId), false);
+
+    let payload;
+    await askOpenRouter('New question', memoryKey, { fetchImpl: async (_url, init) => {
+      payload = JSON.parse(init.body);
+      return { ok: true, json: async () => ({ choices: [{ message: { content: 'Fresh response.' } }] }) };
+    } });
+    assert.equal(payload.messages.some(row => row.content === 'private previous conversation'), false);
+    const after = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
+    assert.equal(after[memoryKey].length, 1, 'new conversation is not appended while opted out');
+
+    setMemoryEnabled(userId, true);
+    assert.equal(isMemoryEnabled(userId), true);
+  } finally {
+    if (prior === null) fs.rmSync(memoryFile, { force: true });
+    else fs.writeFileSync(memoryFile, prior);
+    if (previousKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previousKey;
   }
 });
 
