@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Routes } from 'discord.js';
-import { registerSlashCommands } from '../src/command-registration.js';
+import { registerSlashCommands, shouldClearGuildCommands } from '../src/command-registration.js';
+
+test('hosted/default runtimes clear guild commands; explicitly marked development keeps them', () => {
+  assert.equal(shouldClearGuildCommands(undefined), true);
+  assert.equal(shouldClearGuildCommands('production'), true);
+  assert.equal(shouldClearGuildCommands('development'), false);
+});
 
 test('command registration syncs global commands and refreshes the development guild', async () => {
   const calls = [];

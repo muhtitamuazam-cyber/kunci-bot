@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Client, Events, GatewayIntentBits, REST } from 'discord.js';
 import { commands } from './commands.js';
-import { registerSlashCommands } from './command-registration.js';
+import { registerSlashCommands, shouldClearGuildCommands } from './command-registration.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
 import { askOpenRouter, forgetMemoryForUser } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
@@ -108,7 +108,7 @@ client.once(Events.ClientReady, async readyClient => {
   if (process.env.REGISTER_COMMANDS_ON_START !== 'false') {
     const clientId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
     const guildId = process.env.DISCORD_GUILD_ID;
-    const clearGuildCommands = process.env.NODE_ENV === 'production';
+    const clearGuildCommands = shouldClearGuildCommands(process.env.NODE_ENV);
     await registerSlashCommands(new REST({ version: '10' }).setToken(token), { clientId, guildId, commands, clearGuildCommands })
       .then(scopes => console.log(`Registered ${commands.length} ${scopes.join(' and ')} slash commands.`))
       .catch(error => console.error('command_register_error', error.message));
