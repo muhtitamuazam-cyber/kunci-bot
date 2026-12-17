@@ -50,6 +50,9 @@ test('dashboard analytics endpoints remain private when OAuth is unconfigured', 
     const reportMutation = await fetch(`http://127.0.0.1:${port}/api/staff/reports/resolve`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ reportId: '123', resolution: 'reviewed' }) });
     assert.equal(reportMutation.status, 401, 'report resolution must require an authenticated staff session');
     assert.deepEqual(await reportMutation.json(), { error: 'authentication_required' });
+    const moderationMutation = await fetch(`http://127.0.0.1:${port}/api/staff/moderation`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ action: 'kick', userId: '12345678901234567', reason: 'test' }) });
+    assert.equal(moderationMutation.status, 401, 'moderation actions must require an authenticated staff session');
+    assert.deepEqual(await moderationMutation.json(), { error: 'authentication_required' });
     const status = await fetch(`http://127.0.0.1:${port}/api/status`);
     assert.equal(status.status, 200);
     const statusBody = await status.json();
