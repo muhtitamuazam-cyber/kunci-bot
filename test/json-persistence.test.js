@@ -86,6 +86,18 @@ test('PostgreSQL snapshots restore, upload writes, and recover values after simu
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(directory, 'economy.json'), 'utf8')), { source: 'postgres-newer' });
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(directory, 'social.json'), 'utf8')), { source: 'local-only' });
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(directory, 'gaming.json'), 'utf8')), { source: 'live-write' });
+
+    await closeJsonPersistence();
+    saved.set('economy.json', { file_name: 'economy.json', payload: { source: 'recovered-corrupt-local' }, updated_at: '2099-01-01T00:00:00Z' });
+    fs.writeFileSync(localFile, '{truncated local data');
+    const future = new Date('2100-01-01T00:00:00Z'); fs.utimesSync(localFile, future, future);
+    const recovered = await initPostgresJsonPersistence({ directory, pool: fakePool });
+    assert.equal(recovered.connected, true);
+    assert.equal(recovered.restored, 1, 'invalid local JSON must not outrank a valid database snapshot even with a newer mtime');
+    assert.deepEqual(JSON.parse(fs.readFileSync(localFile, 'utf8')), { source: 'recovered-corrupt-local' });
+    const corruptBackup = fs.readdirSync(path.join(directory, 'backups')).find(name => name.startsWith('corrupt-postgres-restore-') && name.endsWith('economy.json'));
+    assert.ok(corruptBackup, 'the invalid local file must be preserved before restoring the database snapshot');
+    assert.equal(fs.readFileSync(path.join(directory, 'backups', corruptBackup), 'utf8'), '{truncated local data');
   } finally {
     await closeJsonPersistence();
     fs.rmSync(directory, { recursive: true, force: true });

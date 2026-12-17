@@ -25,6 +25,32 @@ function safeError(error) {
     .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, 'postgresql://[redacted]');
 }
 
+function readLocalJson(target) {
+  try { return { valid: true, payload: JSON.parse(fs.readFileSync(target, 'utf8')) }; }
+  catch { return { valid: false, payload: null }; }
+}
+
+function backupLocalFile(target, prefix, name) {
+  const directory = path.join(path.dirname(target), 'backups');
+  fs.mkdirSync(directory, { recursive: true });
+  const base = `${prefix}-${Date.now()}-${name}`;
+  let backup = path.join(directory, base);
+  let suffix = 1;
+  while (fs.existsSync(backup)) backup = path.join(directory, `${base}.${suffix++}`);
+  fs.copyFileSync(target, backup);
+  return backup;
+}
+
+function atomicWriteJson(target, payload) {
+  const temporary = `${target}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(payload, null, 2), { flag: 'wx' });
+    fs.renameSync(temporary, target);
+  } finally {
+    if (fs.existsSync(temporary)) fs.rmSync(temporary, { force: true });
+  }
+}
+
 export function getJsonPersistenceStatus() { return { ...state }; }
 
 function schedulePostgresRetry() {
@@ -65,20 +91,22 @@ export async function initJsonPersistence({ directory = dataDir, connectionStrin
       const localExists = localNames.has(name) && fs.existsSync(target);
       const dbTime = new Date(row.updated_at).getTime();
       const localTime = localExists ? fs.statSync(target).mtimeMs : -1;
-      if (localExists && localTime > dbTime) {
-        await persistSnapshot(name, JSON.parse(fs.readFileSync(target, 'utf8')));
+      const local = localExists ? readLocalJson(target) : { valid: false, payload: null };
+      if (localExists && local.valid && localTime > dbTime) {
+        await persistSnapshot(name, local.payload);
       } else {
-        if (localExists) {
-          const backup = path.join(directory, 'backups', `pre-mysql-restore-${Date.now()}-${name}`);
-          fs.mkdirSync(path.dirname(backup), { recursive: true });
-          fs.copyFileSync(target, backup);
-        }
+        if (localExists) backupLocalFile(target, local.valid ? 'pre-mysql-restore' : 'corrupt-mysql-restore', name);
         const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-        fs.writeFileSync(target, JSON.stringify(payload, null, 2));
+        atomicWriteJson(target, payload);
       }
     }
     for (const name of localNames) {
-      if (!snapshots.has(name)) await persistSnapshot(name, JSON.parse(fs.readFileSync(path.join(directory, name), 'utf8')));
+      if (!snapshots.has(name)) {
+        const target = path.join(directory, name);
+        const local = readLocalJson(target);
+        if (!local.valid) { backupLocalFile(target, 'corrupt-mysql-upload', name); throw new Error(`invalid_local_json:${name}`); }
+        await persistSnapshot(name, local.payload);
+      }
     }
     snapshotWriter = (name, data) => persistSnapshot(name, data);
     state = { ...state, configured: true, connected: true, lastError: null, backend: 'mysql' };
@@ -111,24 +139,26 @@ export async function initPostgresJsonPersistence({ directory = dataDir, pool: i
       const localExists = localNames.has(name) && fs.existsSync(target);
       const databaseTime = new Date(row.updated_at).getTime();
       const localTime = localExists ? fs.statSync(target).mtimeMs : -1;
-      if (localExists && localTime > databaseTime) {
-        await persistPostgresSnapshot(name, JSON.parse(fs.readFileSync(target, 'utf8')));
+      const local = localExists ? readLocalJson(target) : { valid: false, payload: null };
+      if (localExists && local.valid && localTime > databaseTime) {
+        await persistPostgresSnapshot(name, local.payload);
         syncStats.uploaded += 1;
       } else {
         if (localExists) {
-          const backup = path.join(directory, 'backups', `pre-postgres-restore-${Date.now()}-${name}`);
-          fs.mkdirSync(path.dirname(backup), { recursive: true });
-          fs.copyFileSync(target, backup);
+          backupLocalFile(target, local.valid ? 'pre-postgres-restore' : 'corrupt-postgres-restore', name);
           syncStats.backedUp += 1;
         }
         const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-        fs.writeFileSync(target, JSON.stringify(payload, null, 2));
+        atomicWriteJson(target, payload);
         syncStats.restored += 1;
       }
     }
     for (const name of localNames) {
       if (!snapshots.has(name)) {
-        await persistPostgresSnapshot(name, JSON.parse(fs.readFileSync(path.join(directory, name), 'utf8')));
+        const target = path.join(directory, name);
+        const local = readLocalJson(target);
+        if (!local.valid) { backupLocalFile(target, 'corrupt-postgres-upload', name); throw new Error(`invalid_local_json:${name}`); }
+        await persistPostgresSnapshot(name, local.payload);
         syncStats.uploaded += 1;
       }
     }
@@ -165,8 +195,7 @@ async function persistPostgresSnapshot(name, data) {
 }
 
 export function writeJsonFile(filePath, data, { directory = dataDir } = {}) {
-  const serialized = JSON.stringify(data, null, 2);
-  fs.writeFileSync(filePath, serialized);
+  atomicWriteJson(filePath, data);
   if (!snapshotWriter || path.dirname(path.resolve(filePath)) !== path.resolve(directory) || !persistedFiles.has(path.basename(filePath))) return;
   const name = path.basename(filePath);
   const previous = writes.get(name) ?? Promise.resolve();
