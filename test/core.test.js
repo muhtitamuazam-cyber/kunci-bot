@@ -375,7 +375,7 @@ test('event reminder retries transient delivery failures and stops after deliver
   let marked;
   const sent = await deliverEventReminder(event, {
     fetchChannel: async () => ({ isTextBased: () => true, send: async value => { payload = value; return { id: 'message' }; } }),
-    markSent: (...args) => { marked = args; }, now: () => 1_000_000,
+    markSent: (...args) => { marked = args; return { guildId: args[0], id: args[1] }; }, now: () => 1_000_000,
   });
   assert.deepEqual(sent, { status: 'sent', retry: false });
   assert.deepEqual(marked, ['guild', 'event-1']);
@@ -388,6 +388,14 @@ test('event reminder retries transient delivery failures and stops after deliver
   });
   assert.deepEqual(sentButUnrecorded, { status: 'sent_unrecorded', retry: false });
   assert.deepEqual(errors, ['event_reminder_channel_error', 'event_reminder_persist_error']);
+
+  const latePersistence = await deliverEventReminder(event, {
+    fetchChannel: async () => ({ isTextBased: () => true, send: async () => ({ id: 'message-3' }) }),
+    markSent: () => null, now: () => event.eventAt + 1,
+    logError: name => errors.push(name),
+  });
+  assert.deepEqual(latePersistence, { status: 'sent_unrecorded', retry: false });
+  assert.equal(errors.at(-1), 'event_reminder_persist_skipped');
 });
 
 test('birthday and reports persist', () => {
