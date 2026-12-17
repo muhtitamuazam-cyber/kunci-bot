@@ -19,6 +19,7 @@ import { setDashboardClient } from './dashboard.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from './tickets.js';
 import { filterEmojiCategory } from './emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
+import { createActivityXpGate } from './activity-xp.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -36,7 +37,8 @@ const client = new Client({ intents });
 setDashboardClient(client);
 const spamWindows = new Map();
 const moderationCooldown = new Map();
-const xpCooldown = new Map();
+const canRewardActivityXp = createActivityXpGate({ cooldownMs: 60_000 });
+const canRewardVoiceXp = createActivityXpGate({ cooldownMs: 60 * 60_000 });
 const voiceSessions = new Map();
 const inviteCache = new Map();
 const inviteFetchQueues = new Map();
@@ -270,12 +272,10 @@ client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
 client.on(Events.MessageCreate, async message => {
   if (!message.guild || message.author.bot || !message.member) return;
   const key = `${message.guild.id}:${message.author.id}`; const now = Date.now();
-  const lastXp = xpCooldown.get(key) ?? 0;
-  if (now - lastXp >= 60_000) {
+  if (canRewardActivityXp(key, now)) {
     const oldXp = account(message.author.id, message.guild.id).xp;
     const updated = gainXp(message.author.id, 2, message.guild.id);
     if (updated.level > Math.floor(oldXp / 100) + 1) void syncLevelReward(message.member, updated.level);
-    xpCooldown.set(key, now);
   }
   const recent = (spamWindows.get(key) ?? []).filter(time => now - time < 10_000); recent.push(now); spamWindows.set(key, recent);
   const automodExempt = isAutomodExempt(message.member);
@@ -311,10 +311,15 @@ client.on(Events.MessageReactionAdd, async reaction => {
 
 client.on(Events.VoiceStateUpdate, (oldState, newState) => {
   const key = `${newState.guild.id}:${newState.id}`;
-  if (!oldState.channelId && newState.channelId) voiceSessions.set(key, Date.now());
+  if (!oldState.channelId && newState.channelId && !newState.member?.user.bot && newState.channelId !== newState.guild.afkChannelId) voiceSessions.set(key, Date.now());
+  if (oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
+    if (!newState.member?.user.bot && newState.channelId !== newState.guild.afkChannelId) voiceSessions.set(key, Date.now());
+    else voiceSessions.delete(key);
+  }
   if (oldState.channelId && !newState.channelId) {
     const started = voiceSessions.get(key); voiceSessions.delete(key);
-    if (started && Date.now() - started >= 600_000) {
+    const remainedAudible = !oldState.selfMute && !oldState.serverMute && !oldState.selfDeaf && !oldState.serverDeaf;
+    if (started && Date.now() - started >= 600_000 && remainedAudible && !newState.member?.user.bot && canRewardVoiceXp(key)) {
       const oldXp = account(newState.id, newState.guild.id).xp;
       const result = gainXp(newState.id, 25, newState.guild.id);
       if (result.level > Math.floor(oldXp / 100) + 1) void newState.guild.members.fetch(newState.id).then(member => syncLevelReward(member, result.level)).catch(() => {});
@@ -327,14 +332,6 @@ client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
     await persistenceReady;
-    if (interaction.guildId && !['rank', 'leaderboard'].includes(interaction.commandName)) {
-      const oldXp = account(interaction.user.id, interaction.guildId).xp;
-      const updated = gainXp(interaction.user.id, 5, interaction.guildId);
-      if (updated.level > Math.floor(oldXp / 100) + 1 && interaction.guild) {
-        const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
-        await syncLevelReward(member, updated.level);
-      }
-    }
     if (interaction.commandName === 'ping') {
       await interaction.reply(`Pong! ${client.ws.ping}ms`);
       return;

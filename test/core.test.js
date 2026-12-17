@@ -16,6 +16,7 @@ import { findCommonsGif } from '../src/media.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
+import { createActivityXpGate } from '../src/activity-xp.js';
 import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
@@ -169,6 +170,19 @@ test('automatic moderation classifies only at the configured thresholds', () => 
   assert.equal(classifyAutomod({ massMention: true }), 'mass_mention');
   assert.equal(classifyAutomod({ phishing: true }), 'phishing');
   assert.equal(classifyAutomod({ phishing: true, massMention: true, recentCount: 7 }), 'phishing');
+});
+
+test('activity XP is rate-limited per user and guild', () => {
+  const gate = createActivityXpGate({ cooldownMs: 60_000 });
+  assert.equal(gate('guild:user', 100_000), true);
+  assert.equal(gate('guild:user', 100_001), false, 'repeated activity cannot bypass the cooldown');
+  assert.equal(gate('guild:other', 100_001), true);
+  assert.equal(gate('other-guild:user', 100_001), true);
+  assert.equal(gate('guild:user', 160_000), true);
+  const voiceGate = createActivityXpGate({ cooldownMs: 60 * 60_000 });
+  assert.equal(voiceGate('guild:user', 100_000), true);
+  assert.equal(voiceGate('guild:user', 700_000), false, 'voice rewards have a separate hourly farming limit');
+  assert.equal(voiceGate('guild:user', 3_700_000), true);
 });
 
 test('random teams preserve every unique member', () => {
