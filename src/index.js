@@ -3,7 +3,7 @@ import { Client, Events, GatewayIntentBits, REST } from 'discord.js';
 import { commands } from './commands.js';
 import { registerSlashCommands } from './command-registration.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
-import { askOpenRouter, forgetMemory } from './ai.js';
+import { askOpenRouter, forgetMemoryForUser } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from './social.js';
@@ -373,7 +373,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       return;
     }
-    if (interaction.commandName === 'forgetme') { forgetMemory(`${interaction.guildId ?? 'dm'}:${interaction.user.id}`); await interaction.reply({ content: '✅ Memory AI kamu sudah dihapus.', ephemeral: true }); return; }
+    if (interaction.commandName === 'forgetme') { forgetMemoryForUser(interaction.user.id); await interaction.reply({ content: '✅ Semua memory AI kamu di server mana pun sudah dihapus.', ephemeral: true }); return; }
     if (interaction.commandName === 'verification') {
       const sub = interaction.options.getSubcommand();
       if (sub === 'set') { const role = interaction.options.getRole('role', true); if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot perlu Manage Roles dan role verifikasi harus berada di bawah role tertinggi bot.', ephemeral: true }); return; } setVerificationRole(interaction.guildId, role.id); await interaction.reply('✅ Role verifikasi disimpan. Member dapat memakai `/verify`.'); }

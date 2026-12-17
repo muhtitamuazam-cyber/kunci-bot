@@ -10,7 +10,7 @@ import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/membe
 import { classifyAutomod, isAutomodExempt } from '../src/moderation-policy.js';
 import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setGoodbyeChannel, setLevelReward, setStarboardChannel, setVerificationRole, setWelcomeChannel } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
-import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
+import { askOpenRouter, forgetMemoryForUser, retrieveKnowledge } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif } from '../src/media.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
@@ -446,6 +446,30 @@ test('AI treats saved conversation history as untrusted and non-authoritative', 
     else fs.writeFileSync(memoryFile, prior);
     if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = previous;
+  }
+});
+
+test('forget-me removes the caller memory from every guild and preserves other users', () => {
+  const userId = `forget-${Date.now()}`;
+  const memoryFile = new URL('../data/ai-memory.json', import.meta.url);
+  const prior = fs.existsSync(memoryFile) ? fs.readFileSync(memoryFile, 'utf8') : null;
+  try {
+    const base = prior ? JSON.parse(prior) : {};
+    const fixture = {
+      ...base,
+      [`guild-a:${userId}`]: [{ role: 'user', content: 'private A' }],
+      [`guild-b:${userId}`]: [{ role: 'user', content: 'private B' }],
+      [`guild-a:other-${userId}`]: [{ role: 'user', content: 'another user' }],
+    };
+    fs.writeFileSync(memoryFile, JSON.stringify(fixture));
+    assert.equal(forgetMemoryForUser(userId), 2);
+    const after = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
+    assert.equal(after[`guild-a:${userId}`], undefined);
+    assert.equal(after[`guild-b:${userId}`], undefined);
+    assert.deepEqual(after[`guild-a:other-${userId}`], [{ role: 'user', content: 'another user' }]);
+  } finally {
+    if (prior === null) fs.rmSync(memoryFile, { force: true });
+    else fs.writeFileSync(memoryFile, prior);
   }
 });
 

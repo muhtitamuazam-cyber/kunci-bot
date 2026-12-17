@@ -35,6 +35,14 @@ function safeHistory(history) {
 function readMemory() { try { return JSON.parse(fs.readFileSync(memoryFile, 'utf8')); } catch { return {}; } }
 function writeMemory(data) { writeJsonFile(memoryFile, data); }
 export function forgetMemory(key) { const data = readMemory(); delete data[key]; writeMemory(data); }
+export function forgetMemoryForUser(userId) {
+  const data = readMemory(); let removed = 0;
+  for (const key of Object.keys(data)) {
+    if (key === userId || key.endsWith(`:${userId}`)) { delete data[key]; removed += 1; }
+  }
+  writeMemory(data);
+  return removed;
+}
 
 async function requestCompletion(messages, fetchImpl, includeTools = true) {
   const key = process.env.OPENROUTER_API_KEY;
