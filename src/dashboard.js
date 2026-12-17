@@ -17,6 +17,7 @@ import { buildDashboardModules } from './dashboard-modules.js';
 import { recordAuditSafely } from './audit-safety.js';
 import { createSlidingWindowRateLimiter } from './rate-limiter.js';
 import { runAiProviderTest } from './dashboard-ai-client.js';
+import { hasMessageContentIntent } from './discord-intents.js';
 // HOKAS exposes the web service publicly on its configured web port.  Keep
 // PORT/DASHBOARD_PORT overridable for other providers, but make the default
 // safe for a hosted deployment instead of binding only to loopback.
@@ -78,7 +79,7 @@ async function dashboardAccess(req, res) {
   if (!actor) { send(res, 403, { error: 'dashboard_permission_required' }); return null; }
   return { user, guild, actor };
 }
-function status() { return { applicationId, buildSha: currentBuildSha(), commands: commands.length, commandRegistration: getCommandRegistrationState(), model: process.env.OPENROUTER_MODEL || 'openrouter/free', botReady: Boolean(discordClient?.isReady()), guilds: discordClient?.guilds.cache.size ?? 0, aiUsage: getAiUsageMetrics(), knowledgeBase: hasKnowledge, database: getDatabaseStatus(), jsonPersistence: getJsonPersistenceStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
+function status() { return { applicationId, buildSha: currentBuildSha(), commands: commands.length, commandRegistration: getCommandRegistrationState(), model: process.env.OPENROUTER_MODEL || 'openrouter/free', botReady: Boolean(discordClient?.isReady()), guilds: discordClient?.guilds.cache.size ?? 0, intents: { messageContent: hasMessageContentIntent(discordClient) }, aiUsage: getAiUsageMetrics(), knowledgeBase: hasKnowledge, database: getDatabaseStatus(), jsonPersistence: getJsonPersistenceStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
 function metrics() { const economy = jsonSize('economy.json'); const moderation = jsonSize('moderation.json'); const gaming = jsonSize('gaming.json'); const social = jsonSize('social.json'); const reminders = jsonSize('reminders.json'); return { accounts: Object.keys(economy).length, guildsWithModeration: Object.keys(moderation).length, guildsWithGaming: Object.keys(gaming.lfg ?? {}).length, guildsWithSocial: Object.keys(social.birthdays ?? {}).length, pendingReminders: Array.isArray(reminders) ? reminders.length : 0 }; }
 function page(req) {
   const user = session(req);

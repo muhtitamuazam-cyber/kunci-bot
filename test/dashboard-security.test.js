@@ -6,6 +6,17 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fetchCurrentDashboardStaffMember, isDashboardStaffMember } from '../src/dashboard-auth.js';
 import { dashboardConfigurationOptions } from '../src/discord-config-validation.js';
+import { hasMessageContentIntent } from '../src/discord-intents.js';
+import { GatewayIntentBits } from 'discord.js';
+
+test('runtime intent status checks the resolved Discord client intent bitfield', () => {
+  let requestedIntent;
+  const client = { options: { intents: { has: intent => { requestedIntent = intent; return true; } } } };
+  assert.equal(hasMessageContentIntent(client), true);
+  assert.equal(requestedIntent, GatewayIntentBits.MessageContent);
+  assert.equal(hasMessageContentIntent({ options: { intents: { has: () => false } } }), false);
+  assert.equal(hasMessageContentIntent(null), false);
+});
 
 test('dashboard resource options expose only roles and channels the bot can safely use', () => {
   const guild = { id: 'guild', members: { me: { permissions: { has: permission => permission === 'ManageRoles' }, roles: { highest: { position: 10 } } } } };
