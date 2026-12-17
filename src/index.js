@@ -28,6 +28,7 @@ import { createStarboardReactionHandler } from './starboard.js';
 import { processMemberJoin, processMemberLeave } from './member-join.js';
 import { deliverEventReminder } from './event-reminders.js';
 import { setupGiveaway } from './giveaway-setup.js';
+import { createCooldownGate, createWindowCounter } from './moderation-state.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -43,8 +44,8 @@ const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, Gatew
 if (process.env.ENABLE_MESSAGE_CONTENT_INTENT === 'true') intents.push(GatewayIntentBits.MessageContent);
 const client = new Client({ intents });
 setDashboardClient(client);
-const spamWindows = new Map();
-const moderationCooldown = new Map();
+const spamWindows = createWindowCounter({ windowMs: 10_000, maxKeys: 20_000 });
+const moderationCooldown = createCooldownGate({ cooldownMs: 60_000, maxKeys: 20_000 });
 const canRewardActivityXp = createActivityXpGate({ cooldownMs: 60_000 });
 const canRewardVoiceXp = createActivityXpGate({ cooldownMs: 60 * 60_000 });
 const voiceSessions = new Map();
@@ -291,17 +292,16 @@ client.on(Events.MessageCreate, async message => {
     const updated = gainXp(message.author.id, 2, message.guild.id);
     if (updated.level > Math.floor(oldXp / 100) + 1) void syncLevelReward(message.member, updated.level);
   }
-  const recent = (spamWindows.get(key) ?? []).filter(time => now - time < 10_000); recent.push(now); spamWindows.set(key, recent);
+  const recentCount = spamWindows.record(key, now);
   const automodExempt = isAutomodExempt(message.member);
   const massMention = message.mentions.users.size >= 5 || message.mentions.everyone;
   const phishing = Boolean(message.content) && suspiciousUrl.test(message.content);
-  const action = automodExempt ? null : classifyAutomod({ recentCount: recent.length, massMention, phishing });
+  const action = automodExempt ? null : classifyAutomod({ recentCount: recentCount, massMention, phishing });
   if (action === 'phishing') {
     const deleted = await message.delete().then(() => true).catch(() => false);
     writeAudit(message.guild.id, 'auto_phishing', client.user.id, message.author.id, deleted ? 'suspicious URL removed' : 'suspicious URL detected; message deletion failed');
   }
-  if (action && !moderationCooldown.has(key) && message.member.moderatable) {
-    moderationCooldown.set(key, now); setTimeout(() => moderationCooldown.delete(key), 60_000);
+  if (action && message.member.moderatable && moderationCooldown.consume(key, now)) {
     const reason = action === 'phishing' ? 'KUNCI anti phishing' : action === 'mass_mention' ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst';
     const type = action === 'mass_mention' ? 'auto_mass_mention' : action === 'spam' ? 'auto_spam' : 'auto_phishing';
     try {

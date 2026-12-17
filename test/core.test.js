@@ -20,6 +20,7 @@ import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
 import { recordAuditSafely } from '../src/audit-safety.js';
 import { deliverEventReminder } from '../src/event-reminders.js';
 import { setupGiveaway } from '../src/giveaway-setup.js';
+import { createCooldownGate, createWindowCounter } from '../src/moderation-state.js';
 import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -261,6 +262,26 @@ test('automatic moderation classifies only at the configured thresholds', () => 
   assert.equal(classifyAutomod({ massMention: true }), 'mass_mention');
   assert.equal(classifyAutomod({ phishing: true }), 'phishing');
   assert.equal(classifyAutomod({ phishing: true, massMention: true, recentCount: 7 }), 'phishing');
+});
+
+test('moderation message windows and cooldown state stay bounded', () => {
+  const window = createWindowCounter({ windowMs: 10_000, maxKeys: 2 });
+  assert.equal(window.record('g:u1', 1_000), 1);
+  assert.equal(window.record('g:u1', 2_000), 2);
+  window.record('g:u2', 2_001);
+  window.record('g:u3', 2_002);
+  assert.ok(window.size <= 2);
+  assert.equal(window.record('g:u4', 20_000), 1, 'expired buckets are pruned before retaining new keys');
+  assert.ok(window.size <= 2);
+
+  const cooldown = createCooldownGate({ cooldownMs: 60_000, maxKeys: 2 });
+  assert.equal(cooldown.consume('g:u1', 1_000), true);
+  assert.equal(cooldown.consume('g:u1', 2_000), false);
+  assert.equal(cooldown.consume('g:u2', 2_001), true);
+  assert.equal(cooldown.consume('g:u3', 2_002), true, 'capacity eviction still permits a new member');
+  assert.ok(cooldown.size <= 2);
+  assert.equal(cooldown.consume('g:u2', 70_000), true, 'expired cooldowns can be reused');
+  assert.ok(cooldown.size <= 2);
 });
 
 test('activity XP is rate-limited per user and guild', () => {
