@@ -79,7 +79,7 @@ function metrics() { const economy = jsonSize('economy.json'); const moderation 
 function page(req) {
   const user = session(req);
   const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join('');
-  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Ringkasan modul server</h2><div id="module-list" aria-live="polite">Memuat modul...</div></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, turnamen, dan scrim guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div><h3>Tindakan moderasi</h3><p>Setiap tindakan memeriksa izin staff, izin bot, dan hierarchy role Discord. Semua tindakan dicatat di audit log.</p><form id="moderation-action"><label for="moderation-type">Tindakan</label><select id="moderation-type" name="action"><option value="timeout">Timeout</option><option value="kick">Kick</option><option value="ban">Ban</option></select><label for="moderation-user">User ID</label><input id="moderation-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="moderation-reason">Alasan</label><input id="moderation-reason" name="reason" maxlength="500" required><label for="moderation-minutes">Durasi timeout (menit; 1–40320)</label><input id="moderation-minutes" name="minutes" type="number" min="1" max="40320" value="10"><button type="submit">Jalankan tindakan</button><output id="moderation-result" aria-live="polite"></output></form></section><section><h2>Konfigurasi server</h2><p>Masukkan ID role atau kanal Discord. ID kosong menonaktifkan konfigurasi terkait.</p><form id="server-config"><label for="autoRoleId">Auto-role ID</label><input id="autoRoleId" name="autoRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="verificationRoleId">Verification role ID</label><input id="verificationRoleId" name="verificationRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="starboardChannelId">Starboard channel ID</label><input id="starboardChannelId" name="starboardChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="welcomeChannelId">Welcome channel ID</label><input id="welcomeChannelId" name="welcomeChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="goodbyeChannelId">Goodbye channel ID</label><input id="goodbyeChannelId" name="goodbyeChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
+  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Ringkasan modul server</h2><div id="module-list" aria-live="polite">Memuat modul...</div></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, turnamen, dan scrim guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div><h3>Tindakan moderasi</h3><p>Setiap tindakan memeriksa izin staff, izin bot, dan hierarchy role Discord. Semua tindakan dicatat di audit log.</p><form id="moderation-action"><label for="moderation-type">Tindakan</label><select id="moderation-type" name="action"><option value="timeout">Timeout</option><option value="kick">Kick</option><option value="ban">Ban</option></select><label for="moderation-user">User ID</label><input id="moderation-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="moderation-reason">Alasan</label><input id="moderation-reason" name="reason" maxlength="500" required><label for="moderation-minutes">Durasi timeout (menit; 1–40320)</label><input id="moderation-minutes" name="minutes" type="number" min="1" max="40320" value="10"><button type="submit">Jalankan tindakan</button><output id="moderation-result" aria-live="polite"></output></form></section><section><h2>Konfigurasi server</h2><p>Pilih role/kanal dari server. Pilihan kosong menonaktifkan konfigurasi terkait.</p><form id="server-config"><label for="autoRoleId">Auto-role</label><select id="autoRoleId" name="autoRoleId"><option value="">Memuat role…</option></select><label for="verificationRoleId">Verification role</label><select id="verificationRoleId" name="verificationRoleId"><option value="">Memuat role…</option></select><label for="starboardChannelId">Starboard channel</label><select id="starboardChannelId" name="starboardChannelId"><option value="">Memuat kanal…</option></select><label for="welcomeChannelId">Welcome channel</label><select id="welcomeChannelId" name="welcomeChannelId"><option value="">Memuat kanal…</option></select><label for="goodbyeChannelId">Goodbye channel</label><select id="goodbyeChannelId" name="goodbyeChannelId"><option value="">Memuat kanal…</option></select><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
   const dashboardScript = user ? `<script>
     const statusBox=document.getElementById('runtime-status');
     const moduleList=document.getElementById('module-list');
@@ -93,8 +93,8 @@ function page(req) {
     const moderationMinutes=document.getElementById('moderation-minutes');
     moderationType.addEventListener('change',()=>{moderationMinutes.disabled=moderationType.value!=='timeout';});
     async function loadDashboard(){
-      const [dashboard,config,staff]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config'),fetch('/api/staff')]);
-      if(!dashboard.ok||!config.ok||!staff.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
+      const [dashboard,config,staff,options]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config'),fetch('/api/staff'),fetch('/api/config/options')]);
+      if(!dashboard.ok||!config.ok||!staff.ok||!options.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
       const dashboardData=await dashboard.json();
       statusBox.textContent=JSON.stringify({status:dashboardData.status,metrics:dashboardData.metrics},null,2);
       moduleList.replaceChildren();
@@ -139,7 +139,14 @@ function page(req) {
         reportList.append(card);
       }
       const values=await config.json();
-      for(const key of ['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId'])form.elements[key].value=values[key]||'';
+      const choices=await options.json();
+      for(const key of ['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId']){
+        const select=form.elements[key];const items=key.endsWith('RoleId')?choices.roles:choices.channels;
+        select.replaceChildren(new Option('Tidak digunakan',''));
+        for(const item of items){const option=new Option(item.name+' ('+item.id+')',item.id);select.add(option);}
+        if(values[key]&&!items.some(item=>item.id===values[key]))select.add(new Option('Konfigurasi lama dipertahankan ('+values[key]+')',values[key]));
+        select.value=values[key]||'';
+      }
     }
     form.addEventListener('submit',async event=>{
       event.preventDefault(); resultBox.textContent='Menyimpan...';
@@ -270,6 +277,17 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     return send(res, 200, { ok: true, report: result.row, audited });
   }
   if (url.pathname === '/api/config' && req.method === 'GET') { if (!await dashboardAccess(req, res)) return; return send(res, 200, configuration(dashboardGuildId)); }
+  if (url.pathname === '/api/config/options' && req.method === 'GET') {
+    const access = await dashboardAccess(req, res); if (!access) return;
+    const { guild } = access;
+    try {
+      const [roles, channels] = await Promise.all([guild.roles.fetch(), guild.channels.fetch()]);
+      return send(res, 200, {
+        roles: [...roles.values()].filter(role => roleAssignableByBot(guild, role)).map(role => ({ id: role.id, name: role.name })).sort((a, b) => a.name.localeCompare(b.name)),
+        channels: [...channels.values()].filter(channel => channelWritableByBot(guild, channel)).map(channel => ({ id: channel.id, name: channel.name })).sort((a, b) => a.name.localeCompare(b.name)),
+      });
+    } catch { return send(res, 503, { error: 'guild_options_unavailable' }); }
+  }
   if (url.pathname === '/api/config' && req.method === 'POST') {
     const access = await dashboardAccess(req, res); if (!access) return;
     const { user } = access;
@@ -279,8 +297,9 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     const body = await readJson(req); const keys = Object.keys(body); const allowed = ['autoRoleId', 'verificationRoleId', 'starboardChannelId', 'welcomeChannelId', 'goodbyeChannelId'];
     if (!keys.length || keys.some(key => !allowed.includes(key)) || Object.values(body).some(value => !(value === null || validSnowflake(value)))) return send(res, 400, { error: 'invalid_configuration' });
     const { guild } = access;
+    const previous = configuration(dashboardGuildId);
     for (const [key, value] of Object.entries(body)) {
-      if (value === null) continue;
+      if (value === null || value === previous[key]) continue;
       if (key === 'autoRoleId' || key === 'verificationRoleId') {
         const role = await guild.roles.fetch(value).catch(() => null);
         if (!roleAssignableByBot(guild, role)) return send(res, 400, { error: 'role_unavailable_or_not_manageable' });
@@ -289,7 +308,6 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
         if (!channelWritableByBot(guild, channel)) return send(res, 400, { error: 'channel_unavailable_or_not_writable' });
       }
     }
-    const previous = configuration(dashboardGuildId);
     await persistConfiguration(dashboardGuildId, body);
     let audited = true;
     for (const [key, value] of Object.entries(body)) if (previous[key] !== value) {
