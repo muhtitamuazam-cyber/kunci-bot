@@ -2,6 +2,10 @@
 
 Audit diperbarui: 17 Desember 2026
 
+## Pemeriksaan lokal terbaru
+
+Pada commit lokal `f30535d` di branch `codex/kunci-bot-upgrade-20261216`, `npm test` lulus 89/89 dan pemeriksaan sintaks/diff lulus. Perubahan setelah build live `0626a1f` belum ter-deploy. Push gagal karena DNS `github.com` tidak dapat di-resolve; smoke live gagal karena hostname HOKAS tidak dapat di-resolve; `npm audit --omit=dev` gagal mencapai registry karena DNS. Maka semua status live di bawah adalah bukti historis per waktu yang disebut, bukan bukti availability atau versi live sekarang. Perubahan lokal terbaru juga memperkeras delivery akhir giveaway dan menambahkan tes untuk pemenang yang tetap sama ketika announcement dicoba ulang.
+
 ## Identitas dan arsitektur
 
 - Aplikasi Discord existing dipertahankan: Application ID `1545636382318272552`.

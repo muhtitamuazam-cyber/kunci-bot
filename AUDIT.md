@@ -3,6 +3,8 @@
 Tanggal: 17 Desember 2026
 Application ID existing: `1545636382318272552`
 
+Pembaruan lokal terakhir: commit `f30535d` pada `codex/kunci-bot-upgrade-20261216`; 89/89 tes lulus. Commit ini belum ter-deploy. Percobaan terbaru gagal meng-resolve `github.com`, hostname HOKAS, dan npm registry, sehingga catatan “live” di bawah hanya berlaku pada tanggal/build historis yang disebut dan tidak menyatakan kondisi live saat ini.
+
 ## Arsitektur saat ini
 
 - Node.js ES modules dan Discord.js v14; bot existing dijalankan di HOKAS dari repository GitHub.
