@@ -20,7 +20,7 @@ Tanggal verifikasi: 2026-12-17
 | Hosting backup and recovery | Local JSON backups with retention and PostgreSQL snapshots exist. HOKAS built-in hosting backup is a premium feature and is not active | Partial; provider-level backup/recovery remains unverified |
 | Staff tickets | Private overwrite policy exposes ticket only to owner, Manage Channels staff, and bot. Channel names are normalized to Discord-safe characters; owner can have only one open ticket; creation rolls back if opening message cannot be sent; close outcome is audited | Unit tests cover permissions/name/duplicate lookup; live ticket acceptance remains outstanding |
 | Engineering gates | Latest local run: 56/56 tests, `npm audit --omit=dev` 0 vulnerabilities, and `git diff --check` pass | Automated checks pass; not a full feature acceptance suite |
-| Production runtime | Existing HOKAS service reports build `677489e`, bot ready, 64 commands, OAuth configured, PostgreSQL connected, and `/healthz` HTTP 200 | Runtime verified. Tenor unavailable |
+| Production runtime | Existing HOKAS service reports build `76942e7`, bot ready, 64 commands, OAuth configured, PostgreSQL connected, and `/healthz` HTTP 200 | Runtime verified. Authenticated dashboard page and actual moderation action have not received live acceptance; Tenor unavailable |
 
 ## Acceptance boundary
 
