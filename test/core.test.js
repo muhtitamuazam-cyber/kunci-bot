@@ -13,7 +13,7 @@ import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif } from '../src/media.js';
-import { ticketPermissionOverwrites } from '../src/tickets.js';
+import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
 import fs from 'node:fs';
@@ -363,6 +363,16 @@ test('private ticket channel grants access to staff roles with Manage Channels',
   assert.ok(overwrites[0].deny.includes('ViewChannel'));
   assert.ok(overwrites[2].allow.includes('SendMessages'));
   assert.ok(overwrites[3].allow.includes('ManageChannels'));
+});
+
+test('ticket channel names are Discord-safe and one owner ticket is reused', () => {
+  assert.equal(ticketChannelName('Zoë User#1234', 'Need Help!!!'), 'ticket-zoe-user-1234-need-help');
+  assert.equal(ticketChannelName('!!!', '???'), 'ticket-member-support');
+  assert.ok(ticketChannelName('x'.repeat(100), 'y'.repeat(100)).length <= 95);
+  const existing = { name: 'ticket-user-help', topic: 'owner:123' };
+  const guild = { channels: { cache: new Map([['ticket', existing]]) } };
+  assert.equal(findOpenTicket(guild, '123'), existing);
+  assert.equal(findOpenTicket(guild, '456'), null);
 });
 
 test('AI knowledge retrieval returns only relevant community context', () => {

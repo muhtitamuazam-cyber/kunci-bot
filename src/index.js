@@ -16,7 +16,7 @@ import { findCommonsGif } from './media.js';
 import { closeDatabase, initDatabase, markDatabaseError } from './database.js';
 import { closeJsonPersistence, flushJsonPersistence, initJsonPersistence, initPostgresJsonPersistence } from './json-persistence.js';
 import { setDashboardClient } from './dashboard.js';
-import { ticketPermissionOverwrites } from './tickets.js';
+import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from './tickets.js';
 import { filterEmojiCategory } from './emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 
@@ -44,6 +44,8 @@ const joinWindows = new Map();
 let persistenceReady = Promise.resolve();
 const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|discorcl|airdrop|claim[-_ ]?crypto|bit\.ly\/|tinyurl\.com\/)/i;
 const starboardedMessages = new Set();
+const closingTicketIds = new Set();
+const creatingTicketOwners = new Set();
 function canActOnMember(interaction, target) {
   if (!interaction.guild || !target) return false;
   if (target.id === interaction.guild.ownerId) return interaction.user.id === interaction.guild.ownerId;
@@ -695,14 +697,36 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'ticket') {
       if (!interaction.guild) { await interaction.reply({ content: 'Ticket hanya bisa dibuat di server.', ephemeral: true }); return; }
       if (interaction.options.getSubcommand() === 'close') {
-        if (!interaction.channel?.name.startsWith('ticket-')) { await interaction.reply({ content: 'Gunakan command ini di channel ticket.', ephemeral: true }); return; }
+        if (!interaction.channel?.name.startsWith('ticket-') || !interaction.channel.topic?.startsWith('owner:')) { await interaction.reply({ content: 'Gunakan command ini di channel ticket.', ephemeral: true }); return; }
         const isOwner = interaction.channel.topic === `owner:${interaction.user.id}`;
         if (!isOwner && !interaction.member.permissions.has('ManageChannels')) { await interaction.reply({ content: 'Hanya pembuat ticket atau staff dengan Manage Channels yang dapat menutup ticket ini.', ephemeral: true }); return; }
-        await interaction.reply('🔒 Ticket ditutup. Channel akan dihapus dalam 5 detik.'); setTimeout(() => interaction.channel.delete('Ticket closed').catch(() => {}), 5000); return;
+        if (closingTicketIds.has(interaction.channelId)) { await interaction.reply({ content: 'Ticket ini sedang diproses untuk ditutup.', ephemeral: true }); return; }
+        closingTicketIds.add(interaction.channelId);
+        await interaction.reply({ content: '🔒 Ticket akan dihapus dalam 5 detik.' });
+        const channel = interaction.channel; const guildId = interaction.guildId; const actorId = interaction.user.id;
+        setTimeout(async () => {
+          try { await channel.delete('Ticket closed'); writeAudit(guildId, 'ticket_close', actorId, interaction.user.id, channel.name); }
+          catch (error) { closingTicketIds.delete(channel.id); writeAudit(guildId, 'ticket_close_failed', actorId, interaction.user.id, `code:${String(error?.code ?? 'unknown').slice(0, 40)}`); }
+        }, 5000);
+        return;
       }
       if (!interaction.guild.members.me.permissions.has('ManageChannels')) { await interaction.reply({ content: 'Bot membutuhkan permission Manage Channels.', ephemeral: true }); return; }
-      const subject = interaction.options.getString('subject', true).toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 30); const channel = await interaction.guild.channels.create({ name: `ticket-${interaction.user.username}-${subject}`.slice(0, 95), type: 0, topic: `owner:${interaction.user.id}`, permissionOverwrites: ticketPermissionOverwrites(interaction.guildId, interaction.user.id, interaction.guild.members.me.id, interaction.guild.roles.cache.values()) });
-      writeAudit(interaction.guildId, 'ticket_create', interaction.user.id, interaction.user.id, channel.name); await interaction.reply({ content: `✅ Ticket dibuat: ${channel}`, ephemeral: true }); await channel.send(`Halo ${interaction.user}, staff akan membantu. Gunakan /ticket close setelah selesai.`); return;
+      const existingTicket = findOpenTicket(interaction.guild, interaction.user.id);
+      if (existingTicket) { await interaction.reply({ content: `Kamu sudah punya ticket terbuka: ${existingTicket}`, ephemeral: true }); return; }
+      const creationKey = `${interaction.guildId}:${interaction.user.id}`;
+      if (creatingTicketOwners.has(creationKey)) { await interaction.reply({ content: 'Ticket kamu sedang dibuat, tunggu sebentar.', ephemeral: true }); return; }
+      creatingTicketOwners.add(creationKey);
+      try {
+        const name = ticketChannelName(interaction.user.username, interaction.options.getString('subject', true));
+        const channel = await interaction.guild.channels.create({ name, type: 0, topic: `owner:${interaction.user.id}`, permissionOverwrites: ticketPermissionOverwrites(interaction.guildId, interaction.user.id, interaction.guild.members.me.id, interaction.guild.roles.cache.values()) });
+        try { await channel.send({ content: `Halo ${interaction.user}, staff akan membantu. Gunakan /ticket close setelah selesai.`, allowedMentions: { users: [interaction.user.id] } }); }
+        catch (error) {
+          await channel.delete('Ticket setup failed').catch(() => {});
+          writeAudit(interaction.guildId, 'ticket_create_failed', interaction.user.id, interaction.user.id, `channel:${channel.id}; code:${String(error?.code ?? 'unknown').slice(0, 40)}`);
+          await interaction.reply({ content: 'Ticket gagal disiapkan karena bot tidak dapat mengirim pesan pembuka. Coba lagi nanti.', ephemeral: true }); return;
+        }
+        writeAudit(interaction.guildId, 'ticket_create', interaction.user.id, interaction.user.id, channel.name); await interaction.reply({ content: `✅ Ticket dibuat: ${channel}`, ephemeral: true }); return;
+      } finally { creatingTicketOwners.delete(creationKey); }
     }
     if (interaction.commandName === 'remind') {
       const minutes = interaction.options.getInteger('minutes', true);
