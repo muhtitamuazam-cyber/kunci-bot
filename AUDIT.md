@@ -3,7 +3,7 @@
 Tanggal: 17 Desember 2026
 Application ID existing: `1545636382318272552`
 
-Fitur lokal terakhir: commit `75a292d` pada `codex/kunci-bot-upgrade-20261216`; suite lulus 91/91. Perubahan belum ter-deploy. XP voice kini hanya menghitung sesi audibel kontinu, mengecualikan bot/mute/deaf/AFK, dan menerapkan durasi minimum 10 menit serta cooldown satu jam. Aksi Discord dan konfigurasi tetap dilaporkan sesuai hasil ketika audit log gagal ditulis. Percobaan terbaru gagal meng-resolve `github.com`, hostname HOKAS, dan npm registry, sehingga catatan “live” di bawah hanya berlaku pada tanggal/build historis yang disebut dan tidak menyatakan kondisi live saat ini.
+Fitur lokal terakhir: commit `8be0944` pada `codex/kunci-bot-upgrade-20261216`; suite lulus 92/92 dan local command registry berisi 66 commands. Perubahan belum ter-deploy. `/scrim` mendukung pembuatan staff, kapasitas signup, penolakan pendaftar ganda, dan penutupan oleh pembuat/staff. XP voice hanya menghitung sesi audibel kontinu, mengecualikan bot/mute/deaf/AFK, dan menerapkan durasi minimum 10 menit serta cooldown satu jam. Aksi Discord dan konfigurasi tetap dilaporkan sesuai hasil ketika audit log gagal ditulis. Percobaan terbaru gagal meng-resolve `github.com`, hostname HOKAS, dan npm registry, sehingga catatan “live” di bawah hanya berlaku pada tanggal/build historis yang disebut dan tidak menyatakan kondisi live saat ini.
 
 ## Arsitektur saat ini
 
