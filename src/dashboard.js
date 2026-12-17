@@ -125,7 +125,7 @@ function page(req) {
             try{
               const response=await fetch('/api/staff/reports/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reportId:report.id,resolution:input.value.trim()})});
               const body=await response.json();if(!response.ok)throw new Error(body.error||'Gagal memperbarui laporan.');
-              output.textContent='Laporan selesai.';await loadDashboard();
+              output.textContent=body.audited?'Laporan selesai dan tercatat di audit log.':'Laporan selesai, tetapi pencatatan audit gagal.';await loadDashboard();
             }catch(error){output.textContent=error.message;button.disabled=false;}
           });
           card.append(form);
@@ -141,7 +141,7 @@ function page(req) {
         const values=Object.fromEntries(['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId'].map(key=>[key,form.elements[key].value.trim()||null]));
         const response=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});
         const body=await response.json(); if(!response.ok)throw new Error(body.error||'Gagal menyimpan konfigurasi.');
-        resultBox.textContent='Konfigurasi tersimpan.'; await loadDashboard();
+        resultBox.textContent=body.audited?'Konfigurasi tersimpan dan tercatat di audit log.':'Konfigurasi tersimpan, tetapi pencatatan audit gagal.'; await loadDashboard();
       } catch(error) { resultBox.textContent=error.message; }
     });
     moderationForm.addEventListener('submit',async event=>{
@@ -151,7 +151,7 @@ function page(req) {
       try{
         const response=await fetch('/api/staff/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         const result=await response.json();if(!response.ok)throw new Error(result.error||'Tindakan gagal.');
-        moderationResult.textContent='Tindakan berhasil dan masuk audit log.';moderationForm.reset();moderationMinutes.disabled=moderationType.value!=='timeout';await loadDashboard();
+        moderationResult.textContent=result.audited?'Tindakan berhasil dan tercatat di audit log.':'Tindakan berhasil, tetapi pencatatan audit gagal.';moderationForm.reset();moderationMinutes.disabled=moderationType.value!=='timeout';await loadDashboard();
       }catch(error){moderationResult.textContent=error.message;}
     });
     loadDashboard().catch(error=>{statusBox.textContent=error.message;moduleList.textContent=error.message;});
