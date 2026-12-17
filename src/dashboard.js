@@ -27,6 +27,10 @@ export function setDashboardClient(client) { discordClient = client; }
 const requestWindows = new Map();
 const requestLimit = 120;
 const hasKnowledge = fs.existsSync(path.resolve('data', 'knowledge.json'));
+const policyPages = {
+  '/terms-of-service': new URL('../public/terms-of-service.html', import.meta.url),
+  '/privacy-policy': new URL('../public/privacy-policy.html', import.meta.url),
+};
 const dashboardSections = [
   ['AI Center', 'AI configuration, model, knowledge base, and privacy-aware memory.'],
   ['Member Management', 'Member statistics, welcome, roles, verification, and invite tracking.'],
@@ -120,6 +124,7 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (url.pathname === '/auth/discord/callback') { const state = url.searchParams.get('state'); if (!oauthConfigured || !state || state !== cookieValue(req, 'kunci_oauth_state') || !validSigned(state)) return send(res, 400, { error: 'invalid_oauth_state' }); const token = await discordToken(url.searchParams.get('code') || ''); const user = await discordUser(token.access_token); const guilds = await discordGuilds(token.access_token); const guild = dashboardGuildId ? guilds.find(item => item.id === dashboardGuildId) : null; const permissions = guild ? BigInt(guild.permissions || 0) : 0n; if (dashboardGuildId && (!guild || (permissions & 0x8n) === 0n && (permissions & 0x20n) === 0n)) return send(res, 403, { error: 'dashboard_permission_required' }); const id = crypto.randomBytes(32).toString('hex'); sessions.set(id, { username: user.global_name || user.username, userId: user.id, guildId: guild?.id || null, expiresAt: Date.now() + 8 * 60 * 60_000 }); return send(res, 302, '', 'text/plain', { Location: '/', 'Set-Cookie': `kunci_session=${signed(id)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800` }); }
   if (url.pathname === '/auth/logout') { const id = validSigned(cookieValue(req, 'kunci_session')); if (id) sessions.delete(id); return send(res, 302, '', 'text/plain', { Location: '/', 'Set-Cookie': 'kunci_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0' }); }
   if (url.pathname === '/api/status') return send(res, 200, status());
+  if (policyPages[url.pathname]) return send(res, 200, fs.readFileSync(policyPages[url.pathname], 'utf8'), 'text/html; charset=utf-8');
   if (url.pathname === '/healthz') { const botReady = Boolean(discordClient?.isReady()); return send(res, botReady ? 200 : 503, { ok: botReady, service: 'kunci-bot', botReady }); }
   if (url.pathname === '/api/commands') return send(res, 200, commands.map(command => ({ name: command.name, description: command.description, defaultMemberPermissions: command.default_member_permissions || null })));
   if (url.pathname === '/api/metrics') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, metrics()); }

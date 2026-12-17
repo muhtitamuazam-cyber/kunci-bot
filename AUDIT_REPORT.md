@@ -11,16 +11,16 @@ Tanggal audit: 2026-12-17
 
 ## 2. Fitur yang tersedia
 
-- 61 slash commands dengan registration idempotent dan permission checks.
+- 63 slash commands dengan registration idempotent dan permission checks.
 - AI: `/ask`, `/chat`, `/translate`, `/summarize`, `/explain`, knowledge retrieval, memory opt-out.
 - Member: welcome/goodbye, auto-role, verification, self-role, invite tracking, profile/statistics.
-- Leveling: XP chat/voice/command, rank, leaderboard, missions, achievements, anti-farming cooldown.
-- Media/social: emoji/sticker, meme, keyless GIF fallback, avatar/banner, birthday, poll, suggestion, starboard, reminder, quote.
-- Gaming: LFG, events, tournaments, random teams, giveaway.
+- Leveling: XP chat/voice/command, rank, leaderboard, missions, achievements, anti-farming cooldown, configurable level reward roles.
+- Media/social: categorized emoji/sticker filters by existing names, meme, keyless GIF fallback, avatar/banner, birthday, poll, suggestion, starboard, reminder, quote.
+- Gaming: LFG, persistent squad create/list/join/leave, events, tournaments, random teams, giveaway.
 - Moderation/security: anti-spam, anti-phishing, anti-mass-mention, anti-raid alert, warn/timeout/kick/ban, audit log, role hierarchy.
 - Economy: balance, daily, work, shop, inventory, transfer, claim, missions, XP/coin leaderboards with valid member IDs.
 - Staff: reports, tickets, moderation logs, protected commands.
-- Dashboard: health, status, command inventory, OAuth2 login, guild permission checks, protected metrics, module overview. Local work adds validated auto-role, verification-role, and starboard settings endpoints.
+- Dashboard: health, status, command inventory, OAuth2 login, guild permission checks, protected metrics, module overview, read-only staff console, and validated auto-role, verification-role, and starboard settings endpoints.
 
 ## 3. Engineering and security
 
@@ -31,27 +31,27 @@ Tanggal audit: 2026-12-17
 
 ## 4. Verification evidence
 
-- Current source verification: 38/38 tests pass, including PostgreSQL snapshot startup, write, and simulated restart restore; `npm audit --omit=dev` reports zero vulnerabilities; syntax checks and `git diff --check` are clean.
+- Current source verification: 41/41 tests pass, including PostgreSQL snapshot startup, write, simulated restart restore, squad lifecycle and emoji category filtering; `npm audit --omit=dev` reports zero vulnerabilities; syntax checks and `git diff --check` are clean.
 - `git diff --check`: clean.
 - Production host `kunci-bot-762ce3.subhub.tr` `/healthz`: HTTP 200 with `botReady: true`.
 - Production `/api/status`: HTTP 200; one guild, PostgreSQL `connected: true`, and OpenRouter/OAuth/knowledge base configured.
-- Production `/api/commands`: HTTP 200 with 61 commands.
+- Production `/api/commands`: HTTP 200 with 63 commands.
 - Production application ID matches the existing Discord application.
-- HOKAS console confirms the existing bot logged in as `KUNCI BOT#9821`, registered 61 guild slash commands, and reports `Database: connected`.
-- HOKAS GitHub deployment confirms branch `codex/kunci-bot-upgrade-20261216`, commit `34667a0`, status `Deployed`; dependency installation completed.
+- Latest production smoke confirms branch `codex/kunci-bot-upgrade-20261216`, build `b04dbf3`, `botReady: true`, 63 commands, OpenRouter and PostgreSQL connected; startup restored 2 snapshots, uploaded 1, and backed up 2.
+- Discord Developer Portal Discovery Status says “You're ready to go! Click below to become discoverable.” Discovery remains disabled. Existing TOS/Privacy URLs belong to a separate ZONA AI commercial service; KUNCI-specific drafts are in `DISCOVERY_LISTING_DRAFT.md` and await owner review before publication.
 
 ## 5. Known limitations
 
 - PostgreSQL JSON snapshots are active in production (`jsonPersistence.backend: postgresql`, `connected: true`). After deployment, production status reported `snapshots: 3`, `restored: 3`, `uploaded: 0`, `backedUp: 3`, and `unrecognized: 0`, with bot and database healthy. A read-only Supabase query found three feature rows (`ai-memory.json`, `economy.json`, `moderation.json`). Exact payload equality has not been read back because it contains live member data.
 - HOKAS free server has about 26 hours remaining on its current timer and shows a quick verification step to extend it; keep the existing host account active.
-- Full Discord acceptance coverage for welcome/roles, leveling, achievements, emoji, moderation, and dashboard settings remains outstanding. Production snapshot restore is verified by startup counters; exact live member-data equality has not been read back. Prior `/ping`, `/balance`, and grounded `/ask` manual checks are recorded in `AUDIT.md`.
+- Full Discord acceptance coverage for welcome/roles, leveling, achievements, emoji, moderation, and dashboard settings remains outstanding. Production snapshot startup is verified by counters; exact live member-data equality has not been read back. Prior `/ping`, `/balance`, and grounded `/ask` manual checks are recorded in `AUDIT.md`.
 - Provider consoles may display credentials to an authenticated account; no credential values belong in source or reports. Rotation status should be verified in the corresponding provider without copying secrets into chat.
 - Render free deployment was not created because Render requested billing-card setup; the existing HOKAS service remains the active host.
 - Tenor is optional and not configured; GIF fallback uses a keyless Wikimedia path.
 
 ## 6. Deployment history
 
-- Latest production source is upgrade branch commit `34667a0`; HOKAS console confirms deploy and restart.
+- Latest production source is upgrade branch commit `b04dbf3`; HOKAS smoke confirms deploy and restart.
 
 ## 7. Changes included in deployed upgrade
 
@@ -80,12 +80,12 @@ Tanggal audit: 2026-12-17
 ## 8. Manual next actions
 
 1. Keep the existing HOKAS service alive by completing its quick verification before the current timer expires.
-2. Finish the remaining Discord feature acceptance checks: welcome/roles, leveling/achievements, emoji, moderation, dashboard configuration, and verify selected production feature values after restart without exposing member data.
-3. Review credential rotation and webhook settings in their provider consoles, keeping secrets out of chat, logs, and source control.
+2. Finish remaining Discord feature acceptance checks and verify selected production feature values after restart without exposing member data.
+3. Owner to review the KUNCI BOT terms/privacy/listing draft, publish the approved policies, update the mismatched ZONA AI links, and explicitly opt into Discovery. Discord verification/Discovery requirements are satisfied according to the current portal checklist, but public discovery is not enabled yet.
 
 ## 9. Persistence implementation and verification
 
 - Added PostgreSQL JSON snapshot persistence for the eight feature JSON stores using the existing `DATABASE_URL` connection. Startup compares file timestamps with database snapshots, backs up local files before restores, uploads local-only or newer files, and retains unrecognized database snapshot rows as recovery files.
 - Writes are serialized per feature file; a failed PostgreSQL snapshot connection retries. Graceful shutdown flushes snapshots before closing the PostgreSQL pool.
-- The deployed revision has been restarted normally and returned ready with PostgreSQL persistence connected. Live counters confirm all three production snapshots restored, with local backups created first. Automated simulated restart also restores all three seeded feature files with exact JSON values.
+- The deployed revision `b04dbf3` has been restarted normally and returned ready with PostgreSQL persistence connected. Latest live counters report 3 snapshots, 2 restored, 1 uploaded and 2 local backups. Automated simulated restart also restores all seeded feature files with exact JSON values.
 - Startup counters (`snapshots`, `restored`, `uploaded`, `backedUp`, `unrecognized`) are exposed in `/api/status` and startup logs. Manual Discord feature acceptance remains outstanding.

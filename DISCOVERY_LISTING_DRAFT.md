@@ -1,6 +1,6 @@
 # KUNCI BOT — Discord Discovery copy (draft)
 
-Application: existing KUNCI BOT (`1545636382318272552`). Do not publish until the operator reviews the terms and privacy draft below and confirms the public Discovery opt-in.
+Application: existing KUNCI BOT (`1545636382318272552`). The operator approved the listing and policy draft for publication and Discovery opt-in.
 
 ## Summary (English, under 200 characters)
 
@@ -43,7 +43,7 @@ Features may be unavailable due to Discord, hosting, database, or AI-provider ou
 
 ## Privacy Policy (draft; requires owner review)
 
-KUNCI BOT processes Discord user and server IDs to provide server features. Depending on commands and events used, its data stores may contain XP, levels, virtual coin balances and cooldowns, achievement/mission progress, invite counts, birthday month/day, reminders, user-submitted reports, moderation warnings and audit events, event/squad/tournament registrations, and short AI conversation history. Moderation records can include staff-entered reasons. Message text is not read for automatic message moderation unless the privileged Message Content intent is enabled in both Discord and the bot environment; current deployment keeps that intent opt-in.
+KUNCI BOT processes Discord user and server IDs to provide server features. Depending on commands and events used, its data stores may contain XP, levels, virtual coin balances and cooldowns, achievement/mission progress, invite counts, birthday month/day, reminders, user-submitted reports, moderation warnings and audit events, event/squad/tournament registrations, and short AI conversation history. Moderation records can include staff-entered reasons. Chat message content is not stored as routine feature data. If Discord's privileged Message Content intent has been approved and explicitly enabled for the bot, message content may be inspected for configured phishing moderation. A message selected by the server's starboard feature may also be quoted into that Discord channel. KUNCI BOT does not retain a separate message archive. Without that intent, the bot cannot read ordinary message bodies; message activity features use Discord event metadata.
 
 AI requests made with `/ask`, `/chat`, `/translate`, `/summarize`, or `/explain` are sent to the configured AI provider (currently OpenRouter) to produce a response. Do not submit secrets or sensitive personal information. The provider processes requests under its own terms and privacy practices.
 
@@ -53,8 +53,8 @@ The data is used to operate the requested community features, prevent abuse, mai
 
 ## Publication checklist
 
-- Have the community/application owner review and approve the Terms and Privacy text and confirm the named support contact.
-- Publish the approved policies on a stable public HTTPS URL and replace the unrelated ZONA AI links in the application settings.
+- Approved policy pages are being published at `https://kunci-bot-762ce3.subhub.tr/terms-of-service` and `https://kunci-bot-762ce3.subhub.tr/privacy-policy`; verify both before linking them in the portal.
+- Replace the unrelated ZONA AI links in the application settings with the KUNCI BOT policy URLs.
 - Update the General Information description and tags, add Indonesian as a supported locale if the portal offers it, and save the summary/expanded description above.
-- Review the public profile preview. Only then opt into Discovery; enabling it agrees to Discord's Discovery Policy and lists the application on Discord discovery surfaces.
+- Review the public profile preview, then opt into Discovery as authorized by the operator; enabling it agrees to Discord's Discovery Policy and lists the application on Discord discovery surfaces.
 - Discord says a completed checklist and enabling Discovery do not guarantee directory inclusion; Discord may exclude apps that do not meet its policies.

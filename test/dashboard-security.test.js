@@ -49,6 +49,12 @@ test('dashboard analytics endpoints remain private when OAuth is unconfigured', 
     const statusBody = await status.json();
     assert.equal(statusBody.model, 'openrouter/free', 'default model must use the free OpenRouter router');
     assert.equal(statusBody.botReady, false, 'status must report the Discord gateway readiness');
+    for (const [route, heading] of [['/terms-of-service', 'Terms of Service'], ['/privacy-policy', 'Privacy Policy']]) {
+      const response = await fetch(`http://127.0.0.1:${port}${route}`);
+      assert.equal(response.status, 200, `${route} must be publicly reachable for the Discord listing`);
+      assert.match(response.headers.get('content-type'), /text\/html/);
+      assert.match(await response.text(), new RegExp(`KUNCI BOT — ${heading}`));
+    }
     const notReadyHealth = await fetch(`http://127.0.0.1:${port}/healthz`);
     assert.equal(notReadyHealth.status, 503, 'health check must fail until the Discord bot is ready');
     assert.deepEqual(await notReadyHealth.json(), { ok: false, service: 'kunci-bot', botReady: false });
