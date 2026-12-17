@@ -1,33 +1,54 @@
-# KUNCI BOT — Ringkasan Audit Existing
+# KUNCI BOT — Audit Existing dan Status Implementasi
 
-Tanggal: 17 Desember 2026
-Application ID existing: `1545636382318272552`
+Pemeriksaan live: 17 Desember 2026, 14:06–14:32 UTC; provider/token kontrol lokal: 14:26 UTC
+Status: fondasi aplikasi aktif; acceptance master task belum lengkap.
 
-Status lokal terbaru: 101/101 tes lulus; pesan penolakan event/tournament/scrim create kini menyebut permission Manage Events secara tepat. Registry lokal berisi 67 commands. AI Center menambahkan tes provider berprompt tetap, tanpa memory/tools, dibatasi satu kali per lima menit per staf. Conversation history memakai key user ID yang sama dengan opt-out dan `/forgetme`, diuji lokal lintas key server lama. Anti-raid join window menggunakan counter rolling guild-scoped dengan kapasitas maksimal 20.000 keys. `npm ls --omit=dev` konsisten dan `npm audit --json` online melaporkan 0 vulnerabilities untuk 49 production dependencies. Advisory eksternal CVE-2026-142201 tetap mencakup versi terpasang pg 8.23.1 / pg-protocol 1.16.1, sedangkan npm belum menyediakan versi perbaikan; mitigasi lokal menolak NUL literal/encoded dalam `DATABASE_URL` dan belum ter-deploy. `/memory` memberi kontrol privasi; `/scrim` memberi alur scrim tersimpan; dropdown dashboard menggantikan input ID manual; Role Management dashboard menambah dan melepas role dengan pemeriksaan izin/hierarchy serta audit; jalur role bot menolak Administrator termasuk auto-role/reward runtime. Commit anti-raid berhasil di-push (`a340d4b`), tetapi HOKAS kembali timeout dan smoke gagal; catatan “live” di bawah hanya berlaku pada tanggal/build historis yang disebut.
+## Kondisi awal dan arsitektur
 
-## Arsitektur saat ini
+- Discord Application ID existing `1545636382318272552` dipertahankan. Tidak ada bot, application, token, atau database baru yang dibuat.
+- Node.js ES modules dengan Discord.js v14; 67 slash command; dashboard HTTP dengan Discord OAuth2; fitur memakai file JSON dan snapshot PostgreSQL.
+- Service existing berjalan di HOKAS. Secret tetap berada di environment host dan tidak dibaca untuk laporan ini.
+- OpenRouter `openrouter/free` melayani AI. GIF search menggunakan provider tanpa key dengan fallback, keduanya best effort.
+- Message Content Intent sudah aktif di Discord dan resolved client runtime. Handler menggunakannya untuk moderasi pesan dan XP; pesan tidak disimpan oleh handler tersebut.
 
-- Node.js ES modules dan Discord.js v14; bot existing dijalankan di HOKAS dari repository GitHub.
-- 65 slash commands; runtime default mendaftarkan command global dan membersihkan command guild stale. Development eksplisit dapat memakai scope guild.
-- Fitur memakai JSON lokal dengan snapshot PostgreSQL; dashboard HTTP memakai OAuth2 Discord untuk staf.
-- OpenRouter memakai model `openrouter/free`. `/gif` memakai pencarian GIFSnap tanpa key (best effort, no SLA) dan fallback Wikimedia Commons; TENOR_API_KEY tetap opsional.
-- Message Content Intent telah diizinkan pada Discord Developer Portal dan `ENABLE_MESSAGE_CONTENT_INTENT=true` disimpan pada environment HOKAS atas persetujuan pemilik. HOKAS restart sukses; log menunjukkan bot ready, database tersambung, dan 65 command terdaftar. Isi pesan diperiksa sementara untuk fitur phishing/spam/mass-mention dan XP chat, tidak disimpan.
+## Bukti kondisi live
 
-## Bukti status terkini
+Diambil dari HOKAS pada 17 Desember 2026 pukul 14:06–14:17 UTC:
 
-- Smoke live code build `0626a1f` lulus: bot ready, satu guild, 65 commands. Discord REST sync confirms `ok: true`, 65 global commands, 0 guild commands, and no registration error. Knowledge base, OpenRouter, OAuth, and PostgreSQL are available. Setelah `/ask` langsung di Discord menjawab “siap” pada code build `d60590d`, `/api/status` mencatat 1 request AI berhasil dan 0 gagal; PostgreSQL terhubung dengan empat feature snapshots.
-- PostgreSQL connected dengan 4 snapshot. Counter restore/upload/backup mengukur sinkronisasi setiap restart dan dapat berubah mengikuti usia file lokal dibanding timestamp DB; payload privat tidak diperiksa.
-- Provider terkonfigurasi saat ini: OpenRouter, Discord OAuth, dan PostgreSQL. `/gif` memakai GIFSnap tanpa key; Discord live pada build `8271b15` mengembalikan preview dan sumber untuk query uji.
-- Discord desktop cache lama sempat menolak interaksi; setelah reload command picker menampilkan `/ask` dan `/gif` dengan deskripsi terkini, dan `/gif` berhasil live. Halaman public Discovery serta exact-name search terbuka; kartu populer listing dapat tetap memakai deskripsi cache lama.
-- `/ask` diuji live untuk jawaban aturan komunitas dan pengetahuan umum; build `d09c3b2` menjawab pertanyaan RAM dengan benar. `/api/status` mencatat 1 request OpenRouter sukses, 0 gagal. `/forgetme` mengonfirmasi penghapusan memory uji.
-- Verifikasi lokal: 73/73 tes lulus; `npm audit --omit=dev` pernah menemukan 0 pada pemeriksaan saat itu; temuan advisory CVE-2026-142201 pada pg hingga 8.23.1 dijelaskan pada status terbaru di atas. Commit lokal `3aa1f0b` membatasi bucket rate-limit AI; belum deployed. `/ask`, `/verification status`, `/autorole status`, dan `/starboard status` diuji live; `/help`, `/ping`, `/serverinfo`, `/emojilist`, `/serverstats`, `/randomsticker`, `/lfg list`, dan `/gif` pernah diuji live. LFG create/join/leave/close tervalidasi unit, tetapi alur interaksi lengkap belum dijalankan pada server produksi. `/rolepanel` ada di registry dengan permission Manage Roles, tetapi interaksi tombol belum terverifikasi. Command sensitif dicek ulang di runtime; pembuatan event dan turnamen juga memerlukan Manage Events.
-- `smoke:live` mengunci Application ID existing, memeriksa bot/database siap, memastikan nama command unik, dan memverifikasi tepat satu `/ask` dengan deskripsi terkini; code build `0626a1f` lulus terhadap production pada 2026-12-17. Health menunjukkan 65 global commands, 0 guild commands, OpenRouter free, PostgreSQL terhubung (4 snapshots), dan tidak ada error registrasi. Portal Discord mengonfirmasi aplikasi sudah masuk Discovery, sementara kartu populer masih memakai deskripsi lama.
-- Dashboard: Welcome dan Goodbye tersimpan ke `#selamat-datang` dan tetap ada setelah reload. Setelah perbaikan pemeriksaan role staf, login akun `+KUNCI+FREEMASON` berhasil memuat overview, staff console, dan config pada deployment terkini; sesi kemudian di-logout.
-- Status live terbaru: KUNCI BOT memegang role `+KUNCI+ MASTER`; `/autorole status` mengonfirmasi role `+KUNCI+ Member` aktif. `/verification status` mengonfirmasi role verifikasi belum diatur. `/starboard status` mengonfirmasi kanal `#starboard`; build `0626a1f` menguji handler ambang, deduplikasi serentak, dan retry serta mencegah mention dari konten kutipan. Lima reaksi akun berbeda belum diuji di production. `/ask` di kanal staf berhasil meminta OpenRouter membalas “siap”.
-- HOKAS free tier perlu verifikasi berkala. Perpanjangan +24 jam terakhir diselesaikan pengguna; uptime berkelanjutan tidak terjamin.
+- `/healthz`: `ok=true`, `botReady=true`. `/api/status`: build `4a39a07`, aplikasi existing, bot ready di satu guild.
+- Discord REST registration: `ok=true`, 67 global commands, 0 guild commands. `/api/commands` berisi 67 nama unik, tepat satu `/ask` dengan deskripsi terbaru, dan satu `/gif` dengan deskripsi keyless.
+- Message Content Intent `true`; PostgreSQL connected `true`; knowledge base dan OpenRouter terkonfigurasi.
+- `/terms-of-service` dan `/privacy-policy`: HTTP 200. Endpoint dashboard/staf/metrics dan POST AI test mengembalikan 401 tanpa sesi.
+- PowerShell full HTTP smoke berhasil. `npm run smoke:live` berbasis Node gagal karena `UND_ERR_CONNECT_TIMEOUT` ke HOKAS pada pemeriksaan ini; itu kegagalan jalur koneksi Node dari workstation, bukan hasil smoke yang lulus.
+- Prompt kontrol OpenRouter tetap berhasil via PowerShell dalam 1,7 detik pada 14:26 UTC, tanpa menampilkan jawaban atau kunci. Token Discord lokal ditolak HTTP 401; tidak dirotasi atau diubah. HOKAS tetap melaporkan `botReady=true`, jadi uji lokal itu tidak membuktikan status token hosting.
+- `npm test`: 106/106 lulus. `npm audit --omit=dev --json`: 0 advisory untuk 49 dependency produksi.
 
-## Batas bukti dan pekerjaan tersisa
+Cek runtime ulang 14:32 UTC: build `4a39a07` tetap ready; 67 command unik, 67 global/0 guild, PostgreSQL dan Message Content Intent aktif. Penghitung agregat sejak start menunjukkan 1 request AI berhasil, 0 gagal. Pemilik melaporkan menjalankan `/ask`; isi prompt/jawaban tidak diambil.
 
-Modul fitur tersedia dalam kode, namun sebagian besar alur belum diuji langsung di server existing. Acceptance test untuk welcome/roles, leveling, emoji, moderation, ticket, event, dan aksi dashboard staf masih diperlukan. Fakta komunitas MGL/AMK+69 memerlukan persetujuan. Snapshot startup dan simulasi recovery tidak membuktikan kesamaan semua payload produksi setelah restart. Isi folder backups dan backup tingkat penyedia belum diverifikasi. Halaman produk Discovery publik dan exact-name search sudah tampil, tetapi kartu command populer `/ask` masih memakai deskripsi lama.
+## Cakupan fitur di repository
 
-Lihat [AUDIT_REPORT.md](AUDIT_REPORT.md) dan [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATRIX.md) untuk evidence matrix dan rincian keterbatasan. Status master task: **belum selesai**.
+Kode memiliki modul slash command dan dashboard untuk AI, member/role, leveling dan achievement, emoji/sticker, sosial, gaming/event, moderasi, ekonomi virtual, ticket/report staf, konfigurasi, serta analytics. Tes lokal memeriksa schema/izin command, persistensi, privasi AI, recovery snapshot simulasi, dan sebagian alur fitur.
+
+Perubahan lokal terbaru menambah kartu dashboard **Achievements** dengan total badge per guild (diturunkan dari XP/koin, tanpa memaparkan user ID). Regression test memverifikasi scope guild; `npm test` tetap 106/106. Perubahan belum dipush/deploy karena acceptance produksi keseluruhan belum selesai.
+
+Keberadaan modul dan kelulusan unit test bukan bukti semua alur Discord berjalan end-to-end. Rincian per area dan bukti yang diperlukan dicatat di [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATRIX.md); hasil uji terkini ada di [TEST_REPORT_2026-12-17.md](TEST_REPORT_2026-12-17.md).
+
+## Bug, risiko, dan batasan
+
+- Free router AI dapat menghasilkan jawaban kosong atau rate limit. Kode mengatur reasoning minimal, memberi ruang output, dan mencoba satu model gratis fallback bila respons utama kosong; fallback production belum terpicu pada uji yang ada.
+- `pg@8.23.1` membawa `pg-protocol@1.16.1`, rentang yang disebut terdampak [CVE-2026-142201](https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2026-142201). `npm audit` saat ini tidak melaporkannya dan registry masih menunjukkan versi tersebut sebagai terbaru; belum ada versi vendor perbaikan yang tersedia pada pengecekan ini. `DATABASE_URL` lokal menolak NUL literal/encoded sebagai mitigasi input. Ini bukan pengganti patch upstream.
+- HOKAS free tier memerlukan perpanjangan berkala oleh pemilik; uptime jangka panjang tidak terjamin. Node smoke timeout berulang, meski PowerShell dapat mencapai endpoint yang sama.
+- Backup lokal dan snapshot PostgreSQL tersedia, tetapi ekuivalensi isi payload production dan prosedur backup/provider recovery belum diverifikasi.
+
+## Acceptance yang masih diperlukan
+
+1. Pemilik melaporkan `/ask` sudah dijalankan dan berfungsi di Discord; simpan bukti hasil jawaban dan uji `/memory`/privasi. Pemicu fallback provider production masih perlu dibuktikan atau dipantau saat respons kosong.
+2. Uji alur member join/leave, verification, auto-role, self-role button, XP/level/reward, dan achievement di server existing dengan akun uji.
+3. Uji emoji, moderasi (termasuk tindakan berizin), ticket, laporan, event/reminder, giveaway, LFG/squad/scrim, dan ekonomi secara end-to-end. Jangan memicu ban/perubahan anggota nyata sebagai uji.
+4. Login staf dan verifikasi kontrol dashboard setelah deployment; endpoint privat tanpa sesi sudah terbukti menolak akses.
+5. Verifikasi backup dan recovery dengan data uji yang dapat dipulihkan; jangan membaca/menyalin payload anggota tanpa kebutuhan.
+6. Minta staff menyetujui fakta komunitas MGL dan AMK+69 sebelum menambahkannya ke knowledge base. Pastikan Discovery listing dan teks command di klien Discord sudah terbarui.
+
+## Rencana lanjutan
+
+Lanjutkan acceptance pada aplikasi/server existing. Pertahankan identitas, token, konfigurasi, dan data produksi. Jangan mengklaim 100% sampai setiap baris acceptance memiliki bukti langsung yang sesuai. Saat ini kode stabil pada automated suite, tetapi master task tetap berstatus **belum selesai**.

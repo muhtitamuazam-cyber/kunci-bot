@@ -26,6 +26,18 @@ export function buildDashboardModules({
   const accounts = rowsForGuild(economy, guildId);
   const sortedXp = [...accounts].sort((a, b) => positiveNumber(b.xp) - positiveNumber(a.xp)).slice(0, 10);
   const sortedCoins = [...accounts].sort((a, b) => positiveNumber(b.coins) - positiveNumber(a.coins)).slice(0, 10);
+  const badgeCounts = { 'first-level': 0, veteran: 0, 'coin-collector': 0 };
+  let membersWithAchievements = 0;
+  for (const row of accounts) {
+    const xp = positiveNumber(row.xp);
+    const coins = positiveNumber(row.coins);
+    const earned = [];
+    if (xp >= 100) earned.push('first-level');
+    if (xp >= 1_000) earned.push('veteran');
+    if (coins >= 1_000) earned.push('coin-collector');
+    if (earned.length) membersWithAchievements += 1;
+    for (const badge of earned) badgeCounts[badge] += 1;
+  }
   const guildModeration = moderation[guildId] ?? {};
   const warnings = Object.entries(guildModeration).filter(([key, value]) => key !== '_audit' && /^\d+$/.test(key) && Array.isArray(value));
   const audit = Array.isArray(guildModeration._audit) ? guildModeration._audit : [];
@@ -66,6 +78,12 @@ export function buildDashboardModules({
       trackedMembers: accounts.filter(row => positiveNumber(row.xp) > 0).length,
       totalXp: accounts.reduce((sum, row) => sum + positiveNumber(row.xp), 0),
       leaderboard: top(sortedXp, 'xp'),
+    },
+    Achievements: {
+      trackedMembers: accounts.length,
+      membersWithAchievements,
+      totalUnlocked: Object.values(badgeCounts).reduce((sum, count) => sum + count, 0),
+      badgeCounts,
     },
     'Emoji Center': {
       emojiCount: emojiValues.length,

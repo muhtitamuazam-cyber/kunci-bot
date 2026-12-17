@@ -52,7 +52,8 @@ const policyPages = {
 const dashboardSections = [
   ['AI Center', 'AI configuration, model, knowledge base, and privacy-aware memory.'],
   ['Member Management', 'Member statistics, welcome, roles, verification, and invite tracking.'],
-  ['Leveling', 'XP, ranks, missions, achievements, and voice activity.'],
+  ['Leveling', 'XP, ranks, missions, and voice activity.'],
+  ['Achievements', 'Server-wide badge counts derived from XP and KUNCI Coin progress.'],
   ['Emoji Center', 'Server emoji and sticker inventory with Discord permission checks.'],
   ['Moderation', 'Warnings, reports, audit events, anti-spam, anti-raid, and safety signals.'],
   ['Economy', 'Virtual KUNCI Coin balances, shop, inventory, and transfers.'],

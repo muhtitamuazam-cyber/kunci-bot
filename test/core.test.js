@@ -781,6 +781,12 @@ test('dashboard modules summarize guild-scoped data and exclude other guilds', (
   assert.equal(modules['Member Management'].verificationRoleConfigured, false);
   assert.equal(modules.Leveling.totalXp, 350);
   assert.deepEqual(modules.Leveling.leaderboard.map(row => row.userId), ['u1', 'u2']);
+  assert.deepEqual(modules.Achievements, {
+    trackedMembers: 2,
+    membersWithAchievements: 2,
+    totalUnlocked: 2,
+    badgeCounts: { 'first-level': 2, veteran: 0, 'coin-collector': 0 },
+  });
   assert.deepEqual(modules['Emoji Center'].emojiNames, ['mgl_win']);
   assert.equal(modules.Moderation.warningCount, 1);
   assert.equal(modules.Moderation.openReports, 1);
