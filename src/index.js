@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Client, Events, GatewayIntentBits, REST } from 'discord.js';
 import { commands } from './commands.js';
 import { registerSlashCommands, shouldClearGuildCommands } from './command-registration.js';
+import { hasCommandPermission, requiredCommandPermission } from './command-permissions.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
 import { askOpenRouter, forgetMemoryForUser } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
@@ -368,6 +369,11 @@ client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
     await persistenceReady;
+    if (!hasCommandPermission(interaction, interaction.commandName)) {
+      const permission = requiredCommandPermission(interaction.commandName);
+      await interaction.reply({ content: `Command ini memerlukan izin Discord **${permission}**.`, ephemeral: true });
+      return;
+    }
     if (interaction.commandName === 'ping') {
       await interaction.reply(`Pong! ${client.ws.ping}ms`);
       return;
