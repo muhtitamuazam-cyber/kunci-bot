@@ -1,6 +1,6 @@
 # KUNCI BOT — Master Task Evidence Matrix
 
-Tanggal verifikasi: 2026-12-17 (latest historically verified live code build `0626a1f` with 65 commands; latest local commit `2316a16` defines 67 commands including `/scrim` and `/memory`. Local commits are not deployed. Latest push and smoke could not connect to GitHub/HOKAS; online npm audit could not reach registry.)
+Tanggal verifikasi: 2026-12-17 (latest historically verified live code build `0626a1f` with 65 commands; local code adds `/scrim` and `/memory`, with AI privacy code at `7aa093b` and policy update `de39070`. Local commits are not deployed. Latest push and smoke could not connect to GitHub/HOKAS; online npm audit could not reach registry.)
 
 | Area master task | Implementasi dan bukti yang tersedia | Status |
 |---|---|---|
