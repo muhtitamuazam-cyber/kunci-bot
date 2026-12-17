@@ -8,14 +8,14 @@ Application ID existing: `1545636382318272552`
 - Node.js ES modules dan Discord.js v14; bot existing dijalankan di HOKAS dari repository GitHub.
 - 65 slash commands; runtime default mendaftarkan command global dan membersihkan command guild stale. Development eksplisit dapat memakai scope guild.
 - Fitur memakai JSON lokal dengan snapshot PostgreSQL; dashboard HTTP memakai OAuth2 Discord untuk staf.
-- OpenRouter memakai model `openrouter/free`. Tenor key opsional tidak tersedia; GIF memiliki fallback tanpa key.
+- OpenRouter memakai model `openrouter/free`. `/gif` memakai pencarian GIFSnap tanpa key (best effort, no SLA) dan fallback Wikimedia Commons; TENOR_API_KEY tetap opsional.
 - Message Content Intent telah diizinkan pada Discord Developer Portal dan `ENABLE_MESSAGE_CONTENT_INTENT=true` disimpan pada environment HOKAS atas persetujuan pemilik. HOKAS restart sukses; log menunjukkan bot ready, database tersambung, dan 65 command terdaftar. Isi pesan diperiksa sementara untuk fitur phishing/spam/mass-mention dan XP chat, tidak disimpan.
 
 ## Bukti status terkini
 
 - Smoke live read-only terbaru lulus: bot ready, satu guild, 65 commands. Discord REST sync status confirms `ok: true`, 65 global commands, 0 guild commands, and no registration error. Knowledge base, OpenRouter, OAuth, and PostgreSQL are available.
 - PostgreSQL connected dengan 4 snapshot. Counter restore/upload/backup mengukur sinkronisasi setiap restart dan dapat berubah mengikuti usia file lokal dibanding timestamp DB; payload privat tidak diperiksa.
-- Provider terkonfigurasi saat ini: OpenRouter, Discord OAuth, dan PostgreSQL. Tenor key tidak tersedia, tetapi command `/gif` memiliki fallback Wikimedia Commons tanpa key.
+- Provider terkonfigurasi saat ini: OpenRouter, Discord OAuth, dan PostgreSQL. Pencarian GIF memakai GIFSnap tanpa key; sumber Wikimedia Commons adalah fallback tambahan. Uji live sebelumnya gagal karena pencarian Commons tidak menghasilkan GIF yang cocok.
 - Discord desktop command picker menampilkan satu `/ask` dengan deskripsi baru. Halaman publik Discovery dan exact-name search terbuka; sesudah hard reload ada satu kartu `/ask`, tetapi deskripsinya masih lama (“AI belum dikonfigurasi”).
 - `/ask` diuji live untuk jawaban aturan komunitas dan pengetahuan umum; build `d09c3b2` menjawab pertanyaan RAM dengan benar. `/api/status` mencatat 1 request OpenRouter sukses, 0 gagal. `/forgetme` mengonfirmasi penghapusan memory uji.
 - Verifikasi lokal terbaru: 64/64 tes lulus; `npm audit --omit=dev` menemukan 0 kerentanan. `/help`, `/ask`, `/ping`, `/serverinfo`, `/emojilist`, `/serverstats`, `/randomsticker`, dan `/lfg list` diuji live. LFG create/join/leave/close tervalidasi unit, tetapi alur interaksi lengkap belum dijalankan pada server produksi. `/rolepanel` ada di registry dengan permission Manage Roles, tetapi interaksi tombol belum terverifikasi.

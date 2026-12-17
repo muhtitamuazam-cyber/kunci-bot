@@ -12,7 +12,7 @@ import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getGood
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, forgetMemoryForUser, retrieveKnowledge } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
-import { findCommonsGif } from '../src/media.js';
+import { findCommonsGif, findGifSnapGif } from '../src/media.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -591,6 +591,23 @@ test('keyless GIF fallback returns only validated GIF media URLs', async () => {
   assert.equal(await findCommonsGif('funny', fetchImpl), 'https://upload.wikimedia.org/test.gif');
   const errorFetch = async () => ({ ok: true, json: async () => ({ error: { code: 'temporary' } }) });
   assert.equal(await findCommonsGif('funny', errorFetch), null);
+});
+
+test('GifSnap keyless GIF search validates provider media URLs and preserves attribution', async () => {
+  const fetchImpl = async (url, options) => {
+    assert.equal(new URL(url).origin, 'https://gifsnap.com');
+    assert.equal(new URL(url).searchParams.get('q'), 'cute cat');
+    assert.ok(options.signal);
+    return { ok: true, json: async () => ({ data: [
+      { type: 'gif', url: 'https://media.gifsnap.com/gifs/cat.webp', source: 'tenor' },
+      { type: 'gif', url: 'http://media.gifsnap.com/gifs/insecure.gif', source: 'tenor' },
+      { type: 'gif', url: 'https://attacker.example/payload.gif', source: 'tenor' },
+      { type: 'image', url: 'https://media.gifsnap.com/gifs/still.gif', source: 'tenor' },
+    ] }) };
+  };
+  assert.deepEqual(await findGifSnapGif('cute cat', fetchImpl), { url: 'https://media.gifsnap.com/gifs/cat.webp', source: 'tenor' });
+  assert.equal(await findGifSnapGif('x'.repeat(121), fetchImpl), null);
+  assert.equal(await findGifSnapGif('cat', async () => ({ ok: true, json: async () => ({ data: [] }) })), null);
 });
 
 test('every registered slash command has an interaction handler reference', () => {

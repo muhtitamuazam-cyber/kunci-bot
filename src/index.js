@@ -12,7 +12,7 @@ import { addReminder, hasReminder, pendingReminders, removeReminder } from './re
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from './members.js';
 import { classifyAutomod, isAutomodExempt } from './moderation-policy.js';
 import { runMigrations } from './migrations.js';
-import { findCommonsGif } from './media.js';
+import { findCommonsGif, findGifSnapGif } from './media.js';
 import { closeDatabase, initDatabase, markDatabaseError } from './database.js';
 import { closeJsonPersistence, flushJsonPersistence, initJsonPersistence, initPostgresJsonPersistence } from './json-persistence.js';
 import { setDashboardClient } from './dashboard.js';
@@ -506,17 +506,26 @@ client.on(Events.InteractionCreate, async interaction => {
       await interaction.deferReply();
       const query = interaction.options.getString('query', true);
       const tenorKey = process.env.TENOR_API_KEY;
-      if (!tenorKey) {
-        const commonsUrl = await findCommonsGif(query).catch(() => null);
-        await interaction.editReply(commonsUrl ? `🎞️ ${commonsUrl}` : 'GIF sedang tidak tersedia. Provider resmi belum mengembalikan hasil; coba lagi nanti.');
-        return;
+      let result = null;
+      if (tenorKey) {
+        try {
+          const url = new URL('https://tenor.googleapis.com/v2/search');
+          url.search = new URLSearchParams({ q: query, key: tenorKey, client_key: 'kunci-bot', limit: '8', media_filter: 'gif' });
+          const response = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+          const data = response.ok ? await response.json() : {};
+          const rows = Array.isArray(data.results) ? data.results : [];
+          const matches = rows.map(row => row?.media_formats?.gif?.url).filter(value => {
+            try { return typeof value === 'string' && new URL(value).protocol === 'https:'; } catch { return false; }
+          });
+          if (matches.length) result = { url: matches[Math.floor(Math.random() * matches.length)], source: 'Tenor' };
+        } catch { /* Fall through to the keyless provider. */ }
       }
-      const url = new URL('https://tenor.googleapis.com/v2/search');
-      url.search = new URLSearchParams({ q: query, key: tenorKey, client_key: 'kunci-bot', limit: '8', media_filter: 'gif' });
-      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-      const data = await response.json();
-      const result = data?.results?.[Math.floor(Math.random() * (data.results?.length || 1))];
-      await interaction.editReply(result?.media_formats?.gif?.url || 'GIF tidak ditemukan.');
+      result ??= await findGifSnapGif(query).catch(() => null);
+      if (!result) {
+        const commonsUrl = await findCommonsGif(query).catch(() => null);
+        if (commonsUrl) result = { url: commonsUrl, source: 'Wikimedia Commons' };
+      }
+      await interaction.editReply(result ? { content: `🎞️ ${result.url}\nSumber: ${result.source}`, allowedMentions: { parse: [] } } : 'GIF belum tersedia untuk kata kunci itu. Coba kata kunci lain.',);
       return;
     }
     if (interaction.commandName === 'balance') {

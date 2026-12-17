@@ -45,7 +45,7 @@ export const commands = [
       .setDescription('Member yang avatarnya ingin dilihat')),
   new SlashCommandBuilder().setName('banner').setDescription('Menampilkan banner profil member.').addUserOption(o => o.setName('member').setDescription('Member')),
   new SlashCommandBuilder().setName('meme').setDescription('Mengambil meme dari provider gratis.'),
-  new SlashCommandBuilder().setName('gif').setDescription('Mencari GIF (butuh TENOR_API_KEY jika tersedia).').addStringOption(o => o.setName('query').setDescription('Kata kunci GIF').setRequired(true)),
+  new SlashCommandBuilder().setName('gif').setDescription('Cari GIF gratis tanpa API key.').addStringOption(o => o.setName('query').setDescription('Kata kunci GIF').setMaxLength(120).setRequired(true)),
   new SlashCommandBuilder().setName('balance').setDescription('Melihat saldo KUNCI Coin.'),
   new SlashCommandBuilder().setName('daily').setDescription('Mengambil bonus harian.'),
   new SlashCommandBuilder().setName('work').setDescription('Bekerja untuk mendapatkan KUNCI Coin.'),

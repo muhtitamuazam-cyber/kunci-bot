@@ -28,7 +28,11 @@ if (askCommands.length !== 1) throw new Error(`expected exactly one /ask command
 if (askCommands[0].description !== 'Ajukan pertanyaan kepada asisten AI KUNCI.') {
   throw new Error(`/ask description is stale: ${askCommands[0].description}`);
 }
+const gifCommands = commands.filter(command => command.name === 'gif');
+if (gifCommands.length !== 1 || gifCommands[0].description !== 'Cari GIF gratis tanpa API key.') {
+  throw new Error(`expected one /gif command with the free-provider description, got ${gifCommands.length ? gifCommands[0].description : 'none'}`);
+}
 if (status.knowledgeBase !== true) throw new Error('knowledge base is not enabled');
 if (status.providers?.openrouter !== true) throw new Error('OpenRouter is not configured');
 if (status.database?.configured && status.database.connected !== true) throw new Error('configured database is not connected');
-console.log(JSON.stringify({ baseUrl, health: 'ok', commandRegistry: { count: commands.length, ask: askCommands[0] }, ...status }, null, 2));
+console.log(JSON.stringify({ baseUrl, health: 'ok', commandRegistry: { count: commands.length, ask: askCommands[0], gif: gifCommands[0] }, ...status }, null, 2));
