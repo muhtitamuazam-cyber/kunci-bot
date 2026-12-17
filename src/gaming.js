@@ -58,11 +58,21 @@ export function createGiveaway(guildId, channelId, messageId, creatorId, prize, 
   const row = { id: messageId, guildId, channelId, messageId, creatorId, prize, endsAt, status: 'active', winnerId: null, createdAt: new Date().toISOString() };
   data.giveaways[messageId] = row; save(data); return row;
 }
-export function activeGiveaways() { return Object.values(load().giveaways ?? {}).filter(row => row.status === 'active'); }
-export function finishGiveaway(messageId, winnerId = null) {
+export function activeGiveaways() { return Object.values(load().giveaways ?? {}).filter(row => row.status === 'active' || row.status === 'ending'); }
+export function prepareGiveawayEnd(messageId, winnerId = null) {
   const data = load(); const row = data.giveaways?.[messageId];
   if (!row || row.status !== 'active') return null;
-  row.status = 'completed'; row.winnerId = winnerId; row.completedAt = new Date().toISOString(); save(data); return row;
+  row.status = 'ending'; row.winnerId = winnerId; row.endingAt = new Date().toISOString(); save(data); return row;
+}
+export function finishGiveaway(messageId) {
+  const data = load(); const row = data.giveaways?.[messageId];
+  if (!row || row.status !== 'ending') return null;
+  row.status = 'completed'; row.completedAt = new Date().toISOString(); save(data); return row;
+}
+export function cancelGiveaway(messageId, reason) {
+  const data = load(); const row = data.giveaways?.[messageId];
+  if (!row || !['active', 'ending'].includes(row.status)) return null;
+  row.status = 'cancelled'; row.cancelReason = String(reason).slice(0, 120); row.cancelledAt = new Date().toISOString(); save(data); return row;
 }
 export function chooseGiveawayWinner(users, random = Math.random) {
   const participants = [...users].filter(user => !user.bot);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
 import { shop, transfer, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, useItem } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
-import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from '../src/gaming.js';
+import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, createEvent, createGiveaway, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from '../src/gaming.js';
 import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
@@ -211,9 +211,15 @@ test('giveaways persist across restart and select a non-bot winner once', () => 
   assert.equal(activeGiveaways().some(item => item.id === id), true);
   const users = [{ id: 'bot', bot: true }, { id: 'member-a', bot: false }, { id: 'member-b', bot: false }];
   assert.equal(chooseGiveawayWinner(users, () => 0.75).id, 'member-b');
-  assert.equal(finishGiveaway(id, 'member-b').winnerId, 'member-b');
-  assert.equal(finishGiveaway(id, 'member-a'), null);
+  assert.equal(prepareGiveawayEnd(id, 'member-b').winnerId, 'member-b');
+  assert.equal(activeGiveaways().some(item => item.id === id && item.status === 'ending'), true, 'a pending announcement must survive restart and keep its selected winner');
+  assert.equal(finishGiveaway(id).winnerId, 'member-b');
+  assert.equal(finishGiveaway(id), null);
   assert.equal(activeGiveaways().some(item => item.id === id), false);
+  const cancelledId = `giveaway-cancel-${Date.now()}`;
+  createGiveaway('guild', 'channel', cancelledId, 'host', 'KUNCI badge', Date.now());
+  assert.equal(cancelGiveaway(cancelledId, 'message_deleted').status, 'cancelled');
+  assert.equal(activeGiveaways().some(item => item.id === cancelledId), false);
 });
 
 test('events require an explicit timezone and retain one pending reminder across restart', () => {

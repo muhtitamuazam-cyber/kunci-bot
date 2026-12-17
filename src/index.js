@@ -5,7 +5,7 @@ import { registerSlashCommands } from './command-registration.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
 import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
-import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from './gaming.js';
+import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from './social.js';
 import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
@@ -139,14 +139,44 @@ function updateInviteCache(guild) {
 function scheduleGiveaway(giveaway) {
   const wait = Math.max(0, giveaway.endsAt - Date.now());
   setTimeout(async () => {
-    const channel = await client.channels.fetch(giveaway.channelId).catch(() => null);
-    const message = await channel?.messages?.fetch(giveaway.messageId).catch(() => null);
-    const reactionUsers = message?.reactions.cache.get('🎉')?.users;
-    const users = reactionUsers ? [...(await reactionUsers.fetch()).values()] : [];
-    const winner = chooseGiveawayWinner(users);
-    const completed = finishGiveaway(giveaway.messageId, winner?.id ?? null);
-    if (!completed || !channel?.isTextBased()) return;
-    await channel.send({ content: winner ? `🏆 Selamat <@${winner.id}>! Kamu memenangkan **${giveaway.prize}**.` : `Giveaway **${giveaway.prize}** berakhir tanpa peserta.`, allowedMentions: winner ? { users: [winner.id] } : { parse: [] } }).catch(() => {});
+    const retry = (pending = giveaway) => setTimeout(() => scheduleGiveaway(pending), 60_000).unref();
+    let channelError;
+    let channel = await client.channels.fetch(giveaway.channelId).catch(error => { channelError = error; return null; });
+    if (!channel) {
+      if (channelError?.code === 10003 || channelError?.status === 404) cancelGiveaway(giveaway.messageId, 'announcement_channel_deleted');
+      else retry();
+      return;
+    }
+    if (!channel.isTextBased()) { cancelGiveaway(giveaway.messageId, 'announcement_channel_unavailable'); return; }
+    let row = giveaway;
+    if (row.status !== 'ending') {
+      let messageError;
+      const message = await channel.messages.fetch(giveaway.messageId).catch(error => { messageError = error; return null; });
+      if (!message) {
+        if (messageError?.code === 10008 || messageError?.status === 404) { cancelGiveaway(giveaway.messageId, 'giveaway_message_deleted'); return; }
+        retry(); return;
+      }
+      const reactionUsers = message.reactions.cache.get('🎉')?.users;
+      let users = [];
+      if (reactionUsers) {
+        try { users = [...(await reactionUsers.fetch()).values()]; }
+        catch { retry(); return; }
+      }
+      row = prepareGiveawayEnd(giveaway.messageId, chooseGiveawayWinner(users)?.id ?? null);
+      if (!row) return;
+    }
+    let announcementChannelError;
+    channel = await client.channels.fetch(row.channelId).catch(error => { announcementChannelError = error; return null; });
+    if (!channel) {
+      if (announcementChannelError?.code === 10003 || announcementChannelError?.status === 404) cancelGiveaway(row.messageId, 'announcement_channel_deleted');
+      else retry(row);
+      return;
+    }
+    if (!channel.isTextBased()) { cancelGiveaway(row.messageId, 'announcement_channel_unavailable'); return; }
+    const winner = row.winnerId;
+    const announcement = await channel.send({ content: winner ? `🏆 Selamat <@${winner}>! Kamu memenangkan **${row.prize}**.` : `Giveaway **${row.prize}** berakhir tanpa peserta.`, allowedMentions: winner ? { users: [winner] } : { parse: [] } }).catch(() => null);
+    if (!announcement) { retry(row); return; }
+    finishGiveaway(row.messageId);
   }, wait);
 }
 
@@ -623,8 +653,15 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'giveaway') {
       const minutes = interaction.options.getInteger('minutes', true); const prize = interaction.options.getString('prize', true);
       const message = await interaction.reply({ content: `🎉 **Giveaway!**\nHadiah: **${prize}**\nReact 🎉 untuk ikut. Berakhir dalam ${minutes} menit.`, fetchReply: true, allowedMentions: { parse: [] } });
-      await message.react('🎉');
       const giveaway = createGiveaway(interaction.guildId, interaction.channelId, message.id, interaction.user.id, prize, Date.now() + minutes * 60_000);
+      try { await message.react('🎉'); }
+      catch (error) {
+        cancelGiveaway(giveaway.messageId, 'reaction_setup_failed');
+        await message.delete().catch(() => {});
+        writeAudit(interaction.guildId, 'giveaway_create_failed', interaction.user.id, null, `message:${message.id}; code:${String(error?.code ?? 'unknown').slice(0, 40)}`);
+        await interaction.followUp({ content: 'Giveaway gagal disiapkan karena bot tidak dapat menambahkan reaksi. Periksa permission Add Reactions.', ephemeral: true });
+        return;
+      }
       scheduleGiveaway(giveaway);
       return;
     }
