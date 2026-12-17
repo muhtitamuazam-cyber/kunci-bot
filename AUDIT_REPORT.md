@@ -11,10 +11,10 @@ Audit diperbarui: 17 Desember 2026
 
 ## Kondisi live yang diuji
 
-`npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026:
+`npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026, setelah satu pemeriksaan sementara sempat menerima 502:
 
 - `/healthz`: sehat; `/api/status`: HTTP berhasil.
-- Build live terbaru siap, satu guild, 65 slash commands. Runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error.
+- Build live `e847cd9` siap, satu guild, 65 slash commands. `/healthz`, `/api/status`, dan `/api/commands` kembali HTTP 200 pada pemeriksaan terakhir setelah 502 sementara. Runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error.
 - Application ID sesuai aplikasi existing; model `openrouter/free`; knowledge base tersedia; OpenRouter dan OAuth terkonfigurasi.
 - PostgreSQL tersambung dengan 4 snapshot. Counter restore/upload/backup adalah metrik sinkronisasi setiap restart; jumlahnya dapat berubah mengikuti perbandingan timestamp lokal dengan DB. Isi payload belum diverifikasi.
 - Tenor tidak dikonfigurasi. `/gif` tetap punya fallback Wikimedia Commons tanpa API key; ketersediaan/hasil pencarian fallback belum diuji live.
@@ -30,7 +30,7 @@ Portal Discord mengonfirmasi aplikasi sudah masuk Discovery. Smoke live kini men
 
 ## Repository dan pemeriksaan
 
-- Fitur LFG kini mendukung create/list/join/leave/close, pembatasan close ke pemilik, dan balasan tanpa mention otomatis. `npm test`: 64 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; squad/random teams teruji unit dan terdeploy pada `6c62085`; dashboard revalidation izin staf teruji unit dan live pada `7f5df0f`.
+- Fitur LFG mendukung create/list/join/leave/close, close hanya oleh pemilik, dan balasan tanpa mention otomatis. `/lfg list` berhasil live di `#mod-log`; mutasi lifecycle diuji unit, belum live. `npm test`: 64 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; squad/random teams teruji unit dan terdeploy pada `6c62085`; dashboard revalidation izin staf teruji unit dan live pada `7f5df0f`.
 - `npm audit --omit=dev`: 0 kerentanan.
 - Tes persistence mensimulasikan restore PostgreSQL, unggah lokal, backup lokal sebelum restore, penulisan, dan restart. Ini bukti simulasi, bukan pembuktian kesamaan setiap payload produksi.
 - Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan dua snapshot, mengunggah satu snapshot lokal, dan membuat dua backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.
@@ -42,7 +42,7 @@ Implementasi memiliki 65 slash commands dan modul untuk AI, member, leveling/ach
 
 Hal yang masih perlu verifikasi/penyelesaian:
 
-1. Penerimaan langsung di Discord untuk welcome/goodbye, role/verification, leveling/reward role, achievement, emoji/sticker, moderation, ticket, reminder, event, dan giveaway.
+1. Penerimaan langsung di Discord untuk welcome/goodbye, role/verification, leveling/reward role, achievement, moderation, ticket, reminder, event, dan giveaway. `/lfg list` sudah diuji live; alur mutasi LFG belum.
 2. Alur AI lebih luas daripada satu panggilan teruji; fakta MGL dan AMK+69 perlu disetujui komunitas sebelum dijadikan pengetahuan.
 3. Aksi dashboard staf terautentikasi (report resolution dan moderasi) belum diuji end-to-end. Welcome/goodbye kini diarahkan ke `#selamat-datang`, tetapi event join/leave belum diuji. Role/verification dan starboard belum disetel.
 4. Verifikasi nilai data produksi setelah restart tanpa membuka payload privat; audit ini hanya memiliki bukti counter sinkronisasi, bukan pembandingan nilai.
