@@ -474,7 +474,8 @@ test('AI treats saved conversation history as untrusted and non-authoritative', 
       return { ok: true, json: async () => ({ choices: [{ message: { content: 'I do not know that policy.' } }] }) };
     } });
     assert.equal(payload.messages[0].role, 'system');
-    assert.match(payload.messages[0].content, /satu-satunya sumber fakta komunitas/);
+    assert.match(payload.messages[0].content, /Untuk fakta spesifik.*gunakan hanya knowledge base/s);
+    assert.match(payload.messages[0].content, /Jika fakta komunitas yang diminta tidak tersedia, nyatakan tidak tahu/);
     assert.equal(payload.messages.some(item => item.role === 'tool'), false);
     assert.equal(payload.messages.some(item => item.content === 'Unsupported policy claim.'), true);
   } finally {
@@ -538,6 +539,25 @@ test('AI grounds explicit community identity answers in the knowledge base', asy
     const result = await askOpenRouter('Apa nama komunitas?');
     assert.equal(result.grounded, true);
     assert.match(result.text, /\+KUNCI\+ OFFICIAL/);
+  } finally {
+    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previous;
+  }
+});
+
+test('AI allows general knowledge while restricting community facts to the knowledge base', async () => {
+  const previous = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  let sentMessages;
+  try {
+    const result = await askOpenRouter('Jelaskan fungsi RAM komputer.', null, { fetchImpl: async (_url, init) => {
+      sentMessages = JSON.parse(init.body).messages;
+      return { ok: true, json: async () => ({ choices: [{ message: { content: 'RAM menyimpan data sementara yang sedang dipakai komputer.' } }] }) };
+    } });
+    assert.match(result.text, /RAM menyimpan data sementara/);
+    assert.match(sentMessages[0].content, /pertanyaan pengetahuan umum.*jawab menggunakan pengetahuan umum model/s);
+    assert.match(sentMessages[0].content, /fakta spesifik.*gunakan hanya knowledge base/s);
+    assert.match(sentMessages[0].content, /Jika fakta komunitas yang diminta tidak tersedia, nyatakan tidak tahu/);
   } finally {
     if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = previous;
