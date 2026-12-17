@@ -1,7 +1,7 @@
 # KUNCI BOT — Master Task Evidence Matrix
 
 Tanggal verifikasi: 2026-12-17 (pembaruan terakhir 22:50 WIB / 15:50 UTC).
-Build live: **`339c058`** pada Application ID existing `1545636382318272552`, 67 global slash command (0 guild), Message Content Intent aktif, PostgreSQL connected (`jsonPersistence` 7 snapshot), knowledge base siap.
+Build kode terverifikasi: **`339c058`**; build live saat laporan dibuat: **`0feb43d`** (kode identik; hanya menambah dokumen acceptance dan otomatis di-pull HOKAS) pada Application ID existing `1545636382318272552`, 67 global slash command (0 guild), Message Content Intent aktif, PostgreSQL connected (`jsonPersistence` 7 snapshot), knowledge base siap.
 Automated suite lokal: **108/108 lulus** (`node --test test/*.test.js`, 10 file tes).
 Bukti lengkap: [LIVE_ACCEPTANCE_2026-12-17.md](LIVE_ACCEPTANCE_2026-12-17.md), [TEST_REPORT_2026-12-17.md](TEST_REPORT_2026-12-17.md), [FINAL_ACCEPTANCE_REPORT_2026-12-17.md](FINAL_ACCEPTANCE_REPORT_2026-12-17.md).
 
@@ -34,7 +34,7 @@ Bukti live: saat koneksi PostgreSQL kembali timeout sekitar 22:47 WIB (`jsonPers
 | Hosting backup and recovery | Backup JSON lokal + snapshot PostgreSQL ada, tetapi backup bawaan HOKAS adalah fitur premium yang tidak aktif. Uptime jangka panjang terbatas timer free tier (tersisa ~32 jam saat verifikasi, perlu verifikasi berkala + tombol "Add 12/24 Hours") | Sebagian / terblokir paket hosting |
 | Staff tickets | Live: `/ticket create subject:"Tes tiket otomatis"` membuat channel `ticket-marvel01664-tes-tiket-otomatis` dengan overwrite privat dan pesan pembuka; `/ticket close` menghapus channel setelah 5 detik (Discord mengalihkan ke channel lain). Balasan interaksi create sempat timeout (`Unknown interaction`) tetapi channel tetap dibuat dengan benar. Unit test mencakup rollback, kegagalan audit, dan nama channel | Terverifikasi fungsional; ada catatan UX timeout balasan |
 | Engineering gates | `node --test test/*.test.js` **108/108 lulus** (menambah 2 tes regresi pool PostgreSQL). `node --check` file yang diubah lulus; `npm ls --omit=dev` sukses; `npm audit --omit=dev` 0 advisory untuk 49 dependency produksi. Catatan CVE-2026-142201 pada `pg@8.23.1`/`pg-protocol@1.16.1` belum ada patch vendor; mitigasi NUL di `DATABASE_URL` sudah ada | Terverifikasi; catatan keamanan dependency tetap terbuka |
-| Production runtime | Build live `339c058`; `/healthz` ok, bot ready, 67 command global, DB connected, JSON snapshots connected, intent aktif. Proses terbukti bertahan melewati timeout PostgreSQL lanjutan berkat listener pool error. Host HOKAS free tier berstatus Running dengan timer kedaluwarsa yang perlu diperpanjang berkala | Terverifikasi dengan catatan ketergantungan hosting |
+| Production runtime | Build live `0feb43d` (kode sama dengan `339c058`); `/healthz` ok, bot ready, 67 command global, DB connected, JSON snapshots connected (7 snapshot, 7 restored), intent aktif, `/ping` live `Pong! 180ms`. Proses terbukti bertahan melewati timeout PostgreSQL lanjutan berkat listener pool error. Host HOKAS free tier berstatus Running dengan timer kedaluwarsa yang perlu diperpanjang berkala | Terverifikasi dengan catatan ketergantungan hosting |
 
 ## Acceptance boundary
 

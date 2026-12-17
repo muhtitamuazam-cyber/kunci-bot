@@ -143,3 +143,9 @@ sebagai `+KUNCI+FREEMASON`. Semua hasil di bawah adalah pengamatan langsung, buk
 - Timeout balasan `/event create`, `/ticket create`, dan `/reports resolve` terjadi saat koneksi PostgreSQL dari HOKAS timeout; operasi intinya tetap selesai. Ini keterbatasan latensi host free tier, bukan crash (proses tetap hidup).
 - `jsonPersistence` saat akhir verifikasi: `connected=true`, `backend=postgresql`, `snapshots=7`.
 - `aiUsage`: 4 request, 3 sukses, 1 gagal (`invalid_response`).
+
+## Deploy akhir build `0feb43d` (dokumen acceptance)
+
+- Push commit dokumen `0feb43d` memicu auto-deploy HOKAS (±22:52–22:55 WIB): build live `0feb43d`, kode identik `339c058`.
+- Saat boot sempat 502 ±35 detik; setelahnya `botReady=true`, DB connected, `jsonPersistence` connected dengan **7 snapshot direstore**, 67 command global, intent aktif.
+- Smoke akhir: `/healthz`, `/terms`, `/privacy` HTTP 200; live `/ping` → `Pong! 180ms`.

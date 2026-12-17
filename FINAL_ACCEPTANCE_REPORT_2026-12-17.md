@@ -1,6 +1,6 @@
 # KUNCI BOT — Laporan Acceptance Final (17 Desember 2026)
 
-Build live: **`339c058`** · Application ID: `1545636382318272552` · 67 slash command global · Test lokal: **108/108 lulus**
+Build kode terverifikasi: **`339c058`** (live sebagai `0feb43d` saat laporan dibuat; kode identik, plus dokumen acceptance) · Application ID: `1545636382318272552` · 67 slash command global · Test lokal: **108/108 lulus**
 Lokasi project: `C:\Users\zonaai\Documents\Codex\2026-12-16\b\outputs\kunci-bot-starter`
 Repo: `https://github.com/muhtitamuazam-cyber/kunci-bot` branch `codex/kunci-bot-upgrade-20261216`
 
