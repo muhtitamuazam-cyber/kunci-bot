@@ -10,7 +10,7 @@ import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, is
 import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getLevelRewards, getStarboardChannel, getVerificationRole, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from './members.js';
-import { isAutomodExempt } from './moderation-policy.js';
+import { classifyAutomod, isAutomodExempt } from './moderation-policy.js';
 import { runMigrations } from './migrations.js';
 import { findCommonsGif } from './media.js';
 import { closeDatabase, initDatabase, markDatabaseError } from './database.js';
@@ -219,12 +219,23 @@ client.on(Events.MessageCreate, async message => {
   const automodExempt = isAutomodExempt(message.member);
   const massMention = message.mentions.users.size >= 5 || message.mentions.everyone;
   const phishing = Boolean(message.content) && suspiciousUrl.test(message.content);
-  if (phishing && !automodExempt) { await message.delete().catch(() => {}); writeAudit(message.guild.id, 'auto_phishing', client.user.id, message.author.id, 'suspicious URL removed'); }
-  if (!automodExempt && (recent.length >= 7 || massMention || phishing) && !moderationCooldown.has(key) && message.member.moderatable) {
+  const action = automodExempt ? null : classifyAutomod({ recentCount: recent.length, massMention, phishing });
+  if (action === 'phishing') {
+    const deleted = await message.delete().then(() => true).catch(() => false);
+    writeAudit(message.guild.id, 'auto_phishing', client.user.id, message.author.id, deleted ? 'suspicious URL removed' : 'suspicious URL detected; message deletion failed');
+  }
+  if (action && !moderationCooldown.has(key) && message.member.moderatable) {
     moderationCooldown.set(key, now); setTimeout(() => moderationCooldown.delete(key), 60_000);
-    const reason = phishing ? 'KUNCI anti phishing' : massMention ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst';
-    await message.member.timeout(60_000, reason).catch(() => {});
-    writeAudit(message.guild.id, phishing ? 'auto_phishing' : massMention ? 'auto_mass_mention' : 'auto_spam', client.user.id, message.author.id, '60 second timeout');
+    const reason = action === 'phishing' ? 'KUNCI anti phishing' : action === 'mass_mention' ? 'KUNCI anti mass-mention' : 'KUNCI anti-spam burst';
+    const type = action === 'mass_mention' ? 'auto_mass_mention' : action === 'spam' ? 'auto_spam' : 'auto_phishing';
+    try {
+      await message.member.timeout(60_000, reason);
+      writeAudit(message.guild.id, type, client.user.id, message.author.id, '60 second timeout applied');
+    } catch (error) {
+      const code = String(error?.code ?? error?.status ?? 'unknown').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+      writeAudit(message.guild.id, type, client.user.id, message.author.id, `60 second timeout failed (code:${code || 'unknown'})`);
+      console.error('automod_timeout_error', code || 'unknown');
+    }
   }
 });
 

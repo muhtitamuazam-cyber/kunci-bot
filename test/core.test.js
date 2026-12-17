@@ -7,7 +7,7 @@ import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, cre
 import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
-import { isAutomodExempt } from '../src/moderation-policy.js';
+import { classifyAutomod, isAutomodExempt } from '../src/moderation-policy.js';
 import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getLevelRewards, getStarboardChannel, getVerificationRole, setLevelReward, setStarboardChannel, setVerificationRole } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
@@ -145,6 +145,14 @@ test('automatic moderation excludes administrators and trusted moderators', () =
   assert.equal(isAutomodExempt(memberWith('ManageGuild')), true);
   assert.equal(isAutomodExempt(memberWith('KickMembers')), false);
   assert.equal(isAutomodExempt({ permissions: { has: () => false } }), false);
+});
+
+test('automatic moderation classifies only at the configured thresholds', () => {
+  assert.equal(classifyAutomod({ recentCount: 6 }), null);
+  assert.equal(classifyAutomod({ recentCount: 7 }), 'spam');
+  assert.equal(classifyAutomod({ massMention: true }), 'mass_mention');
+  assert.equal(classifyAutomod({ phishing: true }), 'phishing');
+  assert.equal(classifyAutomod({ phishing: true, massMention: true, recentCount: 7 }), 'phishing');
 });
 
 test('random teams preserve every unique member', () => {
