@@ -27,3 +27,14 @@ export function parseSelfRoleButton(customId, guildId) {
   const match = /^kunci-selfrole:(\d{17,20}):(\d{17,20})$/.exec(String(customId ?? ''));
   return match && match[1] === String(guildId) ? match[2] : null;
 }
+
+export async function toggleSelfRole(member, role, { recordAudit, logError = () => {} } = {}) {
+  const removing = member.roles.cache.has(role.id);
+  if (removing) await member.roles.remove(role, 'Self-role panel button');
+  else await member.roles.add(role, 'Self-role panel button');
+
+  let audited = true;
+  try { recordAudit(member.guild.id, removing ? 'selfrole_button_remove' : 'selfrole_button_add', member.id, role.id, role.name); }
+  catch (error) { audited = false; logError('selfrole_button_audit_error', error); }
+  return { action: removing ? 'removed' : 'added', audited };
+}

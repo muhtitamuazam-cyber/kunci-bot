@@ -22,7 +22,7 @@ import { filterEmojiCategory } from './emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 import { createActivityXpGate } from './activity-xp.js';
 import { buildHelpMessage } from './help.js';
-import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton } from './self-role-panel.js';
+import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton, toggleSelfRole } from './self-role-panel.js';
 import { setCommandRegistrationState } from './command-registration-state.js';
 import { createStarboardReactionHandler } from './starboard.js';
 import { processMemberJoin, processMemberLeave } from './member-join.js';
@@ -349,15 +349,11 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({ content: 'Role ini tidak tersedia untuk self-service atau bot tidak memiliki izin/hierarki yang diperlukan.', ephemeral: true }); return;
       }
       const member = await interaction.guild.members.fetch(interaction.user.id);
-      if (member.roles.cache.has(role.id)) {
-        await member.roles.remove(role, 'Self-role panel button');
-        writeAudit(interaction.guildId, 'selfrole_button_remove', interaction.user.id, role.id, role.name);
-        await interaction.reply({ content: `✅ Role **${role.name}** dilepas.`, ephemeral: true });
-      } else {
-        await member.roles.add(role, 'Self-role panel button');
-        writeAudit(interaction.guildId, 'selfrole_button_add', interaction.user.id, role.id, role.name);
-        await interaction.reply({ content: `✅ Role **${role.name}** ditambahkan.`, ephemeral: true });
-      }
+      const result = await toggleSelfRole(member, role, {
+        recordAudit: writeAudit,
+        logError: (event, error) => console.error(event, error?.message ?? 'unknown'),
+      });
+      await interaction.reply({ content: result.action === 'removed' ? `✅ Role **${role.name}** dilepas.` : `✅ Role **${role.name}** ditambahkan.`, ephemeral: true });
     } catch (error) {
       console.error('selfrole_button_error', String(error?.code ?? 'unknown'));
       if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'Role belum bisa diubah. Periksa izin bot dan hierarki role.', ephemeral: true }).catch(() => {});

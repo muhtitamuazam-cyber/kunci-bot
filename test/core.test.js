@@ -21,7 +21,7 @@ import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '.
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
 import { createActivityXpGate } from '../src/activity-xp.js';
-import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton } from '../src/self-role-panel.js';
+import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton, toggleSelfRole } from '../src/self-role-panel.js';
 import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
@@ -630,6 +630,23 @@ test('self-role buttons are limited to unique self-service roles and bound to th
   assert.throws(() => createSelfRolePanelRow(guildId, [{ id: role.id, name: 'Staff' }]), /self-service roles/);
   assert.throws(() => createSelfRolePanelRow(guildId, [role, role]), /unique/);
   assert.throws(() => createSelfRolePanelRow(guildId, Array.from({ length: 6 }, (_, index) => ({ id: `15070179173243331${40 + index}`, name: `self-${index}` }))), /one to five/);
+});
+
+test('self-role reports the Discord action accurately when audit persistence fails', async () => {
+  const role = { id: '1507017917324333138', name: 'self-mgl' };
+  const changes = [];
+  const member = {
+    id: '1507017917324333139', guild: { id: '1507017917324333137' },
+    roles: { cache: { has: id => id === role.id }, remove: async item => changes.push(['remove', item.id]), add: async item => changes.push(['add', item.id]) },
+  };
+  const errors = [];
+  const result = await toggleSelfRole(member, role, {
+    recordAudit: () => { throw new Error('audit persistence unavailable'); },
+    logError: event => errors.push(event),
+  });
+  assert.deepEqual(result, { action: 'removed', audited: false });
+  assert.deepEqual(changes, [['remove', role.id]]);
+  assert.deepEqual(errors, ['selfrole_button_audit_error']);
 });
 
 test('private ticket channel grants access to staff roles with Manage Channels', () => {
