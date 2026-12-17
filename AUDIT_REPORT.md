@@ -4,7 +4,7 @@ Audit diperbarui: 17 Desember 2026
 
 ## Pemeriksaan lokal terbaru
 
-Pada commit lokal `cc8397e` di branch `codex/kunci-bot-upgrade-20261216`, `npm test` lulus 93/93; 67 local slash command schemas, syntax, dan diff checks lolos. `npm ls --omit=dev` konsisten dan audit offline dari cache melaporkan 0 kerentanan, tetapi audit advisori terkini online belum tercapai. Perubahan setelah build live `0626a1f` belum ter-deploy. Push gagal tersambung ke GitHub; smoke live gagal tersambung ke HOKAS. Maka semua status live di bawah adalah bukti historis per waktu yang disebut, bukan bukti availability atau versi live sekarang. Perubahan lokal terbaru menambah kontrol privasi opt-out AI, workflow scrim tersimpan dan ringkasan dashboard staf, serta memperkeras delivery giveaway, XP voice, dan pelaporan hasil aksi saat penulisan audit gagal.
+Pada commit lokal `2316a16` di branch `codex/kunci-bot-upgrade-20261216`, `npm test` lulus 93/93; 67 local slash command schemas, syntax, dan diff checks lolos. `npm ls --omit=dev` konsisten dan audit offline dari cache melaporkan 0 kerentanan, tetapi audit advisori terkini online belum tercapai. Perubahan setelah build live `0626a1f` belum ter-deploy. Push gagal tersambung ke GitHub; smoke live gagal tersambung ke HOKAS. Maka semua status live di bawah adalah bukti historis per waktu yang disebut, bukan bukti availability atau versi live sekarang. Perubahan lokal terbaru menambah kontrol privasi opt-out AI dan dokumentasi privasinya, workflow scrim tersimpan dan ringkasan dashboard staf, serta memperkeras delivery giveaway, XP voice, dan pelaporan hasil aksi saat penulisan audit gagal.
 
 ## Identitas dan arsitektur
 
