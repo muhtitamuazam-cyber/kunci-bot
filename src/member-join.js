@@ -64,3 +64,24 @@ export async function processMemberJoin(member, {
 
   return result;
 }
+
+export async function processMemberLeave(member, { getGoodbyeChannel, recordAudit, logError = () => {} } = {}) {
+  const { guild, id: memberId } = member;
+  const result = { audit: 'recorded', goodbye: 'unavailable' };
+  try { recordAudit(guild.id, 'leave', member.client.user.id, memberId, 'member left'); }
+  catch (error) { result.audit = 'failed'; logError('leave_audit_error', error); }
+
+  try {
+    const configuredId = getGoodbyeChannel(guild.id);
+    const configured = configuredId ? guild.channels.cache.get(configuredId) : null;
+    const channel = configured?.isTextBased() ? configured : guild.systemChannel;
+    if (channel?.isTextBased()) {
+      await channel.send({
+        content: `Sampai jumpa **${member.user.username}**. Terima kasih sudah menjadi bagian dari komunitas.`,
+        allowedMentions: { parse: [] },
+      });
+      result.goodbye = 'sent';
+    }
+  } catch (error) { result.goodbye = 'failed'; logError('goodbye_error', error); }
+  return result;
+}

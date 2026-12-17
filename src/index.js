@@ -25,7 +25,7 @@ import { buildHelpMessage } from './help.js';
 import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton } from './self-role-panel.js';
 import { setCommandRegistrationState } from './command-registration-state.js';
 import { createStarboardReactionHandler } from './starboard.js';
-import { processMemberJoin } from './member-join.js';
+import { processMemberJoin, processMemberLeave } from './member-join.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -267,12 +267,11 @@ client.on(Events.GuildMemberAdd, async member => {
 });
 
 client.on(Events.GuildMemberRemove, async member => {
-  writeAudit(member.guild.id, 'leave', member.client.user.id, member.id, 'member left');
-  const goodbyeId = getGoodbyeChannel(member.guild.id);
-  const configuredGoodbye = goodbyeId ? member.guild.channels.cache.get(goodbyeId) : null;
-  const channel = configuredGoodbye?.isTextBased() ? configuredGoodbye : member.guild.systemChannel;
-  if (!channel?.isTextBased()) return;
-  await channel.send(`Sampai jumpa **${member.user.username}**. Terima kasih sudah menjadi bagian dari komunitas.`).catch(error => console.error('goodbye_error', error));
+  await processMemberLeave(member, {
+    getGoodbyeChannel,
+    recordAudit: writeAudit,
+    logError: (event, error) => console.error(event, error?.message ?? 'unknown'),
+  });
 });
 
 client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {

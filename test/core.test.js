@@ -16,7 +16,7 @@ import { findCommonsGif, findGifSnapGif } from '../src/media.js';
 import { createStarboardReactionHandler } from '../src/starboard.js';
 import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
 import { buildDashboardModules } from '../src/dashboard-modules.js';
-import { processMemberJoin } from '../src/member-join.js';
+import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -212,6 +212,25 @@ test('member join tracks invite uses and assigns role before welcoming', async (
   assert.equal(result.welcome, 'sent');
   assert.ok(events.indexOf('role') < events.indexOf('welcome'));
   assert.ok(events.includes('invite_used'));
+});
+
+test('member leave still sends a safe goodbye when audit persistence fails', async () => {
+  let sent;
+  const goodbye = { isTextBased: () => true, send: async payload => { sent = payload; } };
+  const member = {
+    id: 'member-3', user: { username: 'Member' }, client: { user: { id: 'bot-1' } },
+    guild: { id: 'guild-3', channels: { cache: new Map([['goodbye-3', goodbye]]) }, systemChannel: null },
+  };
+  const errors = [];
+  const result = await processMemberLeave(member, {
+    getGoodbyeChannel: () => 'goodbye-3',
+    recordAudit: () => { throw new Error('audit storage offline'); },
+    logError: event => errors.push(event),
+  });
+  assert.equal(result.audit, 'failed');
+  assert.equal(result.goodbye, 'sent');
+  assert.deepEqual(sent.allowedMentions, { parse: [] });
+  assert.ok(errors.includes('leave_audit_error'));
 });
 
 test('automatic moderation excludes administrators and trusted moderators', () => {
