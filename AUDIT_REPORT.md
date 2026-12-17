@@ -2,9 +2,15 @@
 
 Audit diperbarui: 17 Desember 2026
 
-## Pemeriksaan lokal terbaru
+## Status verifikasi terbaru
 
-Pada commit lokal `d54228f`, `npm test` lulus 94/94. Perubahan lanjutan kini lulus 98/98; 67 local slash command schemas, syntax, dan diff checks lolos. `npm ls --omit=dev` konsisten dan audit offline dari cache melaporkan 0 kerentanan, tetapi online audit registry gagal karena koneksi. Pemeriksaan advisory independen menemukan CVE-2026-142201 pada `pg` hingga 8.23.1; validasi lokal menolak NUL literal dan `%00` pada `DATABASE_URL` sebelum membangun pool. Belum ada fixed release yang terkonfirmasi dari sumber vendor yang ditemukan. Perubahan setelah build live `0626a1f` belum ter-deploy. Push gagal tersambung ke GitHub; smoke live gagal tersambung ke HOKAS. Maka semua status live di bawah adalah bukti historis per waktu yang disebut, bukan bukti availability atau versi live sekarang. Perubahan lokal terbaru memperbaiki pesan denial izin subcommand event, menambah kontrol privasi opt-out AI, workflow scrim, dropdown konfigurasi dashboard, aksi role staf dengan guard hierarchy dan audit, larangan memberi role Administrator melalui bot (termasuk konfigurasi dan reward runtime), serta mitigasi validasi URL DB.
+Live check terakhir: build `d37f047` pada aplikasi existing `1545636382318272552`; bot siap dalam satu guild, 67 command global unik tersinkron, PostgreSQL terhubung dengan empat snapshot, KB tersedia, dan OpenRouter `openrouter/free` dikonfigurasi. `npm run smoke:live` lulus; `npm test` lulus 104/104; seluruh berkas JS di `src/` lolos `node --check`; npm audit melaporkan 0 advisory untuk 49 dependency produksi.
+
+Uji AI Center autentikasi pada dashboard production menjalankan panggilan provider: `/api/status` mencatat 1 request sukses, 0 gagal, 54 prompt token, dan 24 completion token. UI kemudian menampilkan parse error pada refresh ringkasan, walaupun request provider berhasil; patch lokal memisahkan hasil provider dari refresh dan tiga regression tests lulus. Patch UI belum dipush/deploy. Uji OpenRouter terpisah dari PowerShell juga menerima balasan persis `KUNCI AI OK`. Empat endpoint dashboard/staf termasuk POST `/api/ai/test` menolak akses anonim dengan HTTP 401. URL kebijakan live `/terms-of-service` dan `/privacy-policy` menampilkan halaman yang benar. Command `/ask` langsung di Discord dan flow fitur lainnya masih perlu acceptance.
+
+Rincian di bawah yang menyebut build lama, 65 command, push gagal, atau smoke timeout adalah catatan historis dari saat itu; jangan gunakan sebagai status runtime terbaru. Checklist lengkap dan gap acceptance ada di [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATRIX.md) dan [TEST_REPORT_2026-12-17.md](TEST_REPORT_2026-12-17.md).
+
+## Audit lokal historis
 
 ## Identitas dan arsitektur
 
@@ -13,7 +19,7 @@ Pada commit lokal `d54228f`, `npm test` lulus 94/94. Perubahan lanjutan kini lul
 - Service existing berjalan di HOKAS dari repository ini. Token, OAuth secret, dan API key tetap berada di environment hosting; nilainya tidak dicatat di laporan.
 - Message Content Intent diizinkan pada Discord Developer Portal dan `ENABLE_MESSAGE_CONTENT_INTENT=true` tersimpan di environment HOKAS setelah persetujuan pemilik. Restart sesudah perubahan sukses: bot ready, DB tersambung, dan 65 command terdaftar. Isi pesan diproses sementara oleh fitur moderasi/XP dan tidak disimpan.
 
-## Kondisi live yang diuji
+## Kondisi live pada build-build terdahulu (catatan historis)
 
 `npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026, setelah satu pemeriksaan sementara sempat menerima 502:
 
@@ -34,7 +40,7 @@ Discord desktop sempat menyajikan interaksi command lama. Setelah reload, picker
 
 Portal Discord mengonfirmasi aplikasi sudah masuk Discovery. Smoke live kini mengunci Application ID existing, memeriksa bot/database siap, nama command unik, dan tepat satu `/ask` berdeskripsi terkini; semua pemeriksaan lulus pada production API. Kartu populer Discovery masih stale dan berbeda dari command registry.
 
-## Repository dan pemeriksaan
+## Repository dan pemeriksaan historis
 
 - Fitur LFG mendukung create/list/join/leave/close, close hanya oleh pemilik, dan balasan tanpa mention otomatis. `/lfg list` berhasil live di `#mod-log`; mutasi lifecycle diuji unit, belum live. `npm test`: 64 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; squad/random teams teruji unit dan terdeploy pada `6c62085`; dashboard revalidation izin staf teruji unit dan live pada `7f5df0f`.
 - Pemeriksaan kode menemukan command sensitif bergantung pada pembatasan command Discord tanpa pemeriksaan pelaku di handler. Runtime kini mengecek izin Discord untuk semua command yang mendeklarasikan izin, sekaligus tetap menghormati owner dan Administrator. Pembuatan event dan turnamen kini juga mensyaratkan Manage Events; daftar dan pendaftaran tetap publik. Tes mencakup izin wajib, penolakan tanpa izin, owner/admin, dan cakupan semua command berizin. Patch `a4eaf51` sudah live; smoke menunjukkan bot siap dan database tersambung.
@@ -43,7 +49,7 @@ Portal Discord mengonfirmasi aplikasi sudah masuk Discovery. Smoke live kini men
 - Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan dua snapshot, mengunggah satu snapshot lokal, dan membuat dua backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.
 - Sebagian data JSON workspace lokal jauh lebih besar daripada file HOKAS. Data lokal tidak disalin ke produksi karena berpotensi berisi state/member yang berbeda.
 
-## Cakupan fitur
+## Cakupan implementasi dan acceptance (audit historis; lihat status terbaru di atas)
 
 Implementasi memiliki 65 slash commands dan modul untuk AI, member, leveling/achievement, emoji/sticker, sosial, gaming/event, moderasi, ekonomi, ticket/report staf, serta OAuth dashboard. Keberadaan command dan tes unit tidak membuktikan setiap alur Discord berhasil untuk server ini.
 

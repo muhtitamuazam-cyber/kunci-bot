@@ -16,6 +16,7 @@ import { fetchCurrentDashboardStaffMember } from './dashboard-auth.js';
 import { buildDashboardModules } from './dashboard-modules.js';
 import { recordAuditSafely } from './audit-safety.js';
 import { createSlidingWindowRateLimiter } from './rate-limiter.js';
+import { runAiProviderTest } from './dashboard-ai-client.js';
 // HOKAS exposes the web service publicly on its configured web port.  Keep
 // PORT/DASHBOARD_PORT overridable for other providers, but make the default
 // safe for a hosted deployment instead of binding only to loopback.
@@ -96,6 +97,7 @@ function page(req) {
     const roleResult=document.getElementById('dashboard-role-result');
     const aiTestForm=document.getElementById('ai-provider-test');
     const aiTestResult=document.getElementById('ai-provider-result');
+    const runAiProviderTest=${runAiProviderTest.toString()};
     const moderationType=document.getElementById('moderation-type');
     const moderationMinutes=document.getElementById('moderation-minutes');
     moderationType.addEventListener('change',()=>{moderationMinutes.disabled=moderationType.value!=='timeout';});
@@ -192,16 +194,7 @@ function page(req) {
         moderationResult.textContent=result.audited?'Tindakan berhasil dan tercatat di audit log.':'Tindakan berhasil, tetapi pencatatan audit gagal.';moderationForm.reset();moderationMinutes.disabled=moderationType.value!=='timeout';await loadDashboard();
       }catch(error){moderationResult.textContent=error.message;}
     });
-    aiTestForm.addEventListener('submit',async event=>{
-      event.preventDefault();const button=aiTestForm.querySelector('button[type="submit"]');button.disabled=true;aiTestResult.textContent='Menguji provider...';
-      try{
-        const response=await fetch('/api/ai/test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-        const result=await response.json();if(!response.ok)throw new Error(result.error||'Uji provider gagal.');
-        aiTestResult.textContent=result.ok?'Provider merespons · '+result.latencyMs+' ms.':'API key OpenRouter belum dikonfigurasi.';
-        await loadDashboard();
-      }catch(error){aiTestResult.textContent=error.message;}
-      finally{button.disabled=false;}
-    });
+    aiTestForm.addEventListener('submit',event=>runAiProviderTest(event,{form:aiTestForm,result:aiTestResult,refresh:loadDashboard}));
     loadDashboard().catch(error=>{statusBox.textContent=error.message;moduleList.textContent=error.message;});
   </script>` : '';
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUNCI BOT Dashboard</title><style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 16px;background:#101218;color:#eee}header,section,article{padding:18px;margin:12px 0;background:#1d2029;border-radius:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}article{margin:0}h1,h2{margin-top:0}code{color:#8ee}a{color:#8cf}form{display:grid;gap:10px;max-width:560px}input,select,button{font:inherit;padding:10px;border-radius:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.module-stats{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr);gap:8px 14px;margin:0}.module-stats dt{color:#aab4c8}.module-stats dd{margin:0;overflow-wrap:anywhere}</style></head><body><header><h1>KUNCI BOT</h1><p>Dashboard terintegrasi +KUNCI+ OFFICIAL</p><p>Application ID: <code>${escapeHtml(applicationId)}</code> · Commands: <code>${commands.length}</code> · AI: <code>${escapeHtml(process.env.OPENROUTER_MODEL || 'openrouter/free')}</code> · Knowledge base: <code>${hasKnowledge ? 'ready' : 'missing'}</code></p>${user ? `Login sebagai <b>${escapeHtml(user.username)}</b> · <a href="/auth/logout">Logout</a>` : oauthConfigured ? '<a href="/auth/discord">Login dengan Discord</a>' : 'OAuth2 belum dikonfigurasi; endpoint privat tetap terkunci.'}</header>${adminPanel}<main>${cards}</main>${dashboardScript}</body></html>`;

@@ -2,10 +2,19 @@ const baseUrl = (process.env.KUNCI_BASE_URL || 'https://kunci-bot-762ce3.subhub.
 const expectedApplicationId = '1545636382318272552';
 
 async function get(path) {
-  const response = await fetch(`${baseUrl}${path}`);
+  const response = await fetch(`${baseUrl}${path}`, { signal: AbortSignal.timeout(12_000) });
   const body = await response.text();
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status} ${body.slice(0, 200)}`);
   try { return JSON.parse(body); } catch { return body; }
+}
+
+async function expectStatus(path, expectedStatus, options = {}) {
+  const response = await fetch(`${baseUrl}${path}`, { ...options, signal: AbortSignal.timeout(12_000) });
+  if (response.status !== expectedStatus) {
+    const body = await response.text();
+    throw new Error(`${path}: HTTP ${response.status}, expected ${expectedStatus}: ${body.slice(0, 200)}`);
+  }
+  return response;
 }
 
 const health = await get('/healthz');
@@ -37,4 +46,32 @@ if (status.knowledgeBase !== true) throw new Error('knowledge base is not enable
 if (status.providers?.openrouter !== true) throw new Error('OpenRouter is not configured');
 if (status.oauthConfigured !== true) throw new Error('Discord OAuth dashboard is not configured');
 if (status.database?.configured !== true || status.database.connected !== true) throw new Error('PostgreSQL database is not configured and connected');
-console.log(JSON.stringify({ baseUrl, health: 'ok', commandRegistry: { count: commands.length, ask: askCommands[0], gif: gifCommands[0] }, ...status }, null, 2));
+
+const policyPages = {};
+for (const [path, expectedTitle] of [
+  ['/terms-of-service', 'KUNCI BOT — Terms of Service'],
+  ['/privacy-policy', 'KUNCI BOT — Privacy Policy'],
+]) {
+  const html = await get(path);
+  if (typeof html !== 'string' || !html.includes(`<title>${expectedTitle}</title>`)) {
+    throw new Error(`${path} did not return its expected KUNCI BOT policy page`);
+  }
+  policyPages[path] = 'ok';
+}
+
+const anonymousProtectedPaths = ['/api/dashboard', '/api/staff', '/api/metrics'];
+for (const path of anonymousProtectedPaths) await expectStatus(path, 401);
+await expectStatus('/api/ai/test', 401, {
+  method: 'POST',
+  headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+  body: '{}',
+});
+
+console.log(JSON.stringify({
+  baseUrl,
+  health: 'ok',
+  commandRegistry: { count: commands.length, ask: askCommands[0], gif: gifCommands[0] },
+  policyPages,
+  anonymousProtectedPaths: [...anonymousProtectedPaths, 'POST /api/ai/test'],
+  ...status,
+}, null, 2));
