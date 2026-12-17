@@ -8,7 +8,7 @@ import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from './social.js';
 import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
-import { addReminder, pendingReminders, removeReminder } from './reminders.js';
+import { addReminder, hasReminder, pendingReminders, removeReminder } from './reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from './members.js';
 import { classifyAutomod, isAutomodExempt } from './moderation-policy.js';
 import { runMigrations } from './migrations.js';
@@ -46,6 +46,7 @@ const suspiciousUrl = /(?:free[-_ ]?nitro|discordgift|steamcommunnity|dlscord|di
 const starboardedMessages = new Set();
 const closingTicketIds = new Set();
 const creatingTicketOwners = new Set();
+const reminderTimers = new Map();
 function canActOnMember(interaction, target) {
   if (!interaction.guild || !target) return false;
   if (target.id === interaction.guild.ownerId) return interaction.user.id === interaction.guild.ownerId;
@@ -118,8 +119,27 @@ client.once(Events.ClientReady, async readyClient => {
 });
 
 function scheduleReminder(reminder) {
+  if (reminderTimers.has(reminder.id)) return;
   const wait = Math.max(0, reminder.dueAt - Date.now());
-  setTimeout(async () => { const user = await client.users.fetch(reminder.userId).catch(() => null); if (user) await user.send(`⏰ Pengingat: ${reminder.message}`).catch(() => {}); removeReminder(reminder.id); }, wait);
+  const timer = setTimeout(async () => {
+    if (!hasReminder(reminder.id)) { reminderTimers.delete(reminder.id); return; }
+    try {
+      const user = await client.users.fetch(reminder.userId);
+      await user.send(`⏰ Pengingat: ${reminder.message}`);
+      removeReminder(reminder.id, reminder.userId);
+      reminderTimers.delete(reminder.id);
+    } catch (error) {
+      const code = String(error?.code ?? error?.status ?? 'unknown').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+      console.error('reminder_delivery_error', code || 'unknown');
+      const retry = setTimeout(() => {
+        reminderTimers.delete(reminder.id);
+        scheduleReminder({ ...reminder, dueAt: Date.now() });
+      }, 15 * 60_000);
+      retry.unref();
+      reminderTimers.set(reminder.id, retry);
+    }
+  }, wait);
+  reminderTimers.set(reminder.id, timer);
 }
 
 function updateInviteCache(guild) {
@@ -766,10 +786,21 @@ client.on(Events.InteractionCreate, async interaction => {
       } finally { creatingTicketOwners.delete(creationKey); }
     }
     if (interaction.commandName === 'remind') {
-      const minutes = interaction.options.getInteger('minutes', true);
-      const message = interaction.options.getString('message', true);
-      const reminder = addReminder(interaction.user.id, message, Date.now() + minutes * 60_000); scheduleReminder(reminder);
-      await interaction.reply({ content: `⏰ Pengingat disetel ${minutes} menit dari sekarang.`, ephemeral: true });
+      const id = interaction.options.getString('id');
+      if (id) {
+        if (interaction.options.getInteger('minutes') !== null || interaction.options.getString('message')) { await interaction.reply({ content: 'Pilih satu: batalkan dengan `id`, buat dengan `minutes` dan `message`, atau kosongkan semua opsi untuk melihat daftar.', ephemeral: true }); return; }
+        const removed = removeReminder(id, interaction.user.id);
+        if (removed) { const timer = reminderTimers.get(id); if (timer) clearTimeout(timer); reminderTimers.delete(id); }
+        await interaction.reply({ content: removed ? `✅ Pengingat \`${id}\` dibatalkan.` : 'Pengingat tidak ditemukan di daftar kamu.', ephemeral: true }); return;
+      }
+      const minutes = interaction.options.getInteger('minutes'); const message = interaction.options.getString('message');
+      if (minutes === null && !message) {
+        const rows = pendingReminders().filter(row => row.userId === interaction.user.id);
+        await interaction.reply({ content: rows.length ? rows.map(row => `\`${row.id}\` — <t:${Math.floor(row.dueAt / 1000)}:R> — ${row.message}`).join('\n').slice(0, 1900) : 'Kamu tidak punya pengingat aktif. Untuk membuat: isi `minutes` dan `message`. Untuk membatalkan: isi `id`.', ephemeral: true }); return;
+      }
+      if (minutes === null || !message?.trim()) { await interaction.reply({ content: 'Untuk membuat pengingat, isi `minutes` dan pesan yang tidak kosong.', ephemeral: true }); return; }
+      const reminder = addReminder(interaction.user.id, message.trim(), Date.now() + minutes * 60_000); scheduleReminder(reminder);
+      await interaction.reply({ content: `⏰ Pengingat disetel ${minutes} menit dari sekarang. ID: \`${reminder.id}\`. Gunakan /remind tanpa opsi untuk melihat daftar atau isi opsi id untuk membatalkan.`, ephemeral: true });
       return;
     }
     if (interaction.commandName === 'daily' || interaction.commandName === 'work') {

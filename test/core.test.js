@@ -5,7 +5,7 @@ import { shop, transfer, account, buy, claim, claimMission, gainXp, inventory, l
 import { addWarning, getWarnings } from '../src/moderation.js';
 import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, createEvent, createGiveaway, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from '../src/gaming.js';
 import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
-import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
+import { addReminder, hasReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
 import { classifyAutomod, isAutomodExempt } from '../src/moderation-policy.js';
 import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setGoodbyeChannel, setLevelReward, setStarboardChannel, setVerificationRole, setWelcomeChannel } from '../src/config.js';
@@ -271,8 +271,14 @@ test('birthday announcements use the configured timezone and persist once per ye
 test('reminders persist and can be removed', () => {
   const row = addReminder(`reminder-user-${Date.now()}`, 'test reminder', Date.now() + 60_000);
   assert.ok(pendingReminders().some(item => item.id === row.id));
-  removeReminder(row.id);
+  assert.equal(removeReminder(row.id, 'someone-else'), false, 'members cannot cancel another user reminder');
+  assert.equal(hasReminder(row.id), true);
+  removeReminder(row.id, row.userId);
+  assert.equal(hasReminder(row.id), false);
   assert.equal(pendingReminders().some(item => item.id === row.id), false);
+  const overdue = addReminder(`reminder-overdue-${Date.now()}`, 'retry after restart', Date.now() - 60_000);
+  assert.ok(pendingReminders().some(item => item.id === overdue.id), 'overdue reminders remain pending for retry after a restart');
+  assert.equal(removeReminder(overdue.id, overdue.userId), true);
 });
 
 test('verification role configuration persists', () => {
