@@ -149,3 +149,69 @@ sebagai `+KUNCI+FREEMASON`. Semua hasil di bawah adalah pengamatan langsung, buk
 - Push commit dokumen `0feb43d` memicu auto-deploy HOKAS (±22:52–22:55 WIB): build live `0feb43d`, kode identik `339c058`.
 - Saat boot sempat 502 ±35 detik; setelahnya `botReady=true`, DB connected, `jsonPersistence` connected dengan **7 snapshot direstore**, 67 command global, intent aktif.
 - Smoke akhir: `/healthz`, `/terms`, `/privacy` HTTP 200; live `/ping` → `Pong! 180ms`.
+
+## Addendum build `3b9f165` — defer reply + verifikasi role, ekonomi, moderasi ringan (23:10–23:23 WIB)
+
+### Perubahan kode `3b9f165`
+
+- Menambahkan `await interaction.deferReply()` sebelum operasi Discord REST / multi-langkah dan mengganti balasan akhir menjadi `editReply()` pada `/role add|remove`, `/selfrole`, `/rolepanel`, dan `/ticket create` (12 insertions, 7 deletions). Tujuan: mencegah `DiscordAPIError[10062] Unknown interaction` ketika panggilan REST (roles.add/remove, create channel) atau host lambat melewati batas 3 detik.
+- `node --check src/index.js` lulus; `node --test test/*.test.js` → **108/108 lulus**.
+- Commit `3b9f165` di-push ke `origin/codex/kunci-bot-upgrade-20261216` → auto-deploy HOKAS: 502 ±30 detik saat boot (23:10:45–23:11:06), lalu `sha=3b9f165, ready=true, db=true, jp=true, snaps=7` pada 23:11:17 WIB.
+- Smoke pascadeploy: `/api/status` sehat (`botReady=true`, 67 command global, `intents.messageContent=true`, `database.connected=true`, `jsonPersistence.connected=true`, `backend=postgresql`, `snapshots=7`, `restored=7`).
+
+### Hasil live role management (role uji `self-tes` dibuat lewat Discord UI, lalu dihapus lagi)
+
+| Command / aksi | Hasil live |
+|---|---|
+| `/selfrole role:self-tes` (defer aktif) | "KUNCI BOT is thinking..." → "Role self-tes ditambahkan." (ephemeral) |
+| `/selfrole role:self-tes` diulang | Toggle melepas: "Role self-tes dihapus." |
+| `/role add member:@self role:self-tes` | "Role self-tes berhasil ditambahkan ke @K+Mimin`HD." (sebelumnya tercatat `did not respond` pada percobaan sebelum build `3b9f165`; setelah defer berhasil) |
+| `/role remove member:@self role:self-tes` | "Role self-tes berhasil dihapus dari @K+Mimin`HD." |
+| `/rolepanel role1:self-tes` | Panel "Pilih role komunitas yang kamu inginkan. Tekan tombol pada role yang sudah dimiliki untuk melepasnya." dengan tombol `self-tes` (percobaan 23:06 sebelum perbaikan sempat `Unknown interaction`, retry sukses; setelah build `3b9f165` pembuatan panel langsung sukses) |
+| Klik tombol panel `self-tes` #1 | "Role self-tes dilepas." (ephemeral) |
+| Klik tombol panel `self-tes` #2 | "Role self-tes ditambahkan." (ephemeral) — toggle tambah/lepas terbukti live |
+| POST dashboard `/api/staff/roles` `{action:"add", userId:owner, roleId:self-tes}` | HTTP 403 `{"error":"self_role_change_forbidden"}` (guard self-action bekerja) |
+| `/levelrole set level:2 role:self-tes` | "Role self-tes akan diberikan mulai level 2. Role reward level lebih rendah yang dikonfigurasi akan diganti." |
+| `/levelrole list` | "Level 2: @self-tes" |
+| `/levelrole remove level:2` | "Reward level 2 dihapus dari konfigurasi..." |
+| Cleanup | Role `self-tes` dihapus lewat Server Settings → Roles → Delete; `/api/config/options` kembali hanya 2 role assignable tanpa `self-tes` |
+
+Catatan: pemberian role otomatis saat naik level (event `MessageCreate` → `syncLevelReward`) tidak terpicu live karena owner sudah berada di level 2 sebelum reward level 2 dipasang; jalur `syncLevelReward` tercakup unit test.
+
+### Hasil live ekonomi (jalur sukses penuh)
+
+| Command | Hasil live |
+|---|---|
+| `/transfer member:@self amount:10` | "Transfer tidak valid." (self-transfer ditolak) |
+| `/buy item:xp-scroll` (saldo 225) | "Item tidak ditemukan atau saldo tidak cukup." (ephemeral) |
+| `/use` (pilih "XP Scroll" saat belum punya) | Menu item menampilkan nama "XP Scroll"; balasan "Item itu tidak ada di inventory kamu." |
+| `/work` (beberapa kali 23:11–23:15) | "Coba lagi dalam 1 jam." (cooldown 1 jam bekerja) |
+| `/work` 23:17 | Berhasil menambah +50 coin → saldo 275 (balasan sempat `The application did not respond` karena host hiccup; operasi tetap tersimpan, dibuktikan `/balance` 275) |
+| `/balance` | `marvel01664: 275 KUNCI Coin` |
+| `/transfer member:KUNCI BOT amount:10` | "10 KUNCI Coin dikirim ke @KUNCI BOT. Saldo kamu: 265." |
+| `/buy item:xp-scroll` (saldo 265) | "Membeli XP Scroll (+100 XP). Saldo: 15." |
+| `/use item:XP Scroll` | "XP Scroll digunakan: +100 XP. Saldo 15 Coin; level 2." (ephemeral; naik ke Level 2) |
+| `/inventory` | "Inventory kamu masih kosong." (ephemeral; item terpakai habis) |
+| `/balance` | `marvel01664: 15 KUNCI Coin` |
+| `/rank` | `marvel01664 — Level 2, XP 146/ 200` (konsisten dengan +100 XP) |
+
+Dengan demikian `/buy`, `/use`, dan `/transfer` kini teruji live untuk jalur sukses maupun jalur gagal.
+
+### Hasil live moderasi ringan & guard
+
+| Command / aksi | Hasil live |
+|---|---|
+| `/warn member:@self reason:"Tes peringatan sistem, dapat diabaikan"` | "@K+Mimin`HD mendapat peringatan. Total: 1." |
+| `/warnings member:@self` | Menampilkan "Tes peringatan sistem, dapat diabaikan — 25 seconds ago" |
+| `/timeout member:@self minutes:1` | "Target tidak bisa diberi timeout oleh bot." (guard hierarki; tidak ada timeout nyata yang diterapkan) |
+| POST dashboard `/api/staff/moderation` `{action:"timeout", userId:owner, minutes:1}` | HTTP 403 `{"error":"self_action_forbidden"}` (guard self-action bekerja) |
+| `/ticket create subject:"Tes defer tiket"` (setelah build `3b9f165`) | Channel `ticket-marvel01664-tes-defer-tiket` (`1583155388784705556`) dibuat + pesan pembuka "Halo @K+Mimin`HD, staff akan membantu. Gunakan /ticket close setelah selesai."; balasan ephemeral "Ticket dibuat: ticket-marvel01664-tes-defer-tiket" |
+| `/ticket close` di channel ticket baru | "Ticket akan dihapus dalam 5 detik."; channel terhapus dan Discord mengalihkan ke channel lain |
+
+Catatan: data peringatan tes untuk owner tetap tersimpan (tidak ditemukan command clear-warning); moderasi destruktif nyata (`timeout`/`kick`/`ban`) ke member asli tetap tidak dijalankan.
+
+### Catatan stabilitas setelah deploy `3b9f165`
+
+- Sekitar 23:18 WIB host kembali mengalami `jsonPersistence.connected=false` (`lastError=Connection terminated due to connection timeout`); `/work` pada 23:17 sempat dibalas `The application did not respond` tetapi coin tetap bertambah (225 → 275). Tanpa restart, status pulih sendiri: 23:23 WIB `connected=true`, `snapshots=7`, `database.connected=true`, `uptime` berjalan normal (`botReady=true`). Tidak ada crash.
+- Tab HOKAS di browser sesi operator sudah tertutup/sesi berakhir (mengarah ke halaman Sign In), sehingga timer free tier tidak bisa dicek ulang dari sesi ini. Data terakhir sebelum tab tertutup (23:07–23:09 WIB): `Server Expiring 31:55:41` dan tombol "Add 12 Hours"/"Add 24 Hours" nonaktif dengan pesan "Both options used - try again after 01:04"; perkiraan timer habis sekitar 07:05 WIB 18 Des 2026. **Perpanjangan/upgrade HOKAS tetap memerlukan tindakan pemilik akun HOKAS.**
+- `deferReply` menghilangkan timeout untuk command yang lambat karena operasi REST setelah acknowledgement; tetapi bila jaringan keluar host HOKAS macet total sesaat, balasan/acknowledgement tetap bisa terlambat. Operasi inti tetap selesai dan proses tidak crash.

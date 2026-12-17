@@ -60,3 +60,20 @@ Tes unit, health check, dan smoke tidak membuktikan acceptance seluruh fitur. St
 - **Tes live yang belum dilakukan**: `/rolepanel`/`/selfrole` (tidak ada role `self-`), `/addemoji`, `/role add|remove`, moderasi destruktif (`warn/timeout/kick/ban`) ke member asli, `/buy`/`/use`/`/transfer`, pemicu starboard 5 reaksi, pengingat event H-10, dan kategori aset emoji/sticker.
 - **Cakupan akhir**: seluruh command inti dan alur utama sudah teruji live atau unit test; sisa gap adalah item yang sengaja tidak dilakukan ke data/member asli, konten resmi MGL/AMK+69 yang belum tersedia, ekivalensi/restore payload PostgreSQL, backup premium HOKAS, dan stabilitas jangka panjang host gratis.
 - **Deploy akhir `0feb43d`** (push dokumen memicu auto-deploy): boot 502 ±35 detik lalu pulih; `ready=true`, DB connected, `jsonPersistence` 7 snapshot direstore, 67 command global, `/ping` live `Pong! 180ms`, `/healthz` `/terms` `/privacy` 200.
+
+---
+
+## Addendum 23:23 WIB (16:23 UTC) — build `3b9f165` (defer reply) + penutupan gap live
+
+- **Perubahan kode**: `await interaction.deferReply()` + `editReply()` untuk `/role add|remove`, `/selfrole`, `/rolepanel`, `/ticket create` di `src/index.js` (commit `3b9f165`, 12 insertions / 7 deletions).
+- **Suite lokal**: `node --check src/index.js` lulus; `node --test test/*.test.js` → **108/108 lulus, 0 gagal**.
+- **Deploy**: push `3b9f165` memicu auto-deploy HOKAS; 502 sekitar 30 detik saat boot (23:10:45–23:11:06), lalu `buildSha=3b9f165, botReady=true, db=true, jp=true, snaps=7` pada 23:11:17 WIB. Smoke akhir 23:23 WIB: `ready=True, db=True, jp=True, snaps=7`.
+- **Hasil live baru** (rincian di `LIVE_ACCEPTANCE_2026-12-17.md`):
+  - Role uji `self-tes`: `/selfrole` toggle tambah/lepas, `/role add` & `/role remove`, `/rolepanel` + klik tombol toggle lepas/tambah, `/levelrole set|list|remove` — semua sukses; role uji kemudian dihapus dan `/api/config/options` bersih kembali.
+  - Ekonomi jalur sukses penuh: `/work` +50 (saldo 275), `/transfer` 10 ke KUNCI BOT (saldo 265), `/buy item:xp-scroll` (saldo 15), `/use item:XP Scroll` (+100 XP, Level 2), `/inventory` kosong, `/balance` 15, `/rank` Level 2 XP 146/200. Jalur gagal: self-transfer, saldo kurang, item tidak dimiliki, cooldown work.
+  - Moderasi ringan: `/warn` ke owner → "Total: 1"; `/warnings` menampilkan peringatan tersebut; `/timeout` ke owner ditolak guard "Target tidak bisa diberi timeout oleh bot"; dashboard `POST /api/staff/roles` & `/api/staff/moderation` ke diri sendiri → 403 (`self_role_change_forbidden`, `self_action_forbidden`).
+  - Regresi `/ticket create` + `/ticket close` pada build baru dengan defer → sukses (channel `ticket-marvel01664-tes-defer-tiket` dibuat lalu dihapus).
+- **Stabilitas**: sekitar 23:18 WIB `jsonPersistence.connected=false` (`Connection terminated due to connection timeout`); `/work` 23:17 sempat dibalas `The application did not respond` tetapi coin tetap bertambah (225 → 275); status pulih sendiri 23:23 WIB (`connected=true, snaps=7`) tanpa restart dan tanpa crash.
+- **Gap tersisa** (jujur): moderasi destruktif nyata (`timeout`/`kick`/`ban`) ke member asli, starboard 5 reaksi ❤️ dari 5 akun, `/addemoji`, filter kategori emoji/sticker, pengingat event H-10, auto-assign role reward saat naik level, reset `/memory`, event join/leave, konten resmi MGL/AMK+69, ekivalensi payload PostgreSQL/restore penuh, backup premium HOKAS & perpanjangan timer free tier (perlu tindakan pemilik; tampilan terakhir 23:09 WIB: tersisa 31:55:41, perkiraan habis ~07:05 WIB 18 Des 2026), pemisahan role verifikasi, dan latensi host saat hiccup total.
+- **Catatan sesi**: tab HOKAS di browser operator sudah tertutup/berakhir sesi (redirect Sign In), sehingga timer HOKAS tidak dapat dicek ulang dari sesi ini.
+- **Status master task**: seluruh item yang dapat dikerjakan operator sudah selesai dan terverifikasi live; status "100% tanpa catatan" tidak diklaim karena gap di atas.
