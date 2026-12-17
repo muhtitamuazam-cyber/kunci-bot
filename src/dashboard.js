@@ -51,15 +51,17 @@ function metrics() { const economy = jsonSize('economy.json'); const moderation 
 function page(req) {
   const user = session(req);
   const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join('');
-  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Konfigurasi server</h2><p>Masukkan ID role atau kanal Discord. ID kosong tidak mengubah nilai tersimpan.</p><form id="server-config"><label for="autoRoleId">Auto-role ID</label><input id="autoRoleId" name="autoRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="verificationRoleId">Verification role ID</label><input id="verificationRoleId" name="verificationRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="starboardChannelId">Starboard channel ID</label><input id="starboardChannelId" name="starboardChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
+  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, dan turnamen guild.</p><pre id="staff-status">Memuat ringkasan...</pre></section><section><h2>Konfigurasi server</h2><p>Masukkan ID role atau kanal Discord. ID kosong tidak mengubah nilai tersimpan.</p><form id="server-config"><label for="autoRoleId">Auto-role ID</label><input id="autoRoleId" name="autoRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="verificationRoleId">Verification role ID</label><input id="verificationRoleId" name="verificationRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="starboardChannelId">Starboard channel ID</label><input id="starboardChannelId" name="starboardChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
   const dashboardScript = user ? `<script>
     const statusBox=document.getElementById('runtime-status');
+    const staffBox=document.getElementById('staff-status');
     const form=document.getElementById('server-config');
     const resultBox=document.getElementById('config-result');
     async function loadDashboard(){
-      const [dashboard,config]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config')]);
-      if(!dashboard.ok||!config.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
+      const [dashboard,config,staff]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config'),fetch('/api/staff')]);
+      if(!dashboard.ok||!config.ok||!staff.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
       statusBox.textContent=JSON.stringify(await dashboard.json(),null,2);
+      staffBox.textContent=JSON.stringify(await staff.json(),null,2);
       const values=await config.json();
       for(const key of ['autoRoleId','verificationRoleId','starboardChannelId'])form.elements[key].value=values[key]||'';
     }
@@ -77,6 +79,26 @@ function page(req) {
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUNCI BOT Dashboard</title><style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 16px;background:#101218;color:#eee}header,section,article{padding:18px;margin:12px 0;background:#1d2029;border-radius:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}article{margin:0}h1,h2{margin-top:0}code{color:#8ee}a{color:#8cf}form{display:grid;gap:10px;max-width:560px}input,button{font:inherit;padding:10px;border-radius:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><header><h1>KUNCI BOT</h1><p>Dashboard terintegrasi +KUNCI+ OFFICIAL</p><p>Application ID: <code>${escapeHtml(applicationId)}</code> · Commands: <code>${commands.length}</code> · AI: <code>${escapeHtml(process.env.OPENROUTER_MODEL || 'openrouter/free')}</code> · Knowledge base: <code>${hasKnowledge ? 'ready' : 'missing'}</code></p>${user ? `Login sebagai <b>${escapeHtml(user.username)}</b> · <a href="/auth/logout">Logout</a>` : oauthConfigured ? '<a href="/auth/discord">Login dengan Discord</a>' : 'OAuth2 belum dikonfigurasi; endpoint privat tetap terkunci.'}</header>${adminPanel}<main>${cards}</main>${dashboardScript}</body></html>`;
 }
 function dashboardData(req) { const user = session(req); return { authenticatedUser: user ? { id: user.userId, username: user.username, guildId: user.guildId } : null, sections: dashboardSections.map(([name, description]) => ({ name, description })), status: status(), metrics: metrics() }; }
+function staffData(guildId) {
+  const moderation = jsonSize('moderation.json');
+  const gaming = jsonSize('gaming.json');
+  const social = jsonSize('social.json');
+  const guildReports = social.reports?.[guildId] ?? [];
+  const guildAudit = moderation[guildId]?._audit ?? [];
+  const events = gaming.events?.[guildId] ?? [];
+  const squads = gaming.squads?.[guildId] ?? [];
+  const tournaments = gaming.tournaments?.[guildId] ?? [];
+  const giveaways = Object.values(gaming.giveaways ?? {}).filter(row => row.guildId === guildId && row.status === 'active');
+  return {
+    generatedAt: new Date().toISOString(),
+    reports: { open: guildReports.filter(row => row.status === 'open').length, recent: guildReports.slice(-20).reverse().map(({ id, reporterId, subjectId, reason, status, at }) => ({ id, reporterId, subjectId, reason, status, at })) },
+    moderation: { recent: guildAudit.slice(-25).reverse() },
+    events: events.filter(row => row.eventAt > Date.now()).sort((a, b) => a.eventAt - b.eventAt).slice(0, 20).map(({ id, name, at, userId, channelId }) => ({ id, name, at, createdBy: userId, channelId })),
+    squads: { open: squads.filter(row => row.status === 'open').length, recent: squads.slice(-20).reverse().map(({ id, name, game, ownerId, members, capacity, status, createdAt }) => ({ id, name, game, ownerId, memberCount: members.length, capacity, status, createdAt })) },
+    tournaments: tournaments.slice(-20).reverse().map(({ id, name, game, at, userId, participants }) => ({ id, name, game, at, createdBy: userId, participantCount: participants.length })),
+    activeGiveaways: giveaways.length,
+  };
+}
 const configFile = path.resolve('data', 'server-config.json');
 function readConfiguration() { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return {}; } }
 function configuration(guildId) { const data = readConfiguration()[guildId] || {}; return { autoRoleId: data.autoRoleId ?? null, verificationRoleId: data.verificationRoleId ?? null, starboardChannelId: data.starboardChannelId ?? null }; }
@@ -102,6 +124,7 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (url.pathname === '/api/commands') return send(res, 200, commands.map(command => ({ name: command.name, description: command.description, defaultMemberPermissions: command.default_member_permissions || null })));
   if (url.pathname === '/api/metrics') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, metrics()); }
   if (url.pathname === '/api/dashboard') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, dashboardData(req)); }
+  if (url.pathname === '/api/staff') { const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' }); if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' }); return send(res, 200, staffData(dashboardGuildId)); }
   if (url.pathname === '/api/config' && req.method === 'GET') { const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' }); if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' }); return send(res, 200, configuration(dashboardGuildId)); }
   if (url.pathname === '/api/config' && req.method === 'POST') {
     const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
