@@ -16,6 +16,7 @@ import { findCommonsGif, findGifSnapGif } from '../src/media.js';
 import { createStarboardReactionHandler } from '../src/starboard.js';
 import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
 import { buildDashboardModules } from '../src/dashboard-modules.js';
+import { processMemberJoin } from '../src/member-join.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -157,6 +158,60 @@ test('invite delta detection counts missed joins and changed invite codes', () =
     ['code-c', { code: 'code-c', uses: 0, inviter: { id: 'inviter-c' } }],
   ]);
   assert.deepEqual(inviteUseDeltas(previous, current).map(({ invite, uses }) => [invite.code, uses]), [['code-a', 2], ['code-b', 1]]);
+});
+
+test('member join isolates invite, auto-role, audit, and welcome failures', async () => {
+  const events = [];
+  const role = { id: 'role-1' };
+  const welcome = { isTextBased: () => true, send: async payload => { events.push(['welcome', payload]); } };
+  const member = {
+    id: 'member-1', client: { user: { id: 'bot-1' } },
+    guild: { id: 'guild-1', name: 'KUNCI', roles: { cache: new Map([['role-1', role]]) }, channels: { cache: new Map([['welcome-1', welcome]]) }, systemChannel: null },
+    roles: { add: async () => { events.push(['role']); throw Object.assign(new Error('Discord role update failed'), { code: 50013 }); } },
+  };
+  const errors = [];
+  const result = await processMemberJoin(member, {
+    getInviteChanges: async () => { throw new Error('invite fetch unavailable'); },
+    incrementInviteCount: () => assert.fail('must not count missing invite results'),
+    getAutoRole: () => 'role-1', roleAssignableByBot: () => true,
+    getWelcomeChannel: () => 'welcome-1',
+    recordAudit: (_guild, type) => { events.push(['audit', type]); if (type === 'autorole_failed') throw new Error('audit backend unavailable'); },
+    logError: event => errors.push(event),
+  });
+
+  assert.equal(result.invitesTracked, 0);
+  assert.equal(result.autoRole, 'failed');
+  assert.equal(result.welcome, 'sent');
+  assert.ok(events.some(([type]) => type === 'role'));
+  const welcomeEvent = events.find(([type]) => type === 'welcome');
+  assert.deepEqual(welcomeEvent[1].allowedMentions, { users: ['member-1'] });
+  assert.ok(errors.includes('invite_fetch_error'));
+  assert.ok(errors.includes('autorole_error'));
+  assert.ok(errors.includes('autorole_failed_audit_error'));
+});
+
+test('member join tracks invite uses and assigns role before welcoming', async () => {
+  const events = [];
+  const role = { id: 'role-2' };
+  const welcome = { isTextBased: () => true, send: async () => { events.push('welcome'); } };
+  const member = {
+    id: 'member-2', client: { user: { id: 'bot-1' } },
+    guild: { id: 'guild-2', name: 'KUNCI', roles: { cache: new Map([['role-2', role]]) }, channels: { cache: new Map([['welcome-2', welcome]]) }, systemChannel: null },
+    roles: { add: async assigned => { assert.equal(assigned, role); events.push('role'); } },
+  };
+  let counted = 0;
+  const result = await processMemberJoin(member, {
+    getInviteChanges: async () => [{ invite: { code: 'invite-code', inviter: { id: 'inviter-1' } }, uses: 2 }],
+    incrementInviteCount: (guildId, inviterId, amount) => { assert.equal(guildId, 'guild-2'); assert.equal(inviterId, 'inviter-1'); counted += amount; },
+    getAutoRole: () => 'role-2', roleAssignableByBot: () => true, getWelcomeChannel: () => 'welcome-2',
+    recordAudit: (_guild, type) => events.push(type),
+  });
+  assert.equal(counted, 2);
+  assert.equal(result.invitesTracked, 2);
+  assert.equal(result.autoRole, 'assigned');
+  assert.equal(result.welcome, 'sent');
+  assert.ok(events.indexOf('role') < events.indexOf('welcome'));
+  assert.ok(events.includes('invite_used'));
 });
 
 test('automatic moderation excludes administrators and trusted moderators', () => {

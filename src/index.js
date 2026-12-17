@@ -25,6 +25,7 @@ import { buildHelpMessage } from './help.js';
 import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton } from './self-role-panel.js';
 import { setCommandRegistrationState } from './command-registration-state.js';
 import { createStarboardReactionHandler } from './starboard.js';
+import { processMemberJoin } from './member-join.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -245,26 +246,24 @@ async function checkBirthdays() {
 }
 
 client.on(Events.GuildMemberAdd, async member => {
-  writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined');
+  try { writeAudit(member.guild.id, 'join', member.client.user.id, member.id, 'member joined'); }
+  catch (error) { console.error('join_audit_error', error.message); }
   const joinedAt = Date.now(); const recentJoins = (joinWindows.get(member.guild.id) ?? []).filter(time => joinedAt - time < 30_000); recentJoins.push(joinedAt); joinWindows.set(member.guild.id, recentJoins);
-  if (recentJoins.length >= 10) { writeAudit(member.guild.id, 'anti_raid_alert', client.user.id, member.id, `${recentJoins.length} joins in 30 seconds`); const alertChannel = member.guild.systemChannel; if (alertChannel?.isTextBased()) await alertChannel.send(`⚠️ **Anti-raid alert:** ${recentJoins.length} member baru terdeteksi dalam 30 detik. Staff, periksa audit log dan aktifkan verification/lockdown bila perlu.`).catch(() => {}); }
-  const inviteChanges = await updateInviteCache(member.guild);
-  for (const { invite, uses } of inviteChanges) if (invite.inviter?.id) {
-    incrementInviteCount(member.guild.id, invite.inviter.id, uses);
-    writeAudit(member.guild.id, 'invite_used', invite.inviter.id, member.id, `code:${invite.code};uses:${uses}`);
+  if (recentJoins.length >= 10) {
+    try { writeAudit(member.guild.id, 'anti_raid_alert', client.user.id, member.id, `${recentJoins.length} joins in 30 seconds`); }
+    catch (error) { console.error('anti_raid_audit_error', error.message); }
+    const alertChannel = member.guild.systemChannel;
+    if (alertChannel?.isTextBased()) await alertChannel.send({ content: `⚠️ **Anti-raid alert:** ${recentJoins.length} member baru terdeteksi dalam 30 detik. Staff, periksa audit log dan aktifkan verification/lockdown bila perlu.`, allowedMentions: { parse: [] } }).catch(() => {});
   }
-  const autoRoleId = getAutoRole(member.guild.id); const autoRole = autoRoleId ? member.guild.roles.cache.get(autoRoleId) : null;
-  if (autoRole && roleAssignableByBot(member.guild, autoRole)) {
-    try { await member.roles.add(autoRole, 'Configured auto-role'); writeAudit(member.guild.id, 'autorole_assigned', client.user.id, member.id, `role:${autoRole.id}`); }
-    catch (error) { writeAudit(member.guild.id, 'autorole_failed', client.user.id, member.id, `role:${autoRole.id}; code:${String(error?.code ?? 'unknown').slice(0, 40)}`); }
-  } else if (autoRole) {
-    writeAudit(member.guild.id, 'autorole_failed', client.user.id, member.id, `role:${autoRole.id}; bot permission or hierarchy invalid`);
-  }
-  const welcomeId = getWelcomeChannel(member.guild.id);
-  const configuredWelcome = welcomeId ? member.guild.channels.cache.get(welcomeId) : null;
-  const channel = configuredWelcome?.isTextBased() ? configuredWelcome : member.guild.systemChannel;
-  if (!channel?.isTextBased()) return;
-  await channel.send(`Selamat datang ${member} di **${member.guild.name}**! Gunakan /help untuk melihat fitur KUNCI BOT.`).catch(error => console.error('welcome_error', error));
+  await processMemberJoin(member, {
+    getInviteChanges: updateInviteCache,
+    incrementInviteCount,
+    getAutoRole,
+    roleAssignableByBot,
+    getWelcomeChannel,
+    recordAudit: writeAudit,
+    logError: (event, error) => console.error(event, error?.message ?? 'unknown'),
+  });
 });
 
 client.on(Events.GuildMemberRemove, async member => {
