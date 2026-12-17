@@ -26,6 +26,7 @@ import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelN
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
 import { createActivityXpGate } from '../src/activity-xp.js';
+import { createVoiceActivityTracker } from '../src/voice-activity.js';
 import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton, toggleSelfRole } from '../src/self-role-panel.js';
 import fs from 'node:fs';
 
@@ -298,6 +299,27 @@ test('activity XP is rate-limited per user and guild', () => {
   assert.equal(voiceGate('guild:user', 100_000), true);
   assert.equal(voiceGate('guild:user', 700_000), false, 'voice rewards have a separate hourly farming limit');
   assert.equal(voiceGate('guild:user', 3_700_000), true);
+});
+
+test('voice XP counts only a continuous audible non-AFK session and observes cooldown', () => {
+  const track = createVoiceActivityTracker({ minimumSessionMs: 600_000, rewardCooldownMs: 3_600_000 });
+  const state = (overrides = {}) => ({ guild: { id: 'guild', afkChannelId: 'afk' }, id: 'user', member: { user: { bot: false } }, channelId: 'voice', selfMute: false, serverMute: false, selfDeaf: false, serverDeaf: false, ...overrides });
+
+  assert.equal(track(state({ channelId: null }), state(), 0), false);
+  assert.equal(track(state(), state({ selfMute: true }), 300_000), false);
+  assert.equal(track(state({ selfMute: true }), state(), 600_000), false, 'unmuting starts a new eligible session');
+  assert.equal(track(state(), state({ channelId: null }), 1_199_999), false, 'less than ten audible minutes earns no XP');
+
+  assert.equal(track(state({ channelId: null }), state({ selfDeaf: true }), 1_300_000), false);
+  assert.equal(track(state({ selfDeaf: true }), state(), 1_400_000), false);
+  assert.equal(track(state(), state({ channelId: null }), 2_000_000), true, 'ten continuous audible minutes earn XP');
+
+  assert.equal(track(state({ channelId: null }), state(), 2_100_000), false);
+  assert.equal(track(state(), state({ channelId: null }), 2_700_000), false, 'one-hour reward cooldown is enforced');
+  assert.equal(track(state({ channelId: null }), state({ channelId: 'afk' }), 3_000_000), false, 'AFK channel earns no XP');
+  const bot = { user: { bot: true } };
+  assert.equal(track(state({ channelId: null, member: bot }), state({ member: bot }), 4_000_000), false);
+  assert.equal(track(state({ member: bot }), state({ channelId: null, member: bot }), 5_000_000), false, 'bots earn no XP');
 });
 
 test('random teams shuffle uniformly with Fisher-Yates and preserve every unique member', () => {

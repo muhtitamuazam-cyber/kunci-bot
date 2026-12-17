@@ -21,6 +21,7 @@ import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelN
 import { filterEmojiCategory } from './emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 import { createActivityXpGate } from './activity-xp.js';
+import { createVoiceActivityTracker } from './voice-activity.js';
 import { buildHelpMessage } from './help.js';
 import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton, toggleSelfRole } from './self-role-panel.js';
 import { setCommandRegistrationState } from './command-registration-state.js';
@@ -49,8 +50,7 @@ setDashboardClient(client);
 const spamWindows = createWindowCounter({ windowMs: 10_000, maxKeys: 20_000 });
 const moderationCooldown = createCooldownGate({ cooldownMs: 60_000, maxKeys: 20_000 });
 const canRewardActivityXp = createActivityXpGate({ cooldownMs: 60_000 });
-const canRewardVoiceXp = createActivityXpGate({ cooldownMs: 60 * 60_000 });
-const voiceSessions = new Map();
+const trackVoiceActivity = createVoiceActivityTracker({ minimumSessionMs: 10 * 60_000, rewardCooldownMs: 60 * 60_000 });
 const inviteCache = new Map();
 const inviteFetchQueues = new Map();
 const joinWindows = new Map();
@@ -299,21 +299,11 @@ client.on(Events.MessageReactionAdd, createStarboardReactionHandler({
 }));
 
 client.on(Events.VoiceStateUpdate, (oldState, newState) => {
-  const key = `${newState.guild.id}:${newState.id}`;
-  if (!oldState.channelId && newState.channelId && !newState.member?.user.bot && newState.channelId !== newState.guild.afkChannelId) voiceSessions.set(key, Date.now());
-  if (oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
-    if (!newState.member?.user.bot && newState.channelId !== newState.guild.afkChannelId) voiceSessions.set(key, Date.now());
-    else voiceSessions.delete(key);
-  }
-  if (oldState.channelId && !newState.channelId) {
-    const started = voiceSessions.get(key); voiceSessions.delete(key);
-    const remainedAudible = !oldState.selfMute && !oldState.serverMute && !oldState.selfDeaf && !oldState.serverDeaf;
-    if (started && Date.now() - started >= 600_000 && remainedAudible && !newState.member?.user.bot && canRewardVoiceXp(key)) {
-      const oldXp = account(newState.id, newState.guild.id).xp;
-      const result = gainXp(newState.id, 25, newState.guild.id);
-      if (result.level > Math.floor(oldXp / 100) + 1) void newState.guild.members.fetch(newState.id).then(member => syncLevelReward(member, result.level)).catch(() => {});
-      writeAuditSafely(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`);
-    }
+  if (trackVoiceActivity(oldState, newState)) {
+    const oldXp = account(newState.id, newState.guild.id).xp;
+    const result = gainXp(newState.id, 25, newState.guild.id);
+    if (result.level > Math.floor(oldXp / 100) + 1) void newState.guild.members.fetch(newState.id).then(member => syncLevelReward(member, result.level)).catch(() => {});
+    writeAuditSafely(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`);
   }
 });
 
