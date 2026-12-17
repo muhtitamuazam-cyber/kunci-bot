@@ -11,6 +11,7 @@ import { getJsonPersistenceStatus } from './json-persistence.js';
 import { getCommandRegistrationState } from './command-registration-state.js';
 import { channelWritableByBot, dashboardConfigurationOptions, roleAssignableByBot } from './discord-config-validation.js';
 import { dashboardModerationAuthorization, validateDashboardModerationBody } from './moderation-dashboard.js';
+import { dashboardRoleChangeAuthorization, validateDashboardRoleBody } from './dashboard-role-management.js';
 import { fetchCurrentDashboardStaffMember } from './dashboard-auth.js';
 import { buildDashboardModules } from './dashboard-modules.js';
 import { recordAuditSafely } from './audit-safety.js';
@@ -79,7 +80,7 @@ function metrics() { const economy = jsonSize('economy.json'); const moderation 
 function page(req) {
   const user = session(req);
   const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join('');
-  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Ringkasan modul server</h2><div id="module-list" aria-live="polite">Memuat modul...</div></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, turnamen, dan scrim guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div><h3>Tindakan moderasi</h3><p>Setiap tindakan memeriksa izin staff, izin bot, dan hierarchy role Discord. Semua tindakan dicatat di audit log.</p><form id="moderation-action"><label for="moderation-type">Tindakan</label><select id="moderation-type" name="action"><option value="timeout">Timeout</option><option value="kick">Kick</option><option value="ban">Ban</option></select><label for="moderation-user">User ID</label><input id="moderation-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="moderation-reason">Alasan</label><input id="moderation-reason" name="reason" maxlength="500" required><label for="moderation-minutes">Durasi timeout (menit; 1–40320)</label><input id="moderation-minutes" name="minutes" type="number" min="1" max="40320" value="10"><button type="submit">Jalankan tindakan</button><output id="moderation-result" aria-live="polite"></output></form></section><section><h2>Konfigurasi server</h2><p>Pilih role/kanal dari server. Pilihan kosong menonaktifkan konfigurasi terkait.</p><form id="server-config"><label for="autoRoleId">Auto-role</label><select id="autoRoleId" name="autoRoleId"><option value="">Memuat role…</option></select><label for="verificationRoleId">Verification role</label><select id="verificationRoleId" name="verificationRoleId"><option value="">Memuat role…</option></select><label for="starboardChannelId">Starboard channel</label><select id="starboardChannelId" name="starboardChannelId"><option value="">Memuat kanal…</option></select><label for="welcomeChannelId">Welcome channel</label><select id="welcomeChannelId" name="welcomeChannelId"><option value="">Memuat kanal…</option></select><label for="goodbyeChannelId">Goodbye channel</label><select id="goodbyeChannelId" name="goodbyeChannelId"><option value="">Memuat kanal…</option></select><button type="submit" disabled>Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
+  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Ringkasan modul server</h2><div id="module-list" aria-live="polite">Memuat modul...</div></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, turnamen, dan scrim guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div><h3>Tindakan moderasi</h3><p>Setiap tindakan memeriksa izin staff, izin bot, dan hierarchy role Discord. Semua tindakan dicatat di audit log.</p><form id="moderation-action"><label for="moderation-type">Tindakan</label><select id="moderation-type" name="action"><option value="timeout">Timeout</option><option value="kick">Kick</option><option value="ban">Ban</option></select><label for="moderation-user">User ID</label><input id="moderation-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="moderation-reason">Alasan</label><input id="moderation-reason" name="reason" maxlength="500" required><label for="moderation-minutes">Durasi timeout (menit; 1–40320)</label><input id="moderation-minutes" name="minutes" type="number" min="1" max="40320" value="10"><button type="submit">Jalankan tindakan</button><output id="moderation-result" aria-live="polite"></output></form></section><section><h2>Role Management</h2><p>Staff yang punya Manage Roles dapat mengatur role yang berada di bawah hierarchy mereka dan bot.</p><form id="dashboard-role-action"><label for="dashboard-role-action-type">Tindakan</label><select id="dashboard-role-action-type" name="action"><option value="add">Tambahkan role</option><option value="remove">Lepas role</option></select><label for="dashboard-role-user">Member ID</label><input id="dashboard-role-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="dashboard-role-id">Role</label><select id="dashboard-role-id" name="roleId"><option value="">Memuat role...</option></select><button type="submit" disabled>Ubah role</button><output id="dashboard-role-result" aria-live="polite"></output></form></section><section><h2>Konfigurasi server</h2><p>Pilih role/kanal dari server. Pilihan kosong menonaktifkan konfigurasi terkait.</p><form id="server-config"><label for="autoRoleId">Auto-role</label><select id="autoRoleId" name="autoRoleId"><option value="">Memuat role…</option></select><label for="verificationRoleId">Verification role</label><select id="verificationRoleId" name="verificationRoleId"><option value="">Memuat role…</option></select><label for="starboardChannelId">Starboard channel</label><select id="starboardChannelId" name="starboardChannelId"><option value="">Memuat kanal…</option></select><label for="welcomeChannelId">Welcome channel</label><select id="welcomeChannelId" name="welcomeChannelId"><option value="">Memuat kanal…</option></select><label for="goodbyeChannelId">Goodbye channel</label><select id="goodbyeChannelId" name="goodbyeChannelId"><option value="">Memuat kanal…</option></select><button type="submit" disabled>Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
   const dashboardScript = user ? `<script>
     const statusBox=document.getElementById('runtime-status');
     const moduleList=document.getElementById('module-list');
@@ -89,13 +90,15 @@ function page(req) {
     const reportList=document.getElementById('report-list');
     const moderationForm=document.getElementById('moderation-action');
     const moderationResult=document.getElementById('moderation-result');
+    const roleForm=document.getElementById('dashboard-role-action');
+    const roleResult=document.getElementById('dashboard-role-result');
     const moderationType=document.getElementById('moderation-type');
     const moderationMinutes=document.getElementById('moderation-minutes');
     moderationType.addEventListener('change',()=>{moderationMinutes.disabled=moderationType.value!=='timeout';});
     async function loadDashboard(){
       const [dashboard,config,staff,options]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config'),fetch('/api/staff'),fetch('/api/config/options')]);
       if(!dashboard.ok||!config.ok||!staff.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
-      if(!options.ok){form.querySelector('button[type="submit"]').disabled=true;resultBox.textContent='Daftar role/kanal tidak dapat dimuat. Muat ulang halaman sebelum mengubah konfigurasi.';throw new Error('Opsi role dan kanal belum tersedia.');}
+      if(!options.ok){form.querySelector('button[type="submit"]').disabled=true;roleForm.querySelector('button[type="submit"]').disabled=true;resultBox.textContent='Daftar role/kanal tidak dapat dimuat. Muat ulang halaman sebelum mengubah konfigurasi.';throw new Error('Opsi role dan kanal belum tersedia.');}
       const dashboardData=await dashboard.json();
       statusBox.textContent=JSON.stringify({status:dashboardData.status,metrics:dashboardData.metrics},null,2);
       moduleList.replaceChildren();
@@ -142,7 +145,7 @@ function page(req) {
       const values=await config.json();
       const choices=await options.json();
       if(!Array.isArray(choices.roles)||!Array.isArray(choices.channels)||[...choices.roles,...choices.channels].some(item=>!item||typeof item.id!=='string'||typeof item.name!=='string')){
-        form.querySelector('button[type="submit"]').disabled=true;resultBox.textContent='Data role/kanal tidak valid. Muat ulang halaman sebelum mengubah konfigurasi.';throw new Error('Respons opsi konfigurasi tidak valid.');
+        form.querySelector('button[type="submit"]').disabled=true;roleForm.querySelector('button[type="submit"]').disabled=true;resultBox.textContent='Data role/kanal tidak valid. Muat ulang halaman sebelum mengubah konfigurasi.';throw new Error('Respons opsi konfigurasi tidak valid.');
       }
       for(const key of ['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId']){
         const select=form.elements[key];const items=key.endsWith('RoleId')?choices.roles:choices.channels;
@@ -151,7 +154,10 @@ function page(req) {
         if(values[key]&&!items.some(item=>item.id===values[key])){const option=document.createElement('option');option.value=values[key];option.textContent='Konfigurasi lama dipertahankan ('+values[key]+')';select.add(option);}
         select.value=values[key]||'';
       }
+      const roleSelect=roleForm.elements.roleId;roleSelect.replaceChildren(new Option('Pilih role',''));
+      for(const item of choices.roles){const option=document.createElement('option');option.value=item.id;option.textContent=item.name+' ('+item.id+')';roleSelect.add(option);}
       form.querySelector('button[type="submit"]').disabled=false;
+      roleForm.querySelector('button[type="submit"]').disabled=false;
       resultBox.textContent='';
     }
     form.addEventListener('submit',async event=>{
@@ -162,6 +168,15 @@ function page(req) {
         const body=await response.json(); if(!response.ok)throw new Error(body.error||'Gagal menyimpan konfigurasi.');
         resultBox.textContent=body.audited?'Konfigurasi tersimpan dan tercatat di audit log.':'Konfigurasi tersimpan, tetapi pencatatan audit gagal.'; await loadDashboard();
       } catch(error) { resultBox.textContent=error.message; }
+    });
+    roleForm.addEventListener('submit',async event=>{
+      event.preventDefault();const button=roleForm.querySelector('button[type="submit"]');button.disabled=true;roleResult.textContent='Memproses...';
+      try{
+        const body={action:roleForm.elements['action'].value,userId:roleForm.elements.userId.value.trim(),roleId:roleForm.elements.roleId.value};
+        const response=await fetch('/api/staff/roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const result=await response.json();if(!response.ok)throw new Error(result.error||'Role tidak berhasil diubah.');
+        roleResult.textContent=!result.changed?'Role sudah dalam keadaan tersebut.':result.audited?'Role berhasil diubah dan tercatat di audit log.':'Role berhasil diubah, tetapi audit log gagal tersimpan.';await loadDashboard();
+      }catch(error){roleResult.textContent=error.message;button.disabled=false;}
     });
     moderationForm.addEventListener('submit',async event=>{
       event.preventDefault();moderationResult.textContent='Memproses...';
@@ -281,6 +296,32 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     if (!result.ok) return send(res, result.reason === 'not_found' ? 404 : 409, { error: result.reason });
     const audited = await recordAuditSafely(async () => (await import('./moderation.js')).writeAudit, [dashboardGuildId, 'report_resolved', user.userId, result.row.subjectId, `report:${reportId}`], error => console.error('dashboard_audit_error', error?.message ?? 'unknown'));
     return send(res, 200, { ok: true, report: result.row, audited });
+  }
+  if (url.pathname === '/api/staff/roles' && req.method === 'POST') {
+    const access = await dashboardAccess(req, res); if (!access) return;
+    const { user, guild, actor } = access;
+    const origin = req.headers.origin; const expectedOrigin = expectedRequestOrigin(req);
+    if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
+    const parsed = validateDashboardRoleBody(await readJson(req));
+    if (!parsed.ok) return send(res, 400, { error: 'invalid_role_change' });
+    const [target, role, botMember] = await Promise.all([
+      guild.members.fetch({ user: parsed.value.userId, force: true }).catch(() => null),
+      guild.roles.fetch(parsed.value.roleId, { force: true }).catch(() => null),
+      guild.members.fetchMe({ force: true }).catch(() => null),
+    ]);
+    const authorization = dashboardRoleChangeAuthorization({ action: parsed.value.action, actor, target, role, guild, botMember });
+    if (!authorization.ok) return send(res, authorization.reason === 'member_or_role_unavailable' ? 404 : 403, { error: authorization.reason });
+    const hasRole = target.roles.cache.has(role.id);
+    if ((parsed.value.action === 'add' && hasRole) || (parsed.value.action === 'remove' && !hasRole)) return send(res, 200, { ok: true, changed: false });
+    try {
+      if (parsed.value.action === 'add') await target.roles.add(role, `KUNCI dashboard staff action by ${actor.id}`);
+      else await target.roles.remove(role, `KUNCI dashboard staff action by ${actor.id}`);
+    } catch (error) {
+      console.error('dashboard_role_change_error', String(error?.code ?? 'unknown').slice(0, 40));
+      return send(res, 502, { error: 'discord_role_change_failed' });
+    }
+    const audited = await recordAuditSafely(async () => (await import('./moderation.js')).writeAudit, [dashboardGuildId, `dashboard_role_${parsed.value.action}`, user.userId, target.id, `role:${role.id}`], error => console.error('dashboard_audit_error', error?.message ?? 'unknown'));
+    return send(res, 200, { ok: true, changed: true, audited, action: parsed.value.action, userId: target.id, roleId: role.id });
   }
   if (url.pathname === '/api/config' && req.method === 'GET') { if (!await dashboardAccess(req, res)) return; return send(res, 200, configuration(dashboardGuildId)); }
   if (url.pathname === '/api/config/options' && req.method === 'GET') {
