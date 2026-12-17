@@ -94,7 +94,8 @@ function page(req) {
     moderationType.addEventListener('change',()=>{moderationMinutes.disabled=moderationType.value!=='timeout';});
     async function loadDashboard(){
       const [dashboard,config,staff,options]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config'),fetch('/api/staff'),fetch('/api/config/options')]);
-      if(!dashboard.ok||!config.ok||!staff.ok||!options.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
+      if(!dashboard.ok||!config.ok||!staff.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
+      if(!options.ok){form.querySelector('button[type="submit"]').disabled=true;resultBox.textContent='Daftar role/kanal tidak dapat dimuat. Muat ulang halaman sebelum mengubah konfigurasi.';throw new Error('Opsi role dan kanal belum tersedia.');}
       const dashboardData=await dashboard.json();
       statusBox.textContent=JSON.stringify({status:dashboardData.status,metrics:dashboardData.metrics},null,2);
       moduleList.replaceChildren();
@@ -140,6 +141,9 @@ function page(req) {
       }
       const values=await config.json();
       const choices=await options.json();
+      if(!Array.isArray(choices.roles)||!Array.isArray(choices.channels)||[...choices.roles,...choices.channels].some(item=>!item||typeof item.id!=='string'||typeof item.name!=='string')){
+        form.querySelector('button[type="submit"]').disabled=true;resultBox.textContent='Data role/kanal tidak valid. Muat ulang halaman sebelum mengubah konfigurasi.';throw new Error('Respons opsi konfigurasi tidak valid.');
+      }
       for(const key of ['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId']){
         const select=form.elements[key];const items=key.endsWith('RoleId')?choices.roles:choices.channels;
         select.replaceChildren(new Option('Tidak digunakan',''));
@@ -147,6 +151,8 @@ function page(req) {
         if(values[key]&&!items.some(item=>item.id===values[key])){const option=document.createElement('option');option.value=values[key];option.textContent='Konfigurasi lama dipertahankan ('+values[key]+')';select.add(option);}
         select.value=values[key]||'';
       }
+      form.querySelector('button[type="submit"]').disabled=false;
+      resultBox.textContent='';
     }
     form.addEventListener('submit',async event=>{
       event.preventDefault(); resultBox.textContent='Menyimpan...';
