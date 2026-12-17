@@ -22,6 +22,7 @@ import { channelWritableByBot, roleAssignableByBot } from './discord-config-vali
 import { createActivityXpGate } from './activity-xp.js';
 import { buildHelpMessage } from './help.js';
 import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton } from './self-role-panel.js';
+import { setCommandRegistrationState } from './command-registration-state.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -112,8 +113,17 @@ client.once(Events.ClientReady, async readyClient => {
     const guildId = process.env.DISCORD_GUILD_ID;
     const clearGuildCommands = shouldClearGuildCommands(process.env.NODE_ENV);
     await registerSlashCommands(new REST({ version: '10' }).setToken(token), { clientId, guildId, commands, clearGuildCommands })
-      .then(scopes => console.log(`Registered ${commands.length} ${scopes.join(' and ')} slash commands.`))
-      .catch(error => console.error('command_register_error', error.message));
+      .then(result => {
+        setCommandRegistrationState({ ok: true, ...result, syncedAt: new Date().toISOString() });
+        console.log(`Registered ${result.globalCount} global slash commands (${result.scopes.join(' and ')}; guild count ${result.guildCount ?? 'n/a'}).`);
+      })
+      .catch(error => {
+        const code = String(error?.code ?? 'registration_error').slice(0, 40);
+        setCommandRegistrationState({ ok: false, lastErrorCode: code });
+        console.error('command_register_error', code);
+      });
+  } else {
+    setCommandRegistrationState({ ok: null, lastErrorCode: 'registration_disabled' });
   }
   for (const reminder of pendingReminders()) scheduleReminder(reminder);
   for (const event of pendingEventReminders()) scheduleEventReminder(event);

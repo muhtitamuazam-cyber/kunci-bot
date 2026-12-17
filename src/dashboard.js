@@ -8,6 +8,7 @@ import { commands } from './commands.js';
 import { getAiUsageMetrics } from './ai-usage.js';
 import { getDatabaseStatus } from './database.js';
 import { getJsonPersistenceStatus } from './json-persistence.js';
+import { getCommandRegistrationState } from './command-registration-state.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 import { dashboardModerationAuthorization, validateDashboardModerationBody } from './moderation-dashboard.js';
 // HOKAS exposes the web service publicly on its configured web port.  Keep
@@ -59,7 +60,7 @@ function escapeHtml(value) { return String(value).replace(/[&<>"']/g, character 
 function signed(value) { return `${value}.${crypto.createHmac('sha256', oauth.stateSecret).update(value).digest('base64url')}`; }
 function validSigned(value) { const [raw, signature] = (value || '').split('.'); if (!raw || !signature || !oauth.stateSecret) return null; const expected = crypto.createHmac('sha256', oauth.stateSecret).update(raw).digest('base64url'); return signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected)) ? raw : null; }
 function session(req) { const id = validSigned(cookieValue(req, 'kunci_session')); const current = id ? sessions.get(id) : null; if (current && current.expiresAt > Date.now()) return current; if (id) sessions.delete(id); return null; }
-function status() { return { applicationId, buildSha: currentBuildSha(), commands: commands.length, model: process.env.OPENROUTER_MODEL || 'openrouter/free', botReady: Boolean(discordClient?.isReady()), guilds: discordClient?.guilds.cache.size ?? 0, aiUsage: getAiUsageMetrics(), knowledgeBase: hasKnowledge, database: getDatabaseStatus(), jsonPersistence: getJsonPersistenceStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
+function status() { return { applicationId, buildSha: currentBuildSha(), commands: commands.length, commandRegistration: getCommandRegistrationState(), model: process.env.OPENROUTER_MODEL || 'openrouter/free', botReady: Boolean(discordClient?.isReady()), guilds: discordClient?.guilds.cache.size ?? 0, aiUsage: getAiUsageMetrics(), knowledgeBase: hasKnowledge, database: getDatabaseStatus(), jsonPersistence: getJsonPersistenceStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
 function metrics() { const economy = jsonSize('economy.json'); const moderation = jsonSize('moderation.json'); const gaming = jsonSize('gaming.json'); const social = jsonSize('social.json'); const reminders = jsonSize('reminders.json'); return { accounts: Object.keys(economy).length, guildsWithModeration: Object.keys(moderation).length, guildsWithGaming: Object.keys(gaming.lfg ?? {}).length, guildsWithSocial: Object.keys(social.birthdays ?? {}).length, pendingReminders: Array.isArray(reminders) ? reminders.length : 0 }; }
 function page(req) {
   const user = session(req);

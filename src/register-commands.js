@@ -15,4 +15,4 @@ const scopes = await registerSlashCommands(rest, {
   commands,
   clearGuildCommands: shouldClearGuildCommands(process.env.NODE_ENV),
 });
-console.log(`Registered ${commands.length} slash commands (${scopes.join(' and ')}).`);
+console.log(`Registered ${scopes.globalCount} global slash commands (${scopes.scopes.join(' and ')}; guild count ${scopes.guildCount ?? 'n/a'}).`);
