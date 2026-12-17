@@ -1,4 +1,7 @@
 import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
+import { emojiCategories } from './emoji-center.js';
+
+const emojiCategoryChoices = emojiCategories.map(value => ({ name: value === 'amk+69' ? 'AMK+69' : value.toUpperCase(), value }));
 
 export const commands = [
   new SlashCommandBuilder()
@@ -51,11 +54,11 @@ export const commands = [
   new SlashCommandBuilder().setName('buy').setDescription('Membeli item dari toko.').addStringOption(o => o.setName('item').setDescription('ID item dari /shop').setRequired(true)),
   new SlashCommandBuilder().setName('transfer').setDescription('Mengirim KUNCI Coin ke member lain.').addUserOption(o => o.setName('member').setDescription('Penerima').setRequired(true)).addIntegerOption(o => o.setName('amount').setDescription('Jumlah coin').setMinValue(1).setRequired(true)),
   new SlashCommandBuilder().setName('claim').setDescription('Klaim bonus komunitas sekali sehari.'),
-  new SlashCommandBuilder().setName('emojilist').setDescription('Melihat emoji custom server.'),
-  new SlashCommandBuilder().setName('emoji').setDescription('Membuka emoji center server.'),
-  new SlashCommandBuilder().setName('sticker').setDescription('Mengirim sticker server acak.'),
-  new SlashCommandBuilder().setName('randomemoji').setDescription('Mengirim emoji custom acak.'),
-  new SlashCommandBuilder().setName('randomsticker').setDescription('Mengirim sticker server acak.'),
+  new SlashCommandBuilder().setName('emojilist').setDescription('Melihat emoji custom server berdasarkan kategori nama.').addStringOption(o => o.setName('category').setDescription('Kategori yang ditandai pada nama emoji').addChoices(...emojiCategoryChoices)),
+  new SlashCommandBuilder().setName('emoji').setDescription('Membuka emoji center server berdasarkan kategori nama.').addStringOption(o => o.setName('category').setDescription('Kategori yang ditandai pada nama emoji').addChoices(...emojiCategoryChoices)),
+  new SlashCommandBuilder().setName('sticker').setDescription('Mengirim sticker server acak berdasarkan kategori nama.').addStringOption(o => o.setName('category').setDescription('Kategori yang ditandai pada nama sticker').addChoices(...emojiCategoryChoices)),
+  new SlashCommandBuilder().setName('randomemoji').setDescription('Mengirim emoji custom acak berdasarkan kategori nama.').addStringOption(o => o.setName('category').setDescription('Kategori yang ditandai pada nama emoji').addChoices(...emojiCategoryChoices)),
+  new SlashCommandBuilder().setName('randomsticker').setDescription('Mengirim sticker server acak berdasarkan kategori nama.').addStringOption(o => o.setName('category').setDescription('Kategori yang ditandai pada nama sticker').addChoices(...emojiCategoryChoices)),
   new SlashCommandBuilder().setName('addemoji').setDescription('Menambahkan emoji dari URL (butuh Manage Expressions).').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuildExpressions).addStringOption(o => o.setName('name').setDescription('Nama emoji').setRequired(true)).addStringOption(o => o.setName('url').setDescription('URL gambar PNG/JPG/GIF').setRequired(true)),
   new SlashCommandBuilder().setName('role').setDescription('Mengatur role member.').setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles).addSubcommand(s => s.setName('add').setDescription('Menambahkan role').addUserOption(o => o.setName('member').setDescription('Member').setRequired(true)).addRoleOption(o => o.setName('role').setDescription('Role').setRequired(true))).addSubcommand(s => s.setName('remove').setDescription('Menghapus role').addUserOption(o => o.setName('member').setDescription('Member').setRequired(true)).addRoleOption(o => o.setName('role').setDescription('Role').setRequired(true))),
   new SlashCommandBuilder().setName('selfrole').setDescription('Tambah/hapus role komunitas yang ditandai self-.').addRoleOption(o => o.setName('role').setDescription('Role self- atau self:').setRequired(true)),

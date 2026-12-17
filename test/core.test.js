@@ -14,6 +14,7 @@ import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif } from '../src/media.js';
 import { ticketPermissionOverwrites } from '../src/tickets.js';
+import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
@@ -27,6 +28,19 @@ test('all slash command names are unique and valid', () => {
   assert.equal(reportsCommand.default_member_permissions, '1099511627776');
   const leaderboardCommand = commands.find(command => command.name === 'leaderboard');
   assert.deepEqual(leaderboardCommand.options[0].choices.map(choice => choice.value), ['xp', 'coins']);
+});
+
+test('emoji center categories filter existing server names without inventing assets', () => {
+  const items = [{ name: 'mgl_champion' }, { name: 'amk_69_win' }, { name: 'funny_cat' }, { name: 'heart_love' }];
+  assert.deepEqual(filterEmojiCategory(items, 'mgl'), [items[0]]);
+  assert.deepEqual(filterEmojiCategory(items, 'amk+69'), [items[1]]);
+  assert.deepEqual(filterEmojiCategory(items, 'love'), [items[3]]);
+  assert.deepEqual(filterEmojiCategory(items, 'unknown'), []);
+  assert.equal(filterEmojiCategory(items, null).length, items.length);
+  assert.ok(emojiCategories.includes('gaming') && emojiCategories.includes('victory'));
+  for (const commandName of ['emoji', 'emojilist', 'randomemoji', 'sticker', 'randomsticker']) {
+    assert.equal(commands.find(command => command.name === commandName).options[0].name, 'category');
+  }
 });
 
 test('shop exposes virtual items only', () => {

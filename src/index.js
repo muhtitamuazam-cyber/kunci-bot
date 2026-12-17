@@ -16,6 +16,7 @@ import { closeDatabase, initDatabase, markDatabaseError } from './database.js';
 import { closeJsonPersistence, flushJsonPersistence, initJsonPersistence, initPostgresJsonPersistence } from './json-persistence.js';
 import { setDashboardClient } from './dashboard.js';
 import { ticketPermissionOverwrites } from './tickets.js';
+import { filterEmojiCategory } from './emoji-center.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -451,18 +452,22 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (['emojilist', 'emoji'].includes(interaction.commandName)) {
-      const emojis = [...interaction.guild?.emojis.cache.values() ?? []];
-      await interaction.reply(emojis.length ? emojis.map(e => `${e} (${e.name})`).join(' ').slice(0, 1900) : 'Belum ada emoji custom di server ini.');
+      const category = interaction.options.getString('category');
+      const emojis = filterEmojiCategory([...(interaction.guild?.emojis.cache.values() ?? [])], category);
+      const label = category ? ` kategori **${category.toUpperCase()}**` : '';
+      await interaction.reply(emojis.length ? `Emoji${label} (pencocokan dari nama):\n${emojis.map(e => `${e} (${e.name})`).join(' ').slice(0, 1800)}` : category ? `Belum ada emoji dengan penanda nama untuk kategori **${category.toUpperCase()}**.` : 'Belum ada emoji custom di server ini.');
       return;
     }
     if (interaction.commandName === 'randomemoji') {
-      const emojis = [...interaction.guild?.emojis.cache.values() ?? []];
-      await interaction.reply(emojis.length ? `${emojis[Math.floor(Math.random() * emojis.length)]}` : 'Belum ada emoji custom di server ini.');
+      const category = interaction.options.getString('category');
+      const emojis = filterEmojiCategory([...(interaction.guild?.emojis.cache.values() ?? [])], category);
+      await interaction.reply(emojis.length ? `${emojis[Math.floor(Math.random() * emojis.length)]}` : category ? `Belum ada emoji dengan penanda nama untuk kategori **${category.toUpperCase()}**.` : 'Belum ada emoji custom di server ini.');
       return;
     }
     if (['randomsticker', 'sticker'].includes(interaction.commandName)) {
-      const stickers = [...interaction.guild?.stickers.cache.values() ?? []];
-      await interaction.reply(stickers.length ? stickers[Math.floor(Math.random() * stickers.length)].url : 'Belum ada sticker server yang tersedia.');
+      const category = interaction.options.getString('category');
+      const stickers = filterEmojiCategory([...(interaction.guild?.stickers.cache.values() ?? [])], category);
+      await interaction.reply(stickers.length ? stickers[Math.floor(Math.random() * stickers.length)].url : category ? `Belum ada sticker dengan penanda nama untuk kategori **${category.toUpperCase()}**.` : 'Belum ada sticker server yang tersedia.');
       return;
     }
     if (interaction.commandName === 'addemoji') {
