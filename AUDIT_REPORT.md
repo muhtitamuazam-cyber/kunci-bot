@@ -14,7 +14,7 @@ Audit diperbarui: 17 Desember 2026
 `npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026, setelah satu pemeriksaan sementara sempat menerima 502:
 
 - `/healthz`: sehat; `/api/status`: HTTP berhasil.
-- Build live `1ff6060` siap, satu guild, 65 slash commands. Latest `npm run smoke:live` and `/api/status` returned healthy responses; runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error. PostgreSQL is connected with four snapshots.
+- Build live `d60590d` siap, satu guild, 65 slash commands. Latest `npm run smoke:live` and `/api/status` returned healthy responses; runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error. The latest live `/ask` succeeded; PostgreSQL is connected with four snapshots.
 - Application ID sesuai aplikasi existing; model `openrouter/free`; knowledge base tersedia; OpenRouter dan OAuth terkonfigurasi.
 - PostgreSQL tersambung dengan 4 snapshot. Counter restore/upload/backup adalah metrik sinkronisasi setiap restart; jumlahnya dapat berubah mengikuti perbandingan timestamp lokal dengan DB. Isi payload belum diverifikasi.
 - Tenor key tidak dikonfigurasi. `/gif` mencari melalui endpoint GifSnap tanpa key, memvalidasi URL HTTPS/domain media, menampilkan sumber, lalu mencoba Wikimedia Commons sebagai fallback. Build `8271b15` diuji di Discord: `/gif query:cute cat` mengirim GIF, sumber, dan preview. GifSnap best effort tanpa SLA dan tidak memberikan lisensi tiap media.
@@ -47,7 +47,7 @@ Hal yang masih perlu verifikasi/penyelesaian:
 
 1. Penerimaan langsung di Discord untuk welcome/goodbye, role/verification, leveling/reward role, achievement, moderation, ticket, reminder, event, dan giveaway. `/lfg list` sudah diuji live; alur mutasi LFG belum.
 2. Alur AI lebih luas daripada satu panggilan teruji; fakta MGL dan AMK+69 perlu disetujui komunitas sebelum dijadikan pengetahuan.
-3. Aksi dashboard staf terautentikasi (report resolution dan moderasi) belum diuji end-to-end. Welcome/goodbye kini diarahkan ke `#selamat-datang`, tetapi event join/leave belum diuji. Verification role belum disetel; starboard destination sudah disetel dan dedupe persisten pada build `1ff6060`, namun posting saat mencapai ambang 5 ⭐ belum diuji live.
+3. Aksi dashboard staf terautentikasi (report resolution dan moderasi) belum diuji end-to-end. Welcome/goodbye kini diarahkan ke `#selamat-datang`, tetapi event join/leave belum diuji. `/verification status` mengonfirmasi role verifikasi belum disetel; starboard destination sudah disetel dan dedupe persisten pada build `1ff6060`, namun posting saat mencapai ambang 5 ⭐ belum diuji live.
 4. Verifikasi nilai data produksi setelah restart tanpa membuka payload privat; audit ini hanya memiliki bukti counter sinkronisasi, bukan pembandingan nilai.
 5. Isi `data/backups/`, prosedur pemulihan hosting, dan backup level penyedia perlu diverifikasi.
 6. Propagasi listing Discovery publik perlu diperiksa pada Discord.
