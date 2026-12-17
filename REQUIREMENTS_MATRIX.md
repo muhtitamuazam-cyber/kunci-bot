@@ -8,7 +8,7 @@ Tanggal verifikasi: 2026-12-17
 | Slash commands and intents | 61 commands on live `/api/commands`; `/ping` manual test passed; Message Content remains opt-in | Sebagian terverifikasi; full command sweep belum dilakukan |
 | AI and knowledge base | Live OpenRouter `openrouter/free`, `/ask` grounding, conversation memory/forget-me, bounded read-only knowledge tool; community approval for MGL and AMK+69 facts is missing | Implemented; partial manual acceptance |
 | Member management | Welcome/goodbye, profiles/stats, role/self-role/auto-role/verification, and invites exist in source; invite and config paths have automated coverage | Implemented; Discord acceptance for welcome/role flows outstanding |
-| Leveling and achievements | Guild-scoped XP, rank/leaderboard, missions, achievements, voice XP, anti-farming; unit tests cover guild isolation, XP economy and missions | Implemented; rank/reward role and end-to-end Discord acceptance incomplete |
+| Leveling and achievements | Guild-scoped XP, rank/leaderboard, missions, achievements, voice XP, anti-farming, configurable `/levelrole` rewards on XP level-up; unit tests cover guild isolation, XP economy, missions and reward config | Implemented; live Discord role-hierarchy acceptance incomplete |
 | Emoji and sticker center | Commands and Discord permission checks exist; external access/copyright behavior has not been fully accepted in live server | Implemented; manual acceptance incomplete |
 | Social features | Birthday, polls, suggestions, starboard, reminders, quote, avatar/banner, meme and keyless GIF fallback exist | Implemented; full Discord acceptance incomplete; Tenor search provider not configured |
 | Gaming ecosystem | LFG, events/reminders, tournaments, random teams, giveaway and tickets exist with unit-level persistence coverage | Implemented; squad/matchmaking/MGL-specific workflows and live acceptance incomplete |
@@ -17,8 +17,8 @@ Tanggal verifikasi: 2026-12-17
 | Staff and dashboard | OAuth2 and guild permission checks, signed sessions, protected analytics, module overview and validated auto-role/verification/starboard config endpoints exist | Partially implemented; dashboard is not a complete staff console; live config acceptance incomplete |
 | PostgreSQL feature persistence | Existing `DATABASE_URL` PostgreSQL stores feature snapshots. Live restart status confirmed 3 found, 3 restored, 0 uploaded, 3 local backups; automated simulation restores exact values | Restore path verified for three production stores; exact live payload comparison and other stores remain unverified |
 | Hosting backup and recovery | Local JSON backups with retention and PostgreSQL snapshots exist. HOKAS built-in hosting backup is a premium feature and is not active | Partial; provider-level backup/recovery remains unverified |
-| Engineering gates | Latest local run: 38/38 tests, `npm audit --omit=dev` 0 vulnerabilities, syntax checks and `git diff --check` pass; production smoke confirms health, 61 commands, OpenRouter and PostgreSQL | Automated and targeted live checks pass; not a full feature acceptance suite |
-| Production runtime | Existing HOKAS service is live on the upgrade branch; latest smoke before the docs-only matrix update reported bot ready, 61 commands, database and snapshot writer connected | Terverifikasi at last smoke; recheck after the current documentation push |
+| Engineering gates | Latest local run: 39/39 tests, `npm audit --omit=dev` 0 vulnerabilities, syntax checks and `git diff --check` pass; production smoke confirms health, 61 commands, OpenRouter and PostgreSQL | Automated and targeted live checks pass; not a full feature acceptance suite |
+| Production runtime | Existing HOKAS service is live on the upgrade branch; latest smoke before this feature push reported bot ready, 61 commands, database and snapshot writer connected | Recheck after deploy |
 
 ## Acceptance boundary
 

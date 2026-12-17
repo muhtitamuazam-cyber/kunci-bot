@@ -8,7 +8,7 @@ import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthd
 import { addReminder, pendingReminders, removeReminder } from '../src/reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/members.js';
 import { isAutomodExempt } from '../src/moderation-policy.js';
-import { clearStarboardChannel, clearVerificationRole, getStarboardChannel, getVerificationRole, setStarboardChannel, setVerificationRole } from '../src/config.js';
+import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getLevelRewards, getStarboardChannel, getVerificationRole, setLevelReward, setStarboardChannel, setVerificationRole } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
 import { askOpenRouter, retrieveKnowledge } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
@@ -230,6 +230,20 @@ test('starboard channel configuration persists', () => {
   assert.equal(getStarboardChannel(guild), null);
 });
 
+test('level rewards persist in level order and validate IDs and levels', () => {
+  const guild = `levelrole-guild-${Date.now()}`;
+  const lowRole = '12345678901234567';
+  const highRole = '22345678901234567';
+  setLevelReward(guild, 10, highRole);
+  setLevelReward(guild, 5, lowRole);
+  assert.deepEqual(getLevelRewards(guild), [{ level: 5, roleId: lowRole }, { level: 10, roleId: highRole }]);
+  assert.throws(() => setLevelReward(guild, 0, lowRole), RangeError);
+  assert.throws(() => setLevelReward(guild, 3, 'bad-id'), TypeError);
+  clearLevelReward(guild, 5);
+  clearLevelReward(guild, 10);
+  assert.deepEqual(getLevelRewards(guild), []);
+});
+
 test('schema migration is idempotent and versioned', () => {
   const first = runMigrations();
   const second = runMigrations();
@@ -244,7 +258,7 @@ test('backup snapshot captures persisted JSON data', () => {
 });
 
 test('moderation and configuration commands declare permissions', () => {
-  const protectedNames = new Set(['warn', 'timeout', 'kick', 'ban', 'auditlog', 'reports', 'role', 'autorole', 'verification', 'starboard']);
+  const protectedNames = new Set(['warn', 'timeout', 'kick', 'ban', 'auditlog', 'reports', 'role', 'autorole', 'levelrole', 'verification', 'starboard']);
   for (const command of commands.filter(item => protectedNames.has(item.name))) assert.ok(command.default_member_permissions, `${command.name} must declare default permissions`);
 });
 

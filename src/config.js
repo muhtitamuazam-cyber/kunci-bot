@@ -14,3 +14,19 @@ export function clearVerificationRole(guildId) { const data = load(); if (data[g
 export function setStarboardChannel(guildId, channelId) { const data = load(); data[guildId] ??= {}; data[guildId].starboardChannelId = channelId; save(data); }
 export function getStarboardChannel(guildId) { return load()[guildId]?.starboardChannelId ?? null; }
 export function clearStarboardChannel(guildId) { const data = load(); if (data[guildId]) delete data[guildId].starboardChannelId; save(data); }
+export function getLevelRewards(guildId) {
+  return Object.entries(load()[guildId]?.levelRewards ?? {})
+    .map(([level, roleId]) => ({ level: Number(level), roleId }))
+    .filter(row => Number.isInteger(row.level) && row.level >= 1 && /^\d{17,20}$/.test(row.roleId))
+    .sort((a, b) => a.level - b.level);
+}
+export function setLevelReward(guildId, level, roleId) {
+  if (!Number.isInteger(level) || level < 1 || level > 1000) throw new RangeError('Level must be from 1 to 1000.');
+  if (typeof roleId !== 'string' || !/^\d{17,20}$/.test(roleId)) throw new TypeError('Invalid Discord role ID.');
+  const data = load(); data[guildId] ??= {}; data[guildId].levelRewards ??= {};
+  data[guildId].levelRewards[String(level)] = roleId; save(data);
+}
+export function clearLevelReward(guildId, level) {
+  if (!Number.isInteger(level) || level < 1 || level > 1000) throw new RangeError('Level must be from 1 to 1000.');
+  const data = load(); if (data[guildId]?.levelRewards) delete data[guildId].levelRewards[String(level)]; save(data);
+}

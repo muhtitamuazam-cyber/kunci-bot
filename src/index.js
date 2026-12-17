@@ -6,7 +6,7 @@ import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createTournament, finishGiveaway, listEvents, listLfg, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from './social.js';
-import { clearAutoRole, clearStarboardChannel, clearVerificationRole, getAutoRole, getStarboardChannel, getVerificationRole, setAutoRole, setStarboardChannel, setVerificationRole } from './config.js';
+import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getLevelRewards, getStarboardChannel, getVerificationRole, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
 import { addReminder, pendingReminders, removeReminder } from './reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from './members.js';
 import { isAutomodExempt } from './moderation-policy.js';
@@ -51,6 +51,29 @@ function canManageRole(interaction, role) {
   if (!interaction.guild || role?.managed) return false;
   if (interaction.user.id === interaction.guild.ownerId || interaction.member?.permissions?.has('Administrator')) return role.position < interaction.guild.members.me.roles.highest.position;
   return role.position < interaction.member.roles.highest.position && role.position < interaction.guild.members.me.roles.highest.position;
+}
+async function syncLevelReward(member, level) {
+  if (!member?.guild || !Number.isInteger(level)) return null;
+  const configured = getLevelRewards(member.guild.id);
+  const eligible = configured.filter(row => row.level <= level);
+  const targetRow = eligible.at(-1);
+  if (!targetRow) return null;
+  const botMember = member.guild.members.me;
+  if (!botMember?.permissions.has('ManageRoles')) return null;
+  const target = member.guild.roles.cache.get(targetRow.roleId);
+  if (!target || target.id === member.guild.id || target.managed || target.position >= botMember.roles.highest.position) return null;
+  const previousRewardIds = new Set(eligible.filter(row => row.roleId !== target.id).map(row => row.roleId));
+  const previousRoles = member.roles.cache.filter(role => previousRewardIds.has(role.id) && role.position < botMember.roles.highest.position);
+  try {
+    if (previousRoles.size) await member.roles.remove(previousRoles, 'Replacing lower level reward role');
+    if (!member.roles.cache.has(target.id)) await member.roles.add(target, `Reached level ${level}`);
+    if (!member.roles.cache.has(target.id)) return null;
+    writeAudit(member.guild.id, 'level_reward', client.user.id, member.id, `level:${targetRow.level} role:${target.id}`);
+    return target;
+  } catch (error) {
+    console.error('level_reward_error', error.message);
+    return null;
+  }
 }
 
 client.once(Events.ClientReady, async readyClient => {
@@ -182,7 +205,12 @@ client.on(Events.MessageCreate, async message => {
   if (!message.guild || message.author.bot || !message.member) return;
   const key = `${message.guild.id}:${message.author.id}`; const now = Date.now();
   const lastXp = xpCooldown.get(key) ?? 0;
-  if (now - lastXp >= 60_000) { gainXp(message.author.id, 2, message.guild.id); xpCooldown.set(key, now); }
+  if (now - lastXp >= 60_000) {
+    const oldXp = account(message.author.id, message.guild.id).xp;
+    const updated = gainXp(message.author.id, 2, message.guild.id);
+    if (updated.level > Math.floor(oldXp / 100) + 1) void syncLevelReward(message.member, updated.level);
+    xpCooldown.set(key, now);
+  }
   const recent = (spamWindows.get(key) ?? []).filter(time => now - time < 10_000); recent.push(now); spamWindows.set(key, recent);
   const automodExempt = isAutomodExempt(message.member);
   const massMention = message.mentions.users.size >= 5 || message.mentions.everyone;
@@ -209,7 +237,12 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
   if (!oldState.channelId && newState.channelId) voiceSessions.set(key, Date.now());
   if (oldState.channelId && !newState.channelId) {
     const started = voiceSessions.get(key); voiceSessions.delete(key);
-    if (started && Date.now() - started >= 600_000) { const result = gainXp(newState.id, 25, newState.guild.id); writeAudit(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`); }
+    if (started && Date.now() - started >= 600_000) {
+      const oldXp = account(newState.id, newState.guild.id).xp;
+      const result = gainXp(newState.id, 25, newState.guild.id);
+      if (result.level > Math.floor(oldXp / 100) + 1) void newState.guild.members.fetch(newState.id).then(member => syncLevelReward(member, result.level)).catch(() => {});
+      writeAudit(newState.guild.id, 'voice_xp', client.user.id, newState.id, `+25 XP level ${result.level}`);
+    }
   }
 });
 
@@ -217,7 +250,14 @@ client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
     await persistenceReady;
-    if (interaction.guildId && !['rank', 'leaderboard'].includes(interaction.commandName)) gainXp(interaction.user.id, 5, interaction.guildId);
+    if (interaction.guildId && !['rank', 'leaderboard'].includes(interaction.commandName)) {
+      const oldXp = account(interaction.user.id, interaction.guildId).xp;
+      const updated = gainXp(interaction.user.id, 5, interaction.guildId);
+      if (updated.level > Math.floor(oldXp / 100) + 1 && interaction.guild) {
+        const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+        await syncLevelReward(member, updated.level);
+      }
+    }
     if (interaction.commandName === 'ping') {
       await interaction.reply(`Pong! ${client.ws.ping}ms`);
       return;
@@ -319,7 +359,15 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'mission') {
       const sub = interaction.options.getSubcommand(); const weekly = sub === 'weekly' || sub === 'weeklyclaim'; const period = weekly ? 'weekly' : 'daily'; const result = (sub === 'claim' || sub === 'weeklyclaim') ? claimMission(interaction.user.id, period, interaction.guildId) : null;
-      if (result?.ok) await interaction.reply(`✅ ${period} mission selesai: +${result.reward.coins} coin dan +${result.reward.xp} XP. Saldo: ${result.coins}.`);
+      if (result?.ok) {
+        const oldLevel = Math.floor((result.xp - result.reward.xp) / 100) + 1;
+        const newLevel = Math.floor(result.xp / 100) + 1;
+        if (newLevel > oldLevel && interaction.guild) {
+          const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+          await syncLevelReward(member, newLevel);
+        }
+        await interaction.reply(`✅ ${period} mission selesai: +${result.reward.coins} coin dan +${result.reward.xp} XP. Saldo: ${result.coins}.`);
+      }
       else if (result?.reason === 'incomplete') await interaction.reply(`🎯 Progress ${period} mission: **${result.progress}/${result.goal}** aktivitas ber-XP. Selesaikan aktivitas di server dulu.`);
       else if (result) await interaction.reply(`⏳ ${period} mission sudah diklaim.`);
       else { const state = mission(interaction.user.id, period, interaction.guildId); const reward = weekly ? '300 coin + 100 XP' : '75 coin + 25 XP'; await interaction.reply(`🎯 ${weekly ? 'Weekly' : 'Daily'} mission: ${state.task}. Progress: **${state.progress}/${state.goal}**. Status: **${state.claimed ? 'selesai' : 'berjalan'}**\nReward: ${reward}.`); }
@@ -445,6 +493,30 @@ client.on(Events.InteractionCreate, async interaction => {
       if (sub === 'status') { const id = getAutoRole(interaction.guildId); await interaction.reply({ content: id ? `Auto-role aktif: <@&${id}>` : 'Auto-role belum diatur.', ephemeral: true }); return; }
       const role = interaction.options.getRole('role', true); if (role.managed || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Role tidak bisa dikelola bot.', ephemeral: true }); return; }
       setAutoRole(interaction.guildId, role.id); writeAudit(interaction.guildId, 'autorole_set', interaction.user.id, role.id, role.name); await interaction.reply({ content: `✅ Auto-role diatur ke **${role.name}**.`, ephemeral: true }); return;
+    }
+    if (interaction.commandName === 'levelrole') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'list') {
+        const rewards = getLevelRewards(interaction.guildId);
+        await interaction.reply({ content: rewards.length ? rewards.map(row => `Level ${row.level}: <@&${row.roleId}>`).join('\n') : 'Belum ada role reward level.', ephemeral: true });
+        return;
+      }
+      const level = interaction.options.getInteger('level', true);
+      if (sub === 'remove') {
+        clearLevelReward(interaction.guildId, level);
+        writeAudit(interaction.guildId, 'level_reward_remove', interaction.user.id, null, `level:${level}`);
+        await interaction.reply({ content: `Reward level ${level} dihapus dari konfigurasi. Role yang sudah dimiliki member tidak dihapus otomatis.`, ephemeral: true });
+        return;
+      }
+      const role = interaction.options.getRole('role', true);
+      if (role.id === interaction.guild.id || role.managed || !canManageRole(interaction, role) || !interaction.guild.members.me.permissions.has('ManageRoles')) {
+        await interaction.reply({ content: 'Role tidak bisa dikelola berdasarkan permission atau hierarki Discord.', ephemeral: true });
+        return;
+      }
+      setLevelReward(interaction.guildId, level, role.id);
+      writeAudit(interaction.guildId, 'level_reward_set', interaction.user.id, role.id, `level:${level} role:${role.name}`);
+      await interaction.reply({ content: `✅ Role **${role.name}** akan diberikan mulai level ${level}. Role reward level lebih rendah yang dikonfigurasi akan diganti.`, ephemeral: true });
+      return;
     }
     if (interaction.commandName === 'lfg') {
       const sub = interaction.options.getSubcommand();
