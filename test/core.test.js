@@ -15,6 +15,7 @@ import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif, findGifSnapGif } from '../src/media.js';
 import { createStarboardReactionHandler } from '../src/starboard.js';
 import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
+import { buildDashboardModules } from '../src/dashboard-modules.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -458,6 +459,43 @@ test('AI sliding-window rate limiter caps each user and prunes stale buckets at 
   now += 60_000;
   assert.equal(limiter.consume('guild:user-c'), 1);
   assert.equal(limiter.size, 1);
+});
+
+test('dashboard modules summarize guild-scoped data and exclude other guilds', () => {
+  const modules = buildDashboardModules({
+    guildId: 'g1', now: 100_000,
+    guild: { memberCount: 25, emojis: { cache: new Map([['e1', { name: 'mgl_win' }]]) }, stickers: { cache: new Map([['s1', { name: 'amk_69' }]]) } },
+    economy: {
+      'g1:u1': { guildId: 'g1', userId: 'u1', xp: 250, coins: 80 },
+      'g1:u2': { guildId: 'g1', userId: 'u2', xp: 100, coins: 200 },
+      'g2:u3': { guildId: 'g2', userId: 'u3', xp: 999, coins: 999 },
+    },
+    moderation: { g1: { u1: [{ reason: 'spam' }], _audit: [{ type: 'warn', at: new Date(90_000).toISOString() }] } },
+    gaming: {
+      lfg: { g1: [{ status: 'open' }, { status: 'closed' }] },
+      squads: { g1: [{ status: 'open' }] },
+      events: { g1: [{ eventAt: 120_000 }, { eventAt: 90_000 }] },
+      tournaments: { g1: [{ eventAt: 130_000 }] },
+      giveaways: { x: { guildId: 'g1', status: 'active' }, y: { guildId: 'g2', status: 'active' } },
+    },
+    social: { reports: { g1: [{ status: 'open' }, { status: 'resolved' }], g2: [{ status: 'open' }] } },
+    memberStats: { invites: { g1: { inviter1: 3 } } },
+    config: { autoRoleId: 'role1', verificationRoleId: null },
+    ai: { providerConfigured: true, usage: { requests: 2, succeeded: 2, failed: 0 } },
+  });
+
+  assert.equal(modules['Member Management'].members, 25);
+  assert.equal(modules['Member Management'].trackedInviteUses, 3);
+  assert.equal(modules['Member Management'].verificationRoleConfigured, false);
+  assert.equal(modules.Leveling.totalXp, 350);
+  assert.deepEqual(modules.Leveling.leaderboard.map(row => row.userId), ['u1', 'u2']);
+  assert.deepEqual(modules['Emoji Center'].emojiNames, ['mgl_win']);
+  assert.equal(modules.Moderation.warningCount, 1);
+  assert.equal(modules.Moderation.openReports, 1);
+  assert.equal(modules.Economy.circulatingCoins, 280);
+  assert.equal(modules.Events.openLfg, 1);
+  assert.equal(modules.Events.activeGiveaways, 1);
+  assert.equal(modules.Analytics.trackedAccounts, 2);
 });
 
 test('welcome and goodbye channel configuration persists by guild', () => {
