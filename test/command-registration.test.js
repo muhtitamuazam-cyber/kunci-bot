@@ -23,3 +23,15 @@ test('command registration uses global scope when no development guild is config
   assert.deepEqual(scopes, ['global']);
   assert.deepEqual(calls, [[Routes.applicationCommands('123'), { body: commands }]]);
 });
+
+test('production command registration clears the stale guild scope after updating global commands', async () => {
+  const calls = [];
+  const rest = { put: async (...args) => { calls.push(args); } };
+  const commands = [{ name: 'ask', description: 'Current command' }];
+  const scopes = await registerSlashCommands(rest, { clientId: '123', guildId: '456', commands, clearGuildCommands: true });
+  assert.deepEqual(scopes, ['global', 'guild-cleared']);
+  assert.deepEqual(calls, [
+    [Routes.applicationCommands('123'), { body: commands }],
+    [Routes.applicationGuildCommands('123', '456'), { body: [] }],
+  ]);
+});

@@ -103,7 +103,8 @@ client.once(Events.ClientReady, async readyClient => {
   if (process.env.REGISTER_COMMANDS_ON_START !== 'false') {
     const clientId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
     const guildId = process.env.DISCORD_GUILD_ID;
-    await registerSlashCommands(new REST({ version: '10' }).setToken(token), { clientId, guildId, commands })
+    const clearGuildCommands = process.env.NODE_ENV === 'production';
+    await registerSlashCommands(new REST({ version: '10' }).setToken(token), { clientId, guildId, commands, clearGuildCommands })
       .then(scopes => console.log(`Registered ${commands.length} ${scopes.join(' and ')} slash commands.`))
       .catch(error => console.error('command_register_error', error.message));
   }

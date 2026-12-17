@@ -7,10 +7,10 @@ Starter project untuk **Application KUNCI BOT existing** (`1545636382318272552`)
 1. Salin `.env.example` menjadi `.env`.
 2. Gunakan token bot existing di `DISCORD_TOKEN` dalam `.env` lokal. Jangan reset atau mengganti token existing sebagai bagian dari setup ini.
 3. Jalankan `npm install`.
-4. Isi `DISCORD_GUILD_ID` untuk testing cepat, lalu jalankan `npm run register`.
+4. Isi `DISCORD_GUILD_ID` untuk testing cepat, lalu jalankan `npm run register` di development.
 5. Jalankan `npm start`.
 
-`DISCORD_GUILD_ID` dikosongkan untuk registrasi global. Command global dapat memerlukan waktu propagasi; guild registration dipakai untuk development.
+Di production, bot mendaftarkan command global dan menghapus scope guild stale pada `DISCORD_GUILD_ID` agar member tidak melihat command duplikat. Untuk testing lokal, `npm run register` tetap dapat mendaftarkan command ke global dan guild sekaligus. Command global dapat memerlukan waktu propagasi Discord.
 
 Pengumuman ulang tahun memakai zona waktu `Asia/Jakarta` secara default; set `BOT_TIMEZONE` ke zona waktu IANA lain jika server memakai zona berbeda.
 
