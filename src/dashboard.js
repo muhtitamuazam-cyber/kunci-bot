@@ -257,7 +257,10 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
         if (!channelWritableByBot(guild, channel)) return send(res, 400, { error: 'channel_unavailable_or_not_writable' });
       }
     }
+    const previous = configuration(dashboardGuildId);
     await persistConfiguration(dashboardGuildId, body);
+    const { writeAudit } = await import('./moderation.js');
+    for (const [key, value] of Object.entries(body)) if (previous[key] !== value) writeAudit(dashboardGuildId, 'dashboard_config_updated', user.userId, null, `${key}:${value ?? 'disabled'}`);
     return send(res, 200, { ok: true, configuration: configuration(dashboardGuildId) });
   }
   if (url.pathname === '/api/me') { const user = session(req); return user ? send(res, 200, { user: { id: user.userId, username: user.username }, expiresAt: user.expiresAt }) : send(res, 401, { error: 'authentication_required' }); }

@@ -21,6 +21,7 @@ Application ID existing: `1545636382318272552`
 - Verifikasi lokal terbaru: 65/65 tes lulus; `npm audit --omit=dev` menemukan 0 kerentanan. `/help`, `/ask`, `/ping`, `/serverinfo`, `/emojilist`, `/serverstats`, `/randomsticker`, `/lfg list`, dan `/gif` diuji live. LFG create/join/leave/close tervalidasi unit, tetapi alur interaksi lengkap belum dijalankan pada server produksi. `/rolepanel` ada di registry dengan permission Manage Roles, tetapi interaksi tombol belum terverifikasi.
 - `smoke:live` mengunci Application ID existing, memeriksa bot/database siap, memastikan nama command unik, dan memverifikasi tepat satu `/ask` dengan deskripsi terkini; pemeriksaan lulus terhadap production. Portal Discord mengonfirmasi aplikasi sudah masuk Discovery, sementara kartu populer masih memakai deskripsi lama.
 - Dashboard: Welcome dan Goodbye tersimpan ke `#selamat-datang` dan tetap ada setelah reload. Setelah perbaikan pemeriksaan role staf, login akun `+KUNCI+FREEMASON` berhasil memuat overview, staff console, dan config pada deployment terkini; sesi kemudian di-logout.
+- Status live terbaru: KUNCI BOT kini memegang role `+KUNCI+ MASTER`; `/autorole set` menyimpan role `+KUNCI+ Member`. Verification role dan starboard belum dikonfigurasi. Patch audit log role/config sudah lulus 66 test lokal dan menunggu deploy.
 - HOKAS free tier perlu verifikasi berkala. Perpanjangan +24 jam terakhir diselesaikan pengguna; uptime berkelanjutan tidak terjamin.
 
 ## Batas bukti dan pekerjaan tersisa

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
 import { shop, transfer, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, useItem } from '../src/economy.js';
-import { addWarning, getWarnings } from '../src/moderation.js';
+import { addWarning, auditLog, getWarnings, writeAudit } from '../src/moderation.js';
 import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerTournament } from '../src/gaming.js';
 import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
 import { addReminder, hasReminder, pendingReminders, removeReminder } from '../src/reminders.js';
@@ -324,6 +324,17 @@ test('verification role configuration persists', () => {
   assert.equal(getVerificationRole(guild), 'role-123');
   clearVerificationRole(guild);
   assert.equal(getVerificationRole(guild), null);
+});
+
+test('audit log persists role and configuration actions by guild', () => {
+  const guild = `audit-guild-${Date.now()}`;
+  writeAudit(guild, 'autorole_assigned', 'bot-actor', 'member-subject', 'role:member-role');
+  const row = auditLog(guild).at(-1);
+  assert.equal(row.type, 'autorole_assigned');
+  assert.equal(row.actorId, 'bot-actor');
+  assert.equal(row.subjectId, 'member-subject');
+  assert.equal(row.detail, 'role:member-role');
+  assert.ok(Number.isFinite(Date.parse(row.at)));
 });
 
 test('bot role configuration rejects missing permissions and unsafe hierarchy', () => {
