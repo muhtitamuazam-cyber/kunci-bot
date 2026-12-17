@@ -52,6 +52,7 @@ export const commands = [
   new SlashCommandBuilder().setName('inventory').setDescription('Melihat inventory kamu.'),
   new SlashCommandBuilder().setName('shop').setDescription('Melihat toko KUNCI Coin.'),
   new SlashCommandBuilder().setName('buy').setDescription('Membeli item dari toko.').addStringOption(o => o.setName('item').setDescription('ID item dari /shop').setRequired(true)),
+  new SlashCommandBuilder().setName('use').setDescription('Menggunakan item dari inventory.').addStringOption(o => o.setName('item').setDescription('Item yang ingin digunakan').setRequired(true).addChoices({ name: 'XP Scroll', value: 'xp-scroll' }, { name: 'Legacy Role Color Voucher', value: 'role-color' }, { name: 'Legacy Lucky Box', value: 'lucky-box' })),
   new SlashCommandBuilder().setName('transfer').setDescription('Mengirim KUNCI Coin ke member lain.').addUserOption(o => o.setName('member').setDescription('Penerima').setRequired(true)).addIntegerOption(o => o.setName('amount').setDescription('Jumlah coin').setMinValue(1).setRequired(true)),
   new SlashCommandBuilder().setName('claim').setDescription('Klaim bonus komunitas sekali sehari.'),
   new SlashCommandBuilder().setName('emojilist').setDescription('Melihat emoji custom server berdasarkan kategori nama.').addStringOption(o => o.setName('category').setDescription('Kategori yang ditandai pada nama emoji').addChoices(...emojiCategoryChoices)),

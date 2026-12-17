@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
-import { shop, transfer, account, claim, claimMission, gainXp, leaderboard, mission } from '../src/economy.js';
+import { shop, transfer, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, useItem } from '../src/economy.js';
 import { addWarning, getWarnings } from '../src/moderation.js';
 import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from '../src/gaming.js';
 import { birthdayDateParts, createReport, hasBirthdayAnnouncement, isValidBirthday, markBirthdayAnnounced, reports, resolveReport, setBirthday } from '../src/social.js';
@@ -48,6 +48,22 @@ test('shop exposes virtual items only', () => {
   const items = shop();
   assert.ok(items.length > 0);
   assert.ok(items.every(item => item.price > 0 && typeof item.id === 'string'));
+  assert.ok(items.some(item => item.id === 'xp-scroll'));
+});
+
+test('economy items can be bought and redeemed once with persistent rewards', () => {
+  const guild = `shop-use-guild-${Date.now()}`; const user = `shop-use-user-${Date.now()}`;
+  claim(user, 'daily', 1_000, guild);
+  const purchase = buy(user, 'xp-scroll', guild);
+  assert.equal(purchase.ok, true);
+  assert.equal(inventory(user, guild).some(item => item.id === 'xp-scroll'), true);
+  const before = account(user, guild);
+  const used = useItem(user, 'xp-scroll', guild);
+  assert.equal(used.ok, true);
+  assert.equal(used.xp, 100);
+  assert.equal(account(user, guild).xp, before.xp + 100);
+  assert.equal(inventory(user, guild).some(item => item.id === 'xp-scroll'), false);
+  assert.equal(useItem(user, 'xp-scroll', guild).reason, 'not_owned');
 });
 
 test('coin transfer rejects self-transfer and insufficient balance', () => {

@@ -66,7 +66,7 @@ export function transfer(fromId, toId, amount, guildId = 'global') {
   return { ok: true, coins: data[fromKey].coins };
 }
 export function shop() {
-  return [{ id: 'role-color', name: 'Role Color Voucher', price: 500 }, { id: 'lucky-box', name: 'Lucky Box', price: 250 }];
+  return [{ id: 'xp-scroll', name: 'XP Scroll (+100 XP)', price: 250 }];
 }
 export function buy(userId, itemId, guildId = 'global') {
   const item = shop().find(entry => entry.id === itemId);
@@ -77,6 +77,26 @@ export function buy(userId, itemId, guildId = 'global') {
   save(data); return { ok: true, item, coins: data[accountKey].coins };
 }
 export function inventory(userId, guildId = 'global') { return account(userId, guildId).inventory ?? []; }
+export function useItem(userId, itemId, guildId = 'global') {
+  const redemptions = {
+    'xp-scroll': { name: 'XP Scroll', xp: 100, coins: 0 },
+    // Previously purchased items remain redeemable after the shop catalog changes.
+    'role-color': { name: 'Legacy Role Color Voucher', xp: 200, coins: 0 },
+    'lucky-box': { name: 'Legacy Lucky Box (fixed conversion)', xp: 0, coins: 250 },
+  };
+  const redemption = redemptions[itemId];
+  if (!redemption) return { ok: false, reason: 'unsupported' };
+  const data = load(); const accountKey = recordKey(guildId, userId); const user = data[accountKey];
+  const index = user?.inventory?.findIndex(item => item.id === itemId) ?? -1;
+  if (index < 0) return { ok: false, reason: 'not_owned' };
+  const [item] = user.inventory.splice(index, 1);
+  const oldLevel = user.level ?? Math.floor((user.xp ?? 0) / 100) + 1;
+  user.xp = (user.xp ?? 0) + redemption.xp;
+  user.level = Math.floor(user.xp / 100) + 1;
+  user.coins = (user.coins ?? 0) + redemption.coins;
+  save(data);
+  return { ok: true, item: redemption.name, sourceItem: item, xp: redemption.xp, coins: redemption.coins, oldLevel, level: user.level, totalXp: user.xp, balance: user.coins };
+}
 export function achievements(userId, guildId = 'global') {
   const user = account(userId, guildId); const badges = [];
   if ((user.xp ?? 0) >= 100) badges.push('first-level');

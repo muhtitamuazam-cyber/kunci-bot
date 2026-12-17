@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { Client, Events, GatewayIntentBits, REST } from 'discord.js';
 import { commands } from './commands.js';
 import { registerSlashCommands } from './command-registration.js';
-import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer } from './economy.js';
+import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
 import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { activeGiveaways, chooseGiveawayWinner, createEvent, createGiveaway, createLfg, createSquad, createTournament, finishGiveaway, joinSquad, leaveSquad, listEvents, listLfg, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, randomTeams, registerTournament } from './gaming.js';
@@ -279,7 +279,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
     if (interaction.commandName === 'help') {
-      await interaction.reply('**KUNCI BOT commands**\nAI: `/ask` `/chat` `/translate` `/summarize` `/explain` `/forgetme`\nMember & leveling: `/profile` `/memberstats` `/rank` `/achievements` `/mission` `/levelrole`\nEconomy: `/balance` `/daily` `/work` `/shop` `/buy` `/transfer` `/inventory`\nCommunity: `/poll` `/suggest` `/quote` `/birthday` `/remind` `/ticket` `/report`\nGaming: `/lfg` `/squad` `/event` `/tournament` `/randomteam` `/giveaway`\nModeration: `/warn` `/warnings` `/timeout` `/kick` `/ban` `/auditlog`\nMedia: `/emoji` `/sticker` `/emojilist` `/randomemoji` `/randomsticker` — kategori tersedia berdasarkan nama emoji/sticker.');
+      await interaction.reply('**KUNCI BOT commands**\nAI: `/ask` `/chat` `/translate` `/summarize` `/explain` `/forgetme`\nMember & leveling: `/profile` `/memberstats` `/rank` `/achievements` `/mission` `/levelrole`\nEconomy: `/balance` `/daily` `/work` `/shop` `/buy` `/use` `/transfer` `/inventory`\nCommunity: `/poll` `/suggest` `/quote` `/birthday` `/remind` `/ticket` `/report`\nGaming: `/lfg` `/squad` `/event` `/tournament` `/randomteam` `/giveaway`\nModeration: `/warn` `/warnings` `/timeout` `/kick` `/ban` `/auditlog`\nMedia: `/emoji` `/sticker` `/emojilist` `/randomemoji` `/randomsticker` — kategori tersedia berdasarkan nama emoji/sticker.');
       return;
     }
     if (interaction.commandName === 'ask') {
@@ -464,6 +464,20 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'buy') {
       const result = buy(interaction.user.id, interaction.options.getString('item', true), interaction.guildId);
       await interaction.reply({ content: result.ok ? `✅ Membeli ${result.item.name}. Saldo: ${result.coins}.` : 'Item tidak ditemukan atau saldo tidak cukup.', ephemeral: !result.ok });
+      return;
+    }
+    if (interaction.commandName === 'use') {
+      const result = useItem(interaction.user.id, interaction.options.getString('item', true), interaction.guildId);
+      if (!result.ok) {
+        const message = result.reason === 'not_owned' ? 'Item itu tidak ada di inventory kamu.' : 'Item itu tidak dapat digunakan.';
+        await interaction.reply({ content: message, ephemeral: true }); return;
+      }
+      if (result.level > result.oldLevel && interaction.guild) {
+        const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+        await syncLevelReward(member, result.level);
+      }
+      const rewards = [result.xp ? `+${result.xp} XP` : '', result.coins ? `+${result.coins} KUNCI Coin` : ''].filter(Boolean).join(' dan ');
+      await interaction.reply({ content: `✅ ${result.item} digunakan: ${rewards}. Saldo ${result.balance} Coin; level ${result.level}.`, ephemeral: true });
       return;
     }
     if (['emojilist', 'emoji'].includes(interaction.commandName)) {
