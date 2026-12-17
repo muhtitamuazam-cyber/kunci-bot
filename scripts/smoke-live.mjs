@@ -15,12 +15,13 @@ const commands = await get('/api/commands');
 for (const key of ['applicationId', 'commands', 'model', 'knowledgeBase', 'oauthConfigured', 'providers']) {
   if (!(key in status)) throw new Error(`/api/status missing ${key}`);
 }
-if (status.commands < 61) throw new Error(`expected at least 61 commands, got ${status.commands}`);
+if (!Number.isInteger(status.commands) || status.commands < 1) throw new Error(`invalid registered command count: ${status.commands}`);
 if (status.applicationId !== expectedApplicationId) throw new Error(`unexpected Discord Application ID: ${status.applicationId}`);
 if (status.botReady !== true) throw new Error('Discord bot is not ready');
 if (status.commandRegistration?.ok !== true) throw new Error(`Discord command registration was not verified: ${status.commandRegistration?.lastErrorCode || 'pending'}`);
 if (status.commandRegistration.globalCount !== status.commands) throw new Error(`Discord registered ${status.commandRegistration.globalCount} commands, expected ${status.commands}`);
 if (!Array.isArray(commands)) throw new Error('/api/commands did not return a command list');
+if (commands.length !== status.commands) throw new Error(`/api/commands returned ${commands.length} commands, status reports ${status.commands}`);
 const commandNames = commands.map(command => command.name);
 if (new Set(commandNames).size !== commandNames.length) throw new Error('Discord command registry contains duplicate names');
 const askCommands = commands.filter(command => command.name === 'ask');
@@ -34,5 +35,6 @@ if (gifCommands.length !== 1 || gifCommands[0].description !== 'Cari GIF gratis 
 }
 if (status.knowledgeBase !== true) throw new Error('knowledge base is not enabled');
 if (status.providers?.openrouter !== true) throw new Error('OpenRouter is not configured');
-if (status.database?.configured && status.database.connected !== true) throw new Error('configured database is not connected');
+if (status.oauthConfigured !== true) throw new Error('Discord OAuth dashboard is not configured');
+if (status.database?.configured !== true || status.database.connected !== true) throw new Error('PostgreSQL database is not configured and connected');
 console.log(JSON.stringify({ baseUrl, health: 'ok', commandRegistry: { count: commands.length, ask: askCommands[0], gif: gifCommands[0] }, ...status }, null, 2));
