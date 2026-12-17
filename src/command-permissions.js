@@ -29,9 +29,13 @@ export function requiredCommandPermission(commandName, subcommand = null) {
   return commandPermissions[commandName] ?? null;
 }
 
-export function hasCommandPermission(interaction, commandName) {
+export function requiredInteractionPermission(interaction, commandName = interaction?.commandName) {
   const subcommand = interaction?.options?.getSubcommand?.(false) ?? null;
-  const permission = requiredCommandPermission(commandName, subcommand);
+  return requiredCommandPermission(commandName, subcommand);
+}
+
+export function hasCommandPermission(interaction, commandName) {
+  const permission = requiredInteractionPermission(interaction, commandName);
   if (!permission) return true;
   if (interaction?.user?.id && interaction.user.id === interaction.guild?.ownerId) return true;
   const memberPermissions = interaction?.memberPermissions;

@@ -4,7 +4,7 @@ import { Routes } from 'discord.js';
 import { registerSlashCommands, shouldClearGuildCommands } from '../src/command-registration.js';
 import { getCommandRegistrationState, setCommandRegistrationState } from '../src/command-registration-state.js';
 import { commands } from '../src/commands.js';
-import { hasCommandPermission, requiredCommandPermission } from '../src/command-permissions.js';
+import { hasCommandPermission, requiredCommandPermission, requiredInteractionPermission } from '../src/command-permissions.js';
 
 test('all registered slash command schemas fit Discord name, description, option and choice limits', () => {
   const names = new Set();
@@ -64,6 +64,9 @@ test('event, tournament, and scrim creation require Manage Events while public r
   }
   assert.equal(hasCommandPermission({ options: { getSubcommand: () => 'register' }, memberPermissions: { has: () => false } }, 'tournament'), true);
   assert.equal(hasCommandPermission({ options: { getSubcommand: () => 'register' }, memberPermissions: { has: () => false } }, 'scrim'), true);
+  for (const command of ['event', 'tournament', 'scrim']) {
+    assert.equal(requiredInteractionPermission({ commandName: command, options: { getSubcommand: () => 'create' } }), 'ManageEvents', `${command} denial must report the create permission`);
+  }
 });
 
 test('hosted/default runtimes clear guild commands; explicitly marked development keeps them', () => {
