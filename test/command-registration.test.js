@@ -55,6 +55,16 @@ test('sensitive slash commands enforce their Discord permissions again in the ru
   assert.equal(hasCommandPermission({ memberPermissions: { has: () => false } }, 'help'), true);
 });
 
+test('event and tournament creation require Manage Events while public read and registration remain open', () => {
+  for (const command of ['event', 'tournament']) {
+    assert.equal(requiredCommandPermission(command, 'create'), 'ManageEvents');
+    assert.equal(hasCommandPermission({ options: { getSubcommand: () => 'create' }, memberPermissions: { has: value => value === 'ManageEvents' } }, command), true);
+    assert.equal(hasCommandPermission({ options: { getSubcommand: () => 'create' }, memberPermissions: { has: () => false } }, command), false);
+    assert.equal(hasCommandPermission({ options: { getSubcommand: () => 'list' }, memberPermissions: { has: () => false } }, command), true);
+  }
+  assert.equal(hasCommandPermission({ options: { getSubcommand: () => 'register' }, memberPermissions: { has: () => false } }, 'tournament'), true);
+});
+
 test('hosted/default runtimes clear guild commands; explicitly marked development keeps them', () => {
   assert.equal(shouldClearGuildCommands(undefined), true);
   assert.equal(shouldClearGuildCommands('production'), true);
