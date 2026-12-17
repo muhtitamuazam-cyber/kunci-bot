@@ -14,6 +14,7 @@ import { askOpenRouter, forgetMemoryForUser, retrieveKnowledge } from '../src/ai
 import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif, findGifSnapGif } from '../src/media.js';
 import { createStarboardReactionHandler } from '../src/starboard.js';
+import { createSlidingWindowRateLimiter } from '../src/rate-limiter.js';
 import { findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
 import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
@@ -443,6 +444,20 @@ test('starboard handler suppresses concurrent duplicate deliveries and retries f
   const retryReaction = { ...reaction, message: { ...reaction.message, id: 'm3' } };
   assert.equal(await handle(retryReaction), false);
   assert.equal(posted.has('m3'), false);
+});
+
+test('AI sliding-window rate limiter caps each user and prunes stale buckets at capacity', () => {
+  let now = 1_000;
+  const limiter = createSlidingWindowRateLimiter({ limit: 2, windowMs: 60_000, maxKeys: 2, now: () => now });
+  assert.equal(limiter.consume('guild:user-a'), 1);
+  assert.equal(limiter.consume('guild:user-a'), 2);
+  assert.throws(() => limiter.consume('guild:user-a'), /AI rate limit/);
+  limiter.consume('guild:user-b');
+  assert.equal(limiter.size, 2);
+  assert.throws(() => limiter.consume('guild:user-c'), /AI rate limit/);
+  now += 60_000;
+  assert.equal(limiter.consume('guild:user-c'), 1);
+  assert.equal(limiter.size, 1);
 });
 
 test('welcome and goodbye channel configuration persists by guild', () => {
