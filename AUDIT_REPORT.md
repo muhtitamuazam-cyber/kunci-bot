@@ -14,7 +14,7 @@ Audit diperbarui: 17 Desember 2026
 `npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026, setelah satu pemeriksaan sementara sempat menerima 502:
 
 - `/healthz`: sehat; `/api/status`: HTTP berhasil.
-- Build live `8271b15` siap, satu guild, 65 slash commands. `/healthz`, `/api/status`, dan `/api/commands` kembali HTTP 200 setelah 502 singkat saat deploy. Runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error.
+- Build live `4945b31` siap, satu guild, 65 slash commands. `/healthz`, `/api/status`, dan `/api/commands` kembali HTTP 200 setelah 502 singkat saat deploy. Runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error.
 - Application ID sesuai aplikasi existing; model `openrouter/free`; knowledge base tersedia; OpenRouter dan OAuth terkonfigurasi.
 - PostgreSQL tersambung dengan 4 snapshot. Counter restore/upload/backup adalah metrik sinkronisasi setiap restart; jumlahnya dapat berubah mengikuti perbandingan timestamp lokal dengan DB. Isi payload belum diverifikasi.
 - Tenor key tidak dikonfigurasi. `/gif` mencari melalui endpoint GifSnap tanpa key, memvalidasi URL HTTPS/domain media, menampilkan sumber, lalu mencoba Wikimedia Commons sebagai fallback. Build `8271b15` diuji di Discord: `/gif query:cute cat` mengirim GIF, sumber, dan preview. GifSnap best effort tanpa SLA dan tidak memberikan lisensi tiap media.
@@ -32,7 +32,7 @@ Portal Discord mengonfirmasi aplikasi sudah masuk Discovery. Smoke live kini men
 ## Repository dan pemeriksaan
 
 - Fitur LFG mendukung create/list/join/leave/close, close hanya oleh pemilik, dan balasan tanpa mention otomatis. `/lfg list` berhasil live di `#mod-log`; mutasi lifecycle diuji unit, belum live. `npm test`: 64 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; squad/random teams teruji unit dan terdeploy pada `6c62085`; dashboard revalidation izin staf teruji unit dan live pada `7f5df0f`.
-- `npm test`: 66/66 lulus. `npm audit --omit=dev`: 0 kerentanan. Perubahan audit logging untuk role/configuration actions sudah diuji lokal dan menunggu deployment berikutnya.
+- `npm test`: 66/66 lulus. `npm audit --omit=dev`: 0 kerentanan. Audit logging untuk role/configuration actions live pada build `4945b31`.
 - Tes persistence mensimulasikan restore PostgreSQL, unggah lokal, backup lokal sebelum restore, penulisan, dan restart. Ini bukti simulasi, bukan pembuktian kesamaan setiap payload produksi.
 - Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan dua snapshot, mengunggah satu snapshot lokal, dan membuat dua backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.
 - Sebagian data JSON workspace lokal jauh lebih besar daripada file HOKAS. Data lokal tidak disalin ke produksi karena berpotensi berisi state/member yang berbeda.
