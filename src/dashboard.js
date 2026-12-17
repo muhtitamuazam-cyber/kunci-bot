@@ -20,6 +20,13 @@ function currentBuildSha() {
 }
 const oauth = { clientId: process.env.DISCORD_OAUTH_CLIENT_ID || '', clientSecret: process.env.DISCORD_OAUTH_CLIENT_SECRET || '', redirectUri: process.env.DISCORD_OAUTH_REDIRECT_URI || `http://${host}:${port}/auth/discord/callback`, stateSecret: process.env.DASHBOARD_SESSION_SECRET || '' };
 const dashboardGuildId = process.env.DASHBOARD_GUILD_ID || '';
+function expectedRequestOrigin(req) {
+  const configured = process.env.DISCORD_OAUTH_REDIRECT_URI;
+  if (configured) return new URL(configured).origin;
+  const forwardedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http')).split(',')[0].trim();
+  return `${forwardedProto}://${forwardedHost}`;
+}
 const oauthConfigured = Boolean(oauth.clientId && oauth.clientSecret && oauth.stateSecret && dashboardGuildId && oauth.redirectUri.startsWith('https://'));
 const sessions = new Map();
 let discordClient = null;
@@ -161,7 +168,7 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (url.pathname === '/api/staff/reports/resolve' && req.method === 'POST') {
     const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
     if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' });
-    const origin = req.headers.origin; const expectedOrigin = `https://${req.headers.host}`;
+    const origin = req.headers.origin; const expectedOrigin = expectedRequestOrigin(req);
     if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
     const body = await readJson(req); const reportId = typeof body.reportId === 'string' ? body.reportId : '';
     if (!/^\d{1,20}$/.test(reportId) || typeof body.resolution !== 'string' || body.resolution.length > 500 || Object.keys(body).some(key => !['reportId', 'resolution'].includes(key))) return send(res, 400, { error: 'invalid_report_resolution' });
@@ -176,7 +183,7 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (url.pathname === '/api/config' && req.method === 'POST') {
     const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
     if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' });
-    const origin = req.headers.origin; const expectedOrigin = `https://${req.headers.host}`;
+    const origin = req.headers.origin; const expectedOrigin = expectedRequestOrigin(req);
     if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
     if (!discordClient?.isReady()) return send(res, 503, { error: 'bot_not_ready' });
     const body = await readJson(req); const keys = Object.keys(body); const allowed = ['autoRoleId', 'verificationRoleId', 'starboardChannelId'];

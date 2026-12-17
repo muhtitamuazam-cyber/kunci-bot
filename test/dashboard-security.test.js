@@ -16,7 +16,7 @@ test('dashboard analytics endpoints remain private when OAuth is unconfigured', 
     DASHBOARD_PORT: '0',
     DISCORD_OAUTH_CLIENT_ID: '',
     DISCORD_OAUTH_CLIENT_SECRET: '',
-    DISCORD_OAUTH_REDIRECT_URI: '',
+    DISCORD_OAUTH_REDIRECT_URI: 'https://dashboard.example.test/auth/discord/callback',
     DASHBOARD_SESSION_SECRET: '',
     DASHBOARD_GUILD_ID: '',
   };
@@ -44,6 +44,9 @@ test('dashboard analytics endpoints remain private when OAuth is unconfigured', 
     const configMutation = await fetch(`http://127.0.0.1:${port}/api/config`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ autoRoleId: '12345678901234567' }) });
     assert.equal(configMutation.status, 401, 'configuration writes must require authentication');
     assert.deepEqual(await configMutation.json(), { error: 'authentication_required' });
+    const proxyOriginMutation = await fetch(`http://127.0.0.1:${port}/api/config`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://dashboard.example.test' }, body: JSON.stringify({ autoRoleId: '12345678901234567' }) });
+    assert.equal(proxyOriginMutation.status, 401, 'trusted public origin behind TLS proxy should pass origin validation and still require authentication');
+    assert.deepEqual(await proxyOriginMutation.json(), { error: 'authentication_required' });
     const reportMutation = await fetch(`http://127.0.0.1:${port}/api/staff/reports/resolve`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ reportId: '123', resolution: 'reviewed' }) });
     assert.equal(reportMutation.status, 401, 'report resolution must require an authenticated staff session');
     assert.deepEqual(await reportMutation.json(), { error: 'authentication_required' });
