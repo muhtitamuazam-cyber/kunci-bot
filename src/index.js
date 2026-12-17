@@ -589,7 +589,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'role') {
       const target = interaction.options.getMember('member', true); const role = interaction.options.getRole('role', true); const action = interaction.options.getSubcommand();
-      if (!canActOnMember(interaction, target) || !canManageRole(interaction, role)) { await interaction.reply({ content: 'Hierarki role Discord tidak mengizinkan tindakan ini.', ephemeral: true }); return; }
+      if (!roleAssignableByBot(interaction.guild, role) || !canActOnMember(interaction, target) || !canManageRole(interaction, role)) { await interaction.reply({ content: 'Izin atau hierarki role Discord tidak mengizinkan tindakan ini.', ephemeral: true }); return; }
       if (action === 'add') await target.roles.add(role, `Requested by ${interaction.user.tag}`); else await target.roles.remove(role, `Requested by ${interaction.user.tag}`);
       const audited = writeAuditSafely(interaction.guildId, `role_${action}`, interaction.user.id, target.id, role.name);
       await interaction.reply(`✅ Role **${role.name}** berhasil ${action === 'add' ? 'ditambahkan ke' : 'dihapus dari'} ${target}.${auditNotice(audited)}`);
@@ -598,7 +598,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'selfrole') {
       const role = interaction.options.getRole('role', true); const member = interaction.member;
       if (!isSelfRole(role)) { await interaction.reply({ content: 'Role self-service harus diberi nama dengan awalan `self-` atau `self:`.', ephemeral: true }); return; }
-      if (!canManageRole(interaction, role)) { await interaction.reply({ content: 'Role tidak bisa dikelola berdasarkan hierarki Discord.', ephemeral: true }); return; }
+      if (!roleAssignableByBot(interaction.guild, role) || !canManageRole(interaction, role)) { await interaction.reply({ content: 'Role tidak bisa dikelola berdasarkan izin atau hierarki Discord.', ephemeral: true }); return; }
       const removing = member.roles.cache.has(role.id);
       if (removing) await member.roles.remove(role, 'Self-role removal');
       else await member.roles.add(role, 'Self-role assignment');
