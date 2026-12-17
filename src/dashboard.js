@@ -55,17 +55,45 @@ function metrics() { const economy = jsonSize('economy.json'); const moderation 
 function page(req) {
   const user = session(req);
   const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join('');
-  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, dan turnamen guild.</p><pre id="staff-status">Memuat ringkasan...</pre></section><section><h2>Konfigurasi server</h2><p>Masukkan ID role atau kanal Discord. ID kosong tidak mengubah nilai tersimpan.</p><form id="server-config"><label for="autoRoleId">Auto-role ID</label><input id="autoRoleId" name="autoRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="verificationRoleId">Verification role ID</label><input id="verificationRoleId" name="verificationRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="starboardChannelId">Starboard channel ID</label><input id="starboardChannelId" name="starboardChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
+  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, dan turnamen guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div></section><section><h2>Konfigurasi server</h2><p>Masukkan ID role atau kanal Discord. ID kosong tidak mengubah nilai tersimpan.</p><form id="server-config"><label for="autoRoleId">Auto-role ID</label><input id="autoRoleId" name="autoRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="verificationRoleId">Verification role ID</label><input id="verificationRoleId" name="verificationRoleId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><label for="starboardChannelId">Starboard channel ID</label><input id="starboardChannelId" name="starboardChannelId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20"><button type="submit">Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
   const dashboardScript = user ? `<script>
     const statusBox=document.getElementById('runtime-status');
     const staffBox=document.getElementById('staff-status');
     const form=document.getElementById('server-config');
     const resultBox=document.getElementById('config-result');
+    const reportList=document.getElementById('report-list');
     async function loadDashboard(){
       const [dashboard,config,staff]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config'),fetch('/api/staff')]);
       if(!dashboard.ok||!config.ok||!staff.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
       statusBox.textContent=JSON.stringify(await dashboard.json(),null,2);
-      staffBox.textContent=JSON.stringify(await staff.json(),null,2);
+      const staffData=await staff.json();
+      staffBox.textContent=JSON.stringify(staffData,null,2);
+      reportList.replaceChildren();
+      if(!staffData.reports.recent.length){reportList.textContent='Belum ada laporan.';}
+      for(const report of staffData.reports.recent){
+        const card=document.createElement('article');
+        const summary=document.createElement('p');
+        summary.textContent='#'+report.id+' · '+report.status+' · pelapor '+report.reporterId+' · target '+report.subjectId+' · '+report.reason;
+        card.append(summary);
+        if(report.status==='open'){
+          const form=document.createElement('form');
+          const label=document.createElement('label');label.textContent='Catatan penyelesaian';
+          const input=document.createElement('input');input.maxLength=500;input.name='resolution';input.setAttribute('aria-label','Catatan penyelesaian laporan '+report.id);
+          const button=document.createElement('button');button.type='submit';button.textContent='Tandai selesai';
+          const output=document.createElement('output');output.setAttribute('aria-live','polite');
+          form.append(label,input,button,output);
+          form.addEventListener('submit',async event=>{
+            event.preventDefault();button.disabled=true;output.textContent='Menyimpan...';
+            try{
+              const response=await fetch('/api/staff/reports/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reportId:report.id,resolution:input.value.trim()})});
+              const body=await response.json();if(!response.ok)throw new Error(body.error||'Gagal memperbarui laporan.');
+              output.textContent='Laporan selesai.';await loadDashboard();
+            }catch(error){output.textContent=error.message;button.disabled=false;}
+          });
+          card.append(form);
+        }
+        reportList.append(card);
+      }
       const values=await config.json();
       for(const key of ['autoRoleId','verificationRoleId','starboardChannelId'])form.elements[key].value=values[key]||'';
     }
@@ -95,7 +123,7 @@ function staffData(guildId) {
   const giveaways = Object.values(gaming.giveaways ?? {}).filter(row => row.guildId === guildId && row.status === 'active');
   return {
     generatedAt: new Date().toISOString(),
-    reports: { open: guildReports.filter(row => row.status === 'open').length, recent: guildReports.slice(-20).reverse().map(({ id, reporterId, subjectId, reason, status, at }) => ({ id, reporterId, subjectId, reason, status, at })) },
+    reports: { open: guildReports.filter(row => row.status === 'open').length, recent: guildReports.slice(-20).reverse().map(({ id, reporterId, subjectId, reason, status, at, resolution, resolvedBy, resolvedAt }) => ({ id, reporterId, subjectId, reason, status, at, resolution, resolvedBy, resolvedAt })) },
     moderation: { recent: guildAudit.slice(-25).reverse() },
     events: events.filter(row => row.eventAt > Date.now()).sort((a, b) => a.eventAt - b.eventAt).slice(0, 20).map(({ id, name, at, userId, channelId }) => ({ id, name, at, createdBy: userId, channelId })),
     squads: { open: squads.filter(row => row.status === 'open').length, recent: squads.slice(-20).reverse().map(({ id, name, game, ownerId, members, capacity, status, createdAt }) => ({ id, name, game, ownerId, memberCount: members.length, capacity, status, createdAt })) },
@@ -130,6 +158,20 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (url.pathname === '/api/metrics') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, metrics()); }
   if (url.pathname === '/api/dashboard') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, dashboardData(req)); }
   if (url.pathname === '/api/staff') { const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' }); if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' }); return send(res, 200, staffData(dashboardGuildId)); }
+  if (url.pathname === '/api/staff/reports/resolve' && req.method === 'POST') {
+    const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
+    if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' });
+    const origin = req.headers.origin; const expectedOrigin = `https://${req.headers.host}`;
+    if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
+    const body = await readJson(req); const reportId = typeof body.reportId === 'string' ? body.reportId : '';
+    if (!/^\d{1,20}$/.test(reportId) || typeof body.resolution !== 'string' || body.resolution.length > 500 || Object.keys(body).some(key => !['reportId', 'resolution'].includes(key))) return send(res, 400, { error: 'invalid_report_resolution' });
+    const { resolveReport } = await import('./social.js');
+    const result = resolveReport(dashboardGuildId, reportId, user.userId, body.resolution.trim());
+    if (!result.ok) return send(res, result.reason === 'not_found' ? 404 : 409, { error: result.reason });
+    const { writeAudit } = await import('./moderation.js');
+    writeAudit(dashboardGuildId, 'report_resolved', user.userId, result.row.subjectId, `report:${reportId}`);
+    return send(res, 200, { ok: true, report: result.row });
+  }
   if (url.pathname === '/api/config' && req.method === 'GET') { const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' }); if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' }); return send(res, 200, configuration(dashboardGuildId)); }
   if (url.pathname === '/api/config' && req.method === 'POST') {
     const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
