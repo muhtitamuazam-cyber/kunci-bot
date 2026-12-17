@@ -13,14 +13,14 @@ Application ID existing: `1545636382318272552`
 
 ## Bukti status terkini
 
-- Smoke live read-only terbaru lulus pada build `7f5df0f`, bot ready, satu guild, 65 commands. Discord REST sync status confirms `ok: true`, 65 global commands, 0 guild commands, and no registration error. Knowledge base, OpenRouter, OAuth, and PostgreSQL are available.
-- Sinkronisasi PostgreSQL sesudah deploy terakhir melaporkan 4 snapshot tersambung, 0 restore, 4 upload, 0 backup lokal, 0 row tidak dikenal. Isi payload tidak diperiksa.
+- Smoke live read-only terbaru lulus: bot ready, satu guild, 65 commands. Discord REST sync status confirms `ok: true`, 65 global commands, 0 guild commands, and no registration error. Knowledge base, OpenRouter, OAuth, and PostgreSQL are available.
+- PostgreSQL connected dengan 4 snapshot. Counter restore/upload/backup mengukur sinkronisasi setiap restart dan dapat berubah mengikuti usia file lokal dibanding timestamp DB; payload privat tidak diperiksa.
 - Provider terkonfigurasi saat ini: OpenRouter, Discord OAuth, dan PostgreSQL. Tenor key tidak tersedia, tetapi command `/gif` memiliki fallback Wikimedia Commons tanpa key.
 - Discord desktop command picker menampilkan satu `/ask` dengan deskripsi baru. Halaman publik Discovery dan exact-name search terbuka; sesudah hard reload ada satu kartu `/ask`, tetapi deskripsinya masih lama (“AI belum dikonfigurasi”).
 - `/ask` diuji live untuk jawaban aturan komunitas dan pengetahuan umum; build `d09c3b2` menjawab pertanyaan RAM dengan benar. `/api/status` mencatat 1 request OpenRouter sukses, 0 gagal. `/forgetme` mengonfirmasi penghapusan memory uji.
 - Verifikasi lokal terbaru: 62/62 tes lulus; `npm audit --omit=dev` menemukan 0 kerentanan. `/help`, `/ask`, `/ping`, `/serverinfo`, `/emojilist`, `/serverstats`, dan `/randomsticker` diuji live. `/rolepanel` ada di registry dengan permission Manage Roles, tetapi interaksi tombol belum terverifikasi.
 - `smoke:live` mengunci Application ID existing, memeriksa bot/database siap, memastikan nama command unik, dan memverifikasi tepat satu `/ask` dengan deskripsi terkini; pemeriksaan lulus terhadap production. Portal Discord mengonfirmasi aplikasi sudah masuk Discovery, sementara kartu populer masih memakai deskripsi lama.
-- Dashboard: Welcome dan Goodbye tersimpan ke `#selamat-datang` dan tetap ada setelah reload. Setelah perbaikan pemeriksaan role staf, login akun `+KUNCI+FREEMASON` berhasil memuat overview, staff console, dan config pada build `7f5df0f`; sesi kemudian di-logout.
+- Dashboard: Welcome dan Goodbye tersimpan ke `#selamat-datang` dan tetap ada setelah reload. Setelah perbaikan pemeriksaan role staf, login akun `+KUNCI+FREEMASON` berhasil memuat overview, staff console, dan config pada deployment terkini; sesi kemudian di-logout.
 - HOKAS free tier perlu verifikasi berkala. Perpanjangan +24 jam terakhir diselesaikan pengguna; uptime berkelanjutan tidak terjamin.
 
 ## Batas bukti dan pekerjaan tersisa
