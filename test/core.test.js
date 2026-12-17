@@ -15,6 +15,7 @@ import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif } from '../src/media.js';
 import { ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
+import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
 import fs from 'node:fs';
 
 test('all slash command names are unique and valid', () => {
@@ -245,6 +246,26 @@ test('verification role configuration persists', () => {
   assert.equal(getVerificationRole(guild), 'role-123');
   clearVerificationRole(guild);
   assert.equal(getVerificationRole(guild), null);
+});
+
+test('bot role configuration rejects missing permissions and unsafe hierarchy', () => {
+  const guild = { id: 'guild', members: { me: { permissions: { has: permission => permission === 'ManageRoles' }, roles: { highest: { position: 10 } } } } };
+  assert.equal(roleAssignableByBot(guild, { id: 'role-low', position: 9, managed: false }), true);
+  assert.equal(roleAssignableByBot(guild, { id: 'role-high', position: 10, managed: false }), false);
+  assert.equal(roleAssignableByBot(guild, { id: 'role-managed', position: 2, managed: true }), false);
+  assert.equal(roleAssignableByBot(guild, { id: guild.id, position: 0, managed: false }), false);
+  const noPermissionGuild = { ...guild, members: { me: { ...guild.members.me, permissions: { has: () => false } } } };
+  assert.equal(roleAssignableByBot(noPermissionGuild, { id: 'role-low', position: 1, managed: false }), false);
+});
+
+test('starboard channel configuration requires bot read and send access', () => {
+  const bot = {};
+  const guild = { id: 'guild', members: { me: bot } };
+  const channel = { id: 'channel', guildId: 'guild', isTextBased: () => true, permissionsFor: member => member === bot ? { has: permissions => permissions.join(',') === 'ViewChannel,SendMessages' } : null };
+  assert.equal(channelWritableByBot(guild, channel), true);
+  assert.equal(channelWritableByBot(guild, { ...channel, guildId: 'other' }), false);
+  assert.equal(channelWritableByBot(guild, { ...channel, permissionsFor: () => ({ has: () => false }) }), false);
+  assert.equal(channelWritableByBot(guild, { ...channel, isTextBased: () => false }), false);
 });
 
 test('command set includes verification and tournament workflows', () => {

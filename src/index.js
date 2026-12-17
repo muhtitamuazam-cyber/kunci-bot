@@ -18,6 +18,7 @@ import { closeJsonPersistence, flushJsonPersistence, initJsonPersistence, initPo
 import { setDashboardClient } from './dashboard.js';
 import { ticketPermissionOverwrites } from './tickets.js';
 import { filterEmojiCategory } from './emoji-center.js';
+import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -302,14 +303,14 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'forgetme') { forgetMemory(`${interaction.guildId ?? 'dm'}:${interaction.user.id}`); await interaction.reply({ content: '✅ Memory AI kamu sudah dihapus.', ephemeral: true }); return; }
     if (interaction.commandName === 'verification') {
       const sub = interaction.options.getSubcommand();
-      if (sub === 'set') { setVerificationRole(interaction.guildId, interaction.options.getRole('role', true).id); await interaction.reply('✅ Role verifikasi disimpan. Member dapat memakai `/verify`.'); }
+      if (sub === 'set') { const role = interaction.options.getRole('role', true); if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot perlu Manage Roles dan role verifikasi harus berada di bawah role tertinggi bot.', ephemeral: true }); return; } setVerificationRole(interaction.guildId, role.id); await interaction.reply('✅ Role verifikasi disimpan. Member dapat memakai `/verify`.'); }
       else if (sub === 'disable') { clearVerificationRole(interaction.guildId); await interaction.reply('✅ Sistem verifikasi dimatikan.'); }
       else { const roleId = getVerificationRole(interaction.guildId); await interaction.reply(roleId ? `Role verifikasi: <@&${roleId}>` : 'Role verifikasi belum diatur.'); }
       return;
     }
     if (interaction.commandName === 'starboard') {
       const sub = interaction.options.getSubcommand();
-      if (sub === 'set') { setStarboardChannel(interaction.guildId, interaction.options.getChannel('channel', true).id); await interaction.reply('✅ Starboard disimpan. Pesan dengan 5 ⭐ akan diposting di kanal tersebut.'); }
+      if (sub === 'set') { const channel = interaction.options.getChannel('channel', true); if (!channelWritableByBot(interaction.guild, channel)) { await interaction.reply({ content: 'Bot perlu akses View Channel dan Send Messages pada kanal starboard.', ephemeral: true }); return; } setStarboardChannel(interaction.guildId, channel.id); await interaction.reply('✅ Starboard disimpan. Pesan dengan 5 ⭐ akan diposting di kanal tersebut.'); }
       else if (sub === 'disable') { clearStarboardChannel(interaction.guildId); await interaction.reply('✅ Starboard dimatikan.'); }
       else { const channelId = getStarboardChannel(interaction.guildId); await interaction.reply(channelId ? `Kanal starboard: <#${channelId}>` : 'Starboard belum diatur.'); }
       return;
@@ -498,7 +499,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const sub = interaction.options.getSubcommand();
       if (sub === 'disable') { clearAutoRole(interaction.guildId); await interaction.reply({ content: '✅ Auto-role dimatikan.', ephemeral: true }); return; }
       if (sub === 'status') { const id = getAutoRole(interaction.guildId); await interaction.reply({ content: id ? `Auto-role aktif: <@&${id}>` : 'Auto-role belum diatur.', ephemeral: true }); return; }
-      const role = interaction.options.getRole('role', true); if (role.managed || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Role tidak bisa dikelola bot.', ephemeral: true }); return; }
+      const role = interaction.options.getRole('role', true); if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot perlu Manage Roles dan role auto-role harus berada di bawah role tertinggi bot.', ephemeral: true }); return; }
       setAutoRole(interaction.guildId, role.id); writeAudit(interaction.guildId, 'autorole_set', interaction.user.id, role.id, role.name); await interaction.reply({ content: `✅ Auto-role diatur ke **${role.name}**.`, ephemeral: true }); return;
     }
     if (interaction.commandName === 'levelrole') {
@@ -516,7 +517,7 @@ client.on(Events.InteractionCreate, async interaction => {
         return;
       }
       const role = interaction.options.getRole('role', true);
-      if (role.id === interaction.guild.id || role.managed || !canManageRole(interaction, role) || !interaction.guild.members.me.permissions.has('ManageRoles')) {
+      if (!roleAssignableByBot(interaction.guild, role) || !canManageRole(interaction, role)) {
         await interaction.reply({ content: 'Role tidak bisa dikelola berdasarkan permission atau hierarki Discord.', ephemeral: true });
         return;
       }

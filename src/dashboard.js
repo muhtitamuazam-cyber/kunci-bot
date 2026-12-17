@@ -8,6 +8,7 @@ import { commands } from './commands.js';
 import { getAiUsageMetrics } from './ai-usage.js';
 import { getDatabaseStatus } from './database.js';
 import { getJsonPersistenceStatus } from './json-persistence.js';
+import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 // HOKAS exposes the web service publicly on its configured web port.  Keep
 // PORT/DASHBOARD_PORT overridable for other providers, but make the default
 // safe for a hosted deployment instead of binding only to loopback.
@@ -192,11 +193,11 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     for (const [key, value] of Object.entries(body)) {
       if (value === null) continue;
       if (key !== 'starboardChannelId') {
-        const role = await guild.roles.fetch(value).catch(() => null); const me = guild.members.me;
-        if (!role || role.managed || !me?.permissions.has('ManageRoles') || role.position >= me.roles.highest.position) return send(res, 400, { error: 'role_unavailable_or_not_manageable' });
+        const role = await guild.roles.fetch(value).catch(() => null);
+        if (!roleAssignableByBot(guild, role)) return send(res, 400, { error: 'role_unavailable_or_not_manageable' });
       } else {
-        const channel = await guild.channels.fetch(value).catch(() => null); const me = guild.members.me;
-        if (!channel?.isTextBased() || channel.guildId !== dashboardGuildId || !me || !channel.permissionsFor(me)?.has(['ViewChannel', 'SendMessages'])) return send(res, 400, { error: 'channel_unavailable_or_not_writable' });
+        const channel = await guild.channels.fetch(value).catch(() => null);
+        if (!channelWritableByBot(guild, channel)) return send(res, 400, { error: 'channel_unavailable_or_not_writable' });
       }
     }
     await persistConfiguration(dashboardGuildId, body);
