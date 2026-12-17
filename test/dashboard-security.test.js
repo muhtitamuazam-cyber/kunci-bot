@@ -4,6 +4,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { fetchCurrentDashboardStaffMember, isDashboardStaffMember } from '../src/dashboard-auth.js';
+
+test('dashboard staff access is refreshed from Discord and honors current permissions', async () => {
+  const guild = { ownerId: 'owner' };
+  let forceFetch;
+  guild.members = { fetch: async options => {
+    forceFetch = options.force;
+    return { id: options.user, permissions: { has: permission => permission === 'ManageGuild' } };
+  } };
+  const staff = await fetchCurrentDashboardStaffMember(guild, 'staff');
+  assert.equal(forceFetch, true, 'the helper must not trust a stale cached Discord member');
+  assert.equal(staff.id, 'staff');
+  assert.equal(isDashboardStaffMember({ id: 'former-staff', permissions: { has: () => false } }, guild), false);
+  assert.equal(isDashboardStaffMember({ id: 'owner', permissions: { has: () => false } }, guild), true);
+
+  guild.members.fetch = async () => ({ id: 'former-staff', permissions: { has: () => false } });
+  assert.equal(await fetchCurrentDashboardStaffMember(guild, 'former-staff'), null, 'revoked staff permissions must end dashboard access');
+  guild.members.fetch = async () => { throw new Error('Discord unavailable'); };
+  assert.equal(await fetchCurrentDashboardStaffMember(guild, 'staff'), null, 'permission checks must fail closed if Discord cannot be queried');
+});
 
 test('dashboard analytics endpoints remain private when OAuth is unconfigured', async () => {
   const env = {

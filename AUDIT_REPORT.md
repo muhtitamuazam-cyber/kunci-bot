@@ -22,6 +22,7 @@ Audit diperbarui: 17 Desember 2026
 - Acceptance tambahan di kanal staf: `/emojilist` dan `/serverstats` berhasil merespons; hasil server stats ialah 1.175 member, 20 role, 17 channel, 0 emoji custom, 5 sticker. `/randomsticker` berhasil mengirim pratinjau aset sticker. Kategori emoji belum dapat digunakan karena memang tidak ada emoji custom pada server; kategori sticker selain default belum dipastikan cocok dengan nama aset.
 - HOKAS gratis memerlukan verifikasi pengguna berkala; perpanjangan +24 jam terakhir dilakukan pengguna. Jangan anggap uptime jangka panjang terjamin.
 - Dashboard HTTPS live menampilkan login Discord. OAuth login dengan scope `identify guilds` berhasil pada guild existing; overview, ringkasan staf, audit summary, dan GET konfigurasi termuat. GET `/api/staff` tanpa sesi memberi 401. Welcome dan Goodbye disetel ke kanal `#selamat-datang` (ID `1507017918846730361`) dan tetap tersimpan setelah reload. Sesi OAuth sudah di-logout; halaman kembali menampilkan Login dengan Discord.
+- Review security menemukan sebagian endpoint dashboard hanya mengandalkan sesi OAuth hingga 8 jam. Perbaikan kini mem-fetch ulang member Discord untuk endpoint analytics, staff, config, report resolution, dan moderation; akses ditolak bila Manage Guild/Admin sudah dicabut atau verifikasi Discord gagal. Penyelesaian report juga memerlukan Moderate Members. Unit test menutup izin dicabut dan fail-closed saat Discord tidak tersedia; live deployment perbaikan ini menunggu.
 
 Discord desktop command picker menampilkan satu `/ask` dengan deskripsi saat ini; perbaikan registrasi membersihkan command guild stale pada runtime hosted/default. API live berisi 65 command, termasuk `/rolepanel` dengan permission Manage Roles, tetapi command itu belum tampak pada picker akun uji. Halaman produk Discord App Directory dan hasil exact-name search dapat dibuka; satu kartu `/ask` masih memakai deskripsi lama (“AI belum dikonfigurasi”).
 
@@ -29,7 +30,7 @@ Portal Discord mengonfirmasi aplikasi sudah masuk Discovery. Smoke live kini men
 
 ## Repository dan pemeriksaan
 
-- `npm test`: 62 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; `/rolepanel` lulus unit tests, menunggu uji interaksi panel live.
+- `npm test`: 63 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; perbaikan squad/random teams terverifikasi unit; dashboard revalidation izin staf sudah diuji lokal dan menunggu live deploy.
 - `npm audit --omit=dev`: 0 kerentanan.
 - Tes persistence mensimulasikan restore PostgreSQL, unggah lokal, backup lokal sebelum restore, penulisan, dan restart. Ini bukti simulasi, bukan pembuktian kesamaan setiap payload produksi.
 - Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan dua snapshot, mengunggah satu snapshot lokal, dan membuat dua backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.

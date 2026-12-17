@@ -11,6 +11,7 @@ import { getJsonPersistenceStatus } from './json-persistence.js';
 import { getCommandRegistrationState } from './command-registration-state.js';
 import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
 import { dashboardModerationAuthorization, validateDashboardModerationBody } from './moderation-dashboard.js';
+import { fetchCurrentDashboardStaffMember } from './dashboard-auth.js';
 // HOKAS exposes the web service publicly on its configured web port.  Keep
 // PORT/DASHBOARD_PORT overridable for other providers, but make the default
 // safe for a hosted deployment instead of binding only to loopback.
@@ -60,6 +61,17 @@ function escapeHtml(value) { return String(value).replace(/[&<>"']/g, character 
 function signed(value) { return `${value}.${crypto.createHmac('sha256', oauth.stateSecret).update(value).digest('base64url')}`; }
 function validSigned(value) { const [raw, signature] = (value || '').split('.'); if (!raw || !signature || !oauth.stateSecret) return null; const expected = crypto.createHmac('sha256', oauth.stateSecret).update(raw).digest('base64url'); return signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected)) ? raw : null; }
 function session(req) { const id = validSigned(cookieValue(req, 'kunci_session')); const current = id ? sessions.get(id) : null; if (current && current.expiresAt > Date.now()) return current; if (id) sessions.delete(id); return null; }
+async function dashboardAccess(req, res) {
+  const user = session(req);
+  if (!user) { send(res, 401, { error: 'authentication_required' }); return null; }
+  if (!dashboardGuildId || user.guildId !== dashboardGuildId) { send(res, 403, { error: 'guild_permission_required' }); return null; }
+  if (!discordClient?.isReady()) { send(res, 503, { error: 'bot_not_ready' }); return null; }
+  const guild = discordClient.guilds.cache.get(dashboardGuildId);
+  if (!guild) { send(res, 503, { error: 'bot_not_in_dashboard_guild' }); return null; }
+  const actor = await fetchCurrentDashboardStaffMember(guild, user.userId);
+  if (!actor) { send(res, 403, { error: 'dashboard_permission_required' }); return null; }
+  return { user, guild, actor };
+}
 function status() { return { applicationId, buildSha: currentBuildSha(), commands: commands.length, commandRegistration: getCommandRegistrationState(), model: process.env.OPENROUTER_MODEL || 'openrouter/free', botReady: Boolean(discordClient?.isReady()), guilds: discordClient?.guilds.cache.size ?? 0, aiUsage: getAiUsageMetrics(), knowledgeBase: hasKnowledge, database: getDatabaseStatus(), jsonPersistence: getJsonPersistenceStatus(), oauthConfigured, providers: { openrouter: Boolean(process.env.OPENROUTER_API_KEY), tenor: Boolean(process.env.TENOR_API_KEY) }, uptime: process.uptime() }; }
 function metrics() { const economy = jsonSize('economy.json'); const moderation = jsonSize('moderation.json'); const gaming = jsonSize('gaming.json'); const social = jsonSize('social.json'); const reminders = jsonSize('reminders.json'); return { accounts: Object.keys(economy).length, guildsWithModeration: Object.keys(moderation).length, guildsWithGaming: Object.keys(gaming.lfg ?? {}).length, guildsWithSocial: Object.keys(social.birthdays ?? {}).length, pendingReminders: Array.isArray(reminders) ? reminders.length : 0 }; }
 function page(req) {
@@ -180,23 +192,20 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
   if (policyPages[url.pathname]) return send(res, 200, fs.readFileSync(policyPages[url.pathname], 'utf8'), 'text/html; charset=utf-8');
   if (url.pathname === '/healthz') { const botReady = Boolean(discordClient?.isReady()); return send(res, botReady ? 200 : 503, { ok: botReady, service: 'kunci-bot', botReady }); }
   if (url.pathname === '/api/commands') return send(res, 200, commands.map(command => ({ name: command.name, description: command.description, defaultMemberPermissions: command.default_member_permissions || null })));
-  if (url.pathname === '/api/metrics') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, metrics()); }
-  if (url.pathname === '/api/dashboard') { if (!session(req)) return send(res, 401, { error: 'authentication_required' }); return send(res, 200, dashboardData(req)); }
-  if (url.pathname === '/api/staff') { const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' }); if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' }); return send(res, 200, staffData(dashboardGuildId)); }
+  if (url.pathname === '/api/metrics') { if (!await dashboardAccess(req, res)) return; return send(res, 200, metrics()); }
+  if (url.pathname === '/api/dashboard') { if (!await dashboardAccess(req, res)) return; return send(res, 200, dashboardData(req)); }
+  if (url.pathname === '/api/staff') { if (!await dashboardAccess(req, res)) return; return send(res, 200, staffData(dashboardGuildId)); }
   if (url.pathname === '/api/staff/moderation' && req.method === 'POST') {
-    const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
-    if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' });
+    const access = await dashboardAccess(req, res); if (!access) return;
+    const { user, guild, actor } = access;
     const origin = req.headers.origin; const expectedOrigin = expectedRequestOrigin(req);
     if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
     const parsed = validateDashboardModerationBody(await readJson(req));
     if (!parsed.ok) return send(res, 400, { error: 'invalid_moderation_action' });
     if (!discordClient?.isReady()) return send(res, 503, { error: 'bot_not_ready' });
-    const guild = discordClient.guilds.cache.get(dashboardGuildId);
-    if (!guild) return send(res, 503, { error: 'bot_not_in_dashboard_guild' });
-    const actor = await guild.members.fetch(user.userId).catch(() => null);
     const target = await guild.members.fetch(parsed.value.userId).catch(() => null);
     const botMember = guild.members.me;
-    if (!actor || !target || !botMember) return send(res, 404, { error: 'member_unavailable' });
+    if (!target || !botMember) return send(res, 404, { error: 'member_unavailable' });
     const authorization = dashboardModerationAuthorization({ action: parsed.value.action, actor, target, guild, botMember });
     if (!authorization.ok) return send(res, 403, { error: authorization.reason });
     const { action, userId, reason, minutes } = parsed.value;
@@ -214,8 +223,9 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     return send(res, 200, { ok: true, action, userId });
   }
   if (url.pathname === '/api/staff/reports/resolve' && req.method === 'POST') {
-    const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
-    if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' });
+    const access = await dashboardAccess(req, res); if (!access) return;
+    const { user, actor } = access;
+    if (actor.id !== access.guild.ownerId && !actor.permissions.has('ModerateMembers')) return send(res, 403, { error: 'staff_permission_required' });
     const origin = req.headers.origin; const expectedOrigin = expectedRequestOrigin(req);
     if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
     const body = await readJson(req); const reportId = typeof body.reportId === 'string' ? body.reportId : '';
@@ -227,16 +237,16 @@ const server = http.createServer(async (req, res) => { const url = new URL(req.u
     writeAudit(dashboardGuildId, 'report_resolved', user.userId, result.row.subjectId, `report:${reportId}`);
     return send(res, 200, { ok: true, report: result.row });
   }
-  if (url.pathname === '/api/config' && req.method === 'GET') { const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' }); if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' }); return send(res, 200, configuration(dashboardGuildId)); }
+  if (url.pathname === '/api/config' && req.method === 'GET') { if (!await dashboardAccess(req, res)) return; return send(res, 200, configuration(dashboardGuildId)); }
   if (url.pathname === '/api/config' && req.method === 'POST') {
-    const user = session(req); if (!user) return send(res, 401, { error: 'authentication_required' });
-    if (!dashboardGuildId || user.guildId !== dashboardGuildId) return send(res, 403, { error: 'guild_permission_required' });
+    const access = await dashboardAccess(req, res); if (!access) return;
+    const { user } = access;
     const origin = req.headers.origin; const expectedOrigin = expectedRequestOrigin(req);
     if (!origin || origin !== expectedOrigin || !String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) return send(res, 403, { error: 'same_origin_json_required' });
     if (!discordClient?.isReady()) return send(res, 503, { error: 'bot_not_ready' });
     const body = await readJson(req); const keys = Object.keys(body); const allowed = ['autoRoleId', 'verificationRoleId', 'starboardChannelId', 'welcomeChannelId', 'goodbyeChannelId'];
     if (!keys.length || keys.some(key => !allowed.includes(key)) || Object.values(body).some(value => !(value === null || validSnowflake(value)))) return send(res, 400, { error: 'invalid_configuration' });
-    const guild = discordClient.guilds.cache.get(dashboardGuildId); if (!guild) return send(res, 503, { error: 'bot_not_in_dashboard_guild' });
+    const { guild } = access;
     for (const [key, value] of Object.entries(body)) {
       if (value === null) continue;
       if (key === 'autoRoleId' || key === 'verificationRoleId') {
