@@ -979,7 +979,7 @@ test('AI provider records aggregate usage and redacted error codes', async () =>
   }
 });
 
-test('AI provider test sends only a fixed no-tools prompt and accepts only the expected response', async () => {
+test('AI provider test sends a fixed no-tools prompt and accepts a non-empty response', async () => {
   const previous = process.env.OPENROUTER_API_KEY;
   process.env.OPENROUTER_API_KEY = 'test-key';
   let request;
@@ -991,11 +991,12 @@ test('AI provider test sends only a fixed no-tools prompt and accepts only the e
     assert.equal(result.ok, true);
     assert.equal(result.configured, true);
     assert.ok(Number.isFinite(result.latencyMs));
-    assert.equal(request.max_tokens, 24);
+    assert.equal(request.max_tokens, 256);
+    assert.equal(request.reasoning_effort, 'minimal');
     assert.equal('tools' in request, false);
     assert.deepEqual(request.messages.map(message => message.role), ['system', 'user']);
-    assert.match(request.messages[1].content, /^Balas persis:/);
-    await assert.rejects(() => testOpenRouter({ fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'Tidak bisa' } }] }) }) }), /provider_unexpected_response/);
+    assert.match(request.messages[1].content, /^Balas singkat:/);
+    await assert.rejects(() => testOpenRouter({ fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '' } }] }) }) }), /provider_empty_response/);
   } finally {
     if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = previous;

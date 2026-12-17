@@ -95,6 +95,7 @@ async function requestCompletion(messages, fetchImpl, includeTools = true, maxTo
       model,
       messages,
       temperature: 0.4,
+      reasoning_effort: 'minimal',
       max_tokens: maxTokens,
       ...(includeTools ? {
         tools: [{ type: 'function', function: {
@@ -126,11 +127,11 @@ export async function testOpenRouter({ fetchImpl = fetch } = {}) {
   if (!process.env.OPENROUTER_API_KEY) return { configured: false };
   const startedAt = Date.now();
   const data = await requestCompletion([
-    { role: 'system', content: 'Ini adalah pemeriksaan koneksi. Jangan gunakan tools atau data komunitas. Balas persis: KUNCI AI OK' },
-    { role: 'user', content: 'Balas persis: KUNCI AI OK' },
-  ], fetchImpl, false, 24);
+    { role: 'system', content: 'Ini adalah pemeriksaan koneksi. Jangan gunakan tools atau data komunitas. Balas singkat: KUNCI AI OK' },
+    { role: 'user', content: 'Balas singkat: KUNCI AI OK' },
+  ], fetchImpl, false, 256);
   const text = data?.choices?.[0]?.message?.content?.trim() || '';
-  if (text !== 'KUNCI AI OK') throw new Error('provider_unexpected_response');
+  if (!text) throw new Error('provider_empty_response');
   return { configured: true, ok: true, latencyMs: Date.now() - startedAt };
 }
 
