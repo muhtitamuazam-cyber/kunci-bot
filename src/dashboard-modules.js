@@ -35,6 +35,7 @@ export function buildDashboardModules({
   const squadRows = gaming.squads?.[guildId] ?? [];
   const eventRows = gaming.events?.[guildId] ?? [];
   const tournamentRows = gaming.tournaments?.[guildId] ?? [];
+  const scrimRows = gaming.scrims?.[guildId] ?? [];
   const activeGiveaways = Object.values(gaming.giveaways ?? {}).filter(row => row?.guildId === guildId && row.status === 'active');
   const emojiValues = [...(guild?.emojis?.cache?.values?.() ?? [])];
   const stickerValues = [...(guild?.stickers?.cache?.values?.() ?? [])];
@@ -89,6 +90,7 @@ export function buildDashboardModules({
       openSquads: squadRows.filter(row => row.status === 'open').length,
       upcomingEvents: eventRows.filter(row => positiveNumber(row.eventAt) > now).length,
       upcomingTournaments: tournamentRows.filter(row => positiveNumber(row.eventAt) > now).length,
+      upcomingScrims: scrimRows.filter(row => row.status === 'open' && positiveNumber(row.eventAt) > now).length,
       activeGiveaways: activeGiveaways.length,
     },
     'Staff Management': {
@@ -101,6 +103,7 @@ export function buildDashboardModules({
       trackedAccounts: accounts.length,
       warnings: warnings.reduce((sum, [, value]) => sum + value.length, 0),
       upcomingEvents: eventRows.filter(row => positiveNumber(row.eventAt) > now).length,
+      upcomingScrims: scrimRows.filter(row => row.status === 'open' && positiveNumber(row.eventAt) > now).length,
     },
     'Bot Configuration': {
       ...config,

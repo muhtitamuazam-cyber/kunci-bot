@@ -758,6 +758,7 @@ test('dashboard modules summarize guild-scoped data and exclude other guilds', (
       squads: { g1: [{ status: 'open' }] },
       events: { g1: [{ eventAt: 120_000 }, { eventAt: 90_000 }], g2: [{ eventAt: 150_000 }] },
       tournaments: { g1: [{ eventAt: 130_000 }], g2: [{ eventAt: 150_000 }] },
+      scrims: { g1: [{ eventAt: 140_000, status: 'open' }], g2: [{ eventAt: 150_000, status: 'open' }] },
       giveaways: { x: { guildId: 'g1', status: 'active' }, y: { guildId: 'g2', status: 'active' } },
     },
     social: { reports: { g1: [{ status: 'open' }, { status: 'resolved' }], g2: [{ status: 'open' }] } },
@@ -778,8 +779,10 @@ test('dashboard modules summarize guild-scoped data and exclude other guilds', (
   assert.equal(modules.Events.openLfg, 1);
   assert.equal(modules.Events.upcomingEvents, 1);
   assert.equal(modules.Events.upcomingTournaments, 1);
+  assert.equal(modules.Events.upcomingScrims, 1);
   assert.equal(modules.Events.activeGiveaways, 1);
   assert.equal(modules.Analytics.trackedAccounts, 2);
+  assert.equal(modules.Analytics.upcomingScrims, 1);
 });
 
 test('welcome and goodbye channel configuration persists by guild', () => {

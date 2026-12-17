@@ -189,6 +189,7 @@ function staffData(guildId) {
   const events = gaming.events?.[guildId] ?? [];
   const squads = gaming.squads?.[guildId] ?? [];
   const tournaments = gaming.tournaments?.[guildId] ?? [];
+  const scrims = gaming.scrims?.[guildId] ?? [];
   const giveaways = Object.values(gaming.giveaways ?? {}).filter(row => row.guildId === guildId && row.status === 'active');
   return {
     generatedAt: new Date().toISOString(),
@@ -197,6 +198,7 @@ function staffData(guildId) {
     events: events.filter(row => row.eventAt > Date.now()).sort((a, b) => a.eventAt - b.eventAt).slice(0, 20).map(({ id, name, at, userId, channelId }) => ({ id, name, at, createdBy: userId, channelId })),
     squads: { open: squads.filter(row => row.status === 'open').length, recent: squads.slice(-20).reverse().map(({ id, name, game, ownerId, members, capacity, status, createdAt }) => ({ id, name, game, ownerId, memberCount: members.length, capacity, status, createdAt })) },
     tournaments: tournaments.slice(-20).reverse().map(({ id, name, game, at, userId, participants }) => ({ id, name, game, at, createdBy: userId, participantCount: participants.length })),
+    scrims: scrims.filter(row => row.eventAt > Date.now()).sort((a, b) => a.eventAt - b.eventAt).slice(0, 20).map(({ id, name, game, at, userId, participants, capacity, status }) => ({ id, name, game, at, createdBy: userId, participantCount: participants.length, capacity, status })),
     activeGiveaways: giveaways.length,
   };
 }
