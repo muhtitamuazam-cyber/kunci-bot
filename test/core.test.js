@@ -186,9 +186,12 @@ test('activity XP is rate-limited per user and guild', () => {
   assert.equal(voiceGate('guild:user', 3_700_000), true);
 });
 
-test('random teams preserve every unique member', () => {
-  const teams = randomTeams(['a', 'b', 'c', 'd', 'a'], 2).flat();
-  assert.deepEqual(new Set(teams), new Set(['a', 'b', 'c', 'd']));
+test('random teams shuffle uniformly with Fisher-Yates and preserve every unique member', () => {
+  const teams = randomTeams(['a', 'b', 'c', 'd', 'a'], 2, () => 0);
+  assert.deepEqual(teams, [['b', 'c'], ['d', 'a']]);
+  const flattened = teams.flat();
+  assert.deepEqual(new Set(flattened), new Set(['a', 'b', 'c', 'd']));
+  assert.throws(() => randomTeams(['a'], 0), RangeError);
 });
 
 test('squad lifecycle enforces ownership, membership and capacity', () => {
@@ -203,6 +206,8 @@ test('squad lifecycle enforces ownership, membership and capacity', () => {
   assert.equal(joinSquad(guild, created.row.id, 'member-b').reason, 'full');
   assert.equal(leaveSquad(guild, created.row.id, 'member-a').ok, true);
   assert.equal(leaveSquad(guild, created.row.id, 'owner').closed, true);
+  assert.deepEqual(listSquads(guild), []);
+  assert.equal(listSquads(guild, { includeClosed: true })[0].status, 'closed');
   assert.equal(joinSquad(guild, created.row.id, 'member-b').reason, 'closed');
   assert.equal(createSquad(guild, 'another', 'bad', 'game', 1).reason, 'invalid_capacity');
 });

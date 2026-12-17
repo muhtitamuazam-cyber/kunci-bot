@@ -21,7 +21,10 @@ export function createSquad(guildId, ownerId, name, game, capacity = 5) {
   const row = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, guildId, ownerId, name: normalizedName, game: normalizedGame, capacity, members: [ownerId], status: 'open', createdAt: new Date().toISOString() };
   data.squads[guildId].push(row); save(data); return { ok: true, row };
 }
-export function listSquads(guildId, { includeClosed = false } = {}) { return load().squads[guildId] ?? []; }
+export function listSquads(guildId, { includeClosed = false } = {}) {
+  const squads = load().squads[guildId] ?? [];
+  return includeClosed ? squads : squads.filter(row => row.status === 'open');
+}
 export function joinSquad(guildId, squadId, userId) {
   const data = load(); const row = data.squads?.[guildId]?.find(item => item.id === squadId);
   if (!row) return { ok: false, reason: 'not_found' };
@@ -96,4 +99,17 @@ export function registerTournament(guildId, tournamentId, userId) {
   if (row.participants.includes(userId)) return { ok: false, reason: 'already_registered', row };
   row.participants.push(userId); save(data); return { ok: true, row };
 }
-export function randomTeams(ids, size = 2) { const pool = [...new Set(ids)].sort(() => Math.random() - 0.5); const teams = []; for (let i = 0; i < pool.length; i += size) teams.push(pool.slice(i, i + size)); return teams; }
+export function randomTeams(ids, size = 2, random = Math.random) {
+  if (!Number.isInteger(size) || size < 1) throw new RangeError('Team size must be a positive integer.');
+  if (typeof random !== 'function') throw new TypeError('Random source must be a function.');
+  const pool = [...new Set(ids)];
+  for (let index = pool.length - 1; index > 0; index -= 1) {
+    const value = random();
+    const candidate = Number.isFinite(value) ? Math.floor(value * (index + 1)) : 0;
+    const swapIndex = Math.min(index, Math.max(0, candidate));
+    [pool[index], pool[swapIndex]] = [pool[swapIndex], pool[index]];
+  }
+  const teams = [];
+  for (let index = 0; index < pool.length; index += size) teams.push(pool.slice(index, index + size));
+  return teams;
+}

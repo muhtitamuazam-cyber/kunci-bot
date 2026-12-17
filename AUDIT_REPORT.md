@@ -7,24 +7,29 @@ Audit diperbarui: 17 Desember 2026
 - Aplikasi Discord existing dipertahankan: Application ID `1545636382318272552`.
 - Node.js ES modules, Discord.js 14, modul fitur lokal berbasis JSON, dashboard HTTP, PostgreSQL untuk audit/runtime dan snapshot fitur.
 - Service existing berjalan di HOKAS dari repository ini. Token, OAuth secret, dan API key tetap berada di environment hosting; nilainya tidak dicatat di laporan.
-- Bot meminta intents yang diperlukan; Message Content tetap opt-in dan harus diaktifkan hanya setelah persetujuan Discord.
+- Message Content Intent diizinkan pada Discord Developer Portal dan `ENABLE_MESSAGE_CONTENT_INTENT=true` tersimpan di environment HOKAS setelah persetujuan pemilik. Restart sesudah perubahan sukses: bot ready, DB tersambung, dan 65 command terdaftar. Isi pesan diproses sementara oleh fitur moderasi/XP dan tidak disimpan.
 
 ## Kondisi live yang diuji
 
 `npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026:
 
 - `/healthz`: sehat; `/api/status`: HTTP berhasil.
-- Build `04dbafc`, bot siap, satu guild, 64 slash commands.
+- Build `d09c3b2`, bot siap, satu guild, 65 slash commands. Runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error.
 - Application ID sesuai aplikasi existing; model `openrouter/free`; knowledge base tersedia; OpenRouter dan OAuth terkonfigurasi.
-- PostgreSQL tersambung. Sesudah deploy `04dbafc`, sinkronisasi terakhir melaporkan 3 snapshot, 2 restore, 1 upload, 2 backup lokal sebelum restore, 0 row tidak dikenal.
-- Tenor tidak dikonfigurasi. `/gif` memakai fallback tanpa API key.
+- PostgreSQL tersambung. Sinkronisasi setelah restart terakhir melaporkan 3 snapshot ditemukan, 1 dipulihkan, 2 diunggah, 1 dicadangkan lokal, dan 0 row tidak dikenal.
+- Tenor tidak dikonfigurasi. `/gif` tetap punya fallback Wikimedia Commons tanpa API key; ketersediaan/hasil pencarian fallback belum diuji live.
+- Pemeriksaan live menemukan prompt lama membatasi semua fakta hanya pada knowledge base komunitas. Prompt diperbaiki agar pengetahuan umum dapat dijawab, sementara fakta khusus komunitas tetap dibatasi ke knowledge base. Commit `d09c3b2` live; `/ask` di kanal staf menjelaskan RAM dengan benar. `/forgetme` mengonfirmasi memory uji dihapus. `/api/status` sesudah restart mencatat 1 request AI sukses dan 0 gagal.
+- Acceptance tambahan di kanal staf: `/emojilist` dan `/serverstats` berhasil merespons; hasil server stats ialah 1.175 member, 20 role, 17 channel, 0 emoji custom, 5 sticker. `/randomsticker` berhasil mengirim pratinjau aset sticker. Kategori emoji belum dapat digunakan karena memang tidak ada emoji custom pada server; kategori sticker selain default belum dipastikan cocok dengan nama aset.
 - HOKAS gratis memerlukan verifikasi pengguna berkala; perpanjangan +24 jam terakhir dilakukan pengguna. Jangan anggap uptime jangka panjang terjamin.
+- Dashboard HTTPS live menampilkan login Discord. OAuth login dengan scope `identify guilds` berhasil pada guild existing; overview, ringkasan staf, audit summary, dan GET konfigurasi termuat. GET `/api/staff` tanpa sesi memberi 401. Welcome dan Goodbye disetel ke kanal `#selamat-datang` (ID `1507017918846730361`) dan tetap tersimpan setelah reload. Sesi OAuth sudah di-logout; halaman kembali menampilkan Login dengan Discord.
 
-Discord desktop command picker menampilkan satu `/ask` dengan deskripsi saat ini; perbaikan registrasi membersihkan command guild stale pada runtime hosted/default. Daftar live API berisi 64 command. Halaman produk Discord App Directory dapat dibuka dan Discovery aktif. Setelah hard reload, halaman memuat satu kartu `/ask`, tetapi deskripsinya masih lama (“AI belum dikonfigurasi”); hasil pencarian direktori belum diverifikasi.
+Discord desktop command picker menampilkan satu `/ask` dengan deskripsi saat ini; perbaikan registrasi membersihkan command guild stale pada runtime hosted/default. API live berisi 65 command, termasuk `/rolepanel` dengan permission Manage Roles, tetapi command itu belum tampak pada picker akun uji. Halaman produk Discord App Directory dan hasil exact-name search dapat dibuka; satu kartu `/ask` masih memakai deskripsi lama (“AI belum dikonfigurasi”).
+
+Portal Discord mengonfirmasi aplikasi sudah masuk Discovery. Smoke live kini mengunci Application ID existing, memeriksa bot/database siap, nama command unik, dan tepat satu `/ask` berdeskripsi terkini; semua pemeriksaan lulus pada production API. Kartu populer Discovery masih stale dan berbeda dari command registry.
 
 ## Repository dan pemeriksaan
 
-- `npm test`: 59 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; `/rolepanel` button role baru diuji lokal dan menunggu deployment.
+- `npm test`: 62 lulus, 0 gagal. Alias retrieval aturan Indonesia terverifikasi live pada build `04dbafc`; perbaikan jawaban umum live pada build `d09c3b2`; `/rolepanel` lulus unit tests, menunggu uji interaksi panel live.
 - `npm audit --omit=dev`: 0 kerentanan.
 - Tes persistence mensimulasikan restore PostgreSQL, unggah lokal, backup lokal sebelum restore, penulisan, dan restart. Ini bukti simulasi, bukan pembuktian kesamaan setiap payload produksi.
 - Di File Manager HOKAS sebelum deploy, `data/` menampilkan `ai-memory.json` (732 B), `economy.json` (1.2 KB), `knowledge.json` (398 B), `moderation.json` (908 B), dan `.schema.json` (62 B). Startup sesudah deploy memulihkan dua snapshot, mengunggah satu snapshot lokal, dan membuat dua backup lokal. Nama/isi file backup tersebut belum diperiksa. Isi data member tidak dibaca.
@@ -32,13 +37,13 @@ Discord desktop command picker menampilkan satu `/ask` dengan deskripsi saat ini
 
 ## Cakupan fitur
 
-Implementasi memiliki 64 slash commands dan modul untuk AI, member, leveling/achievement, emoji/sticker, sosial, gaming/event, moderasi, ekonomi, ticket/report staf, serta OAuth dashboard. Keberadaan command dan tes unit tidak membuktikan setiap alur Discord berhasil untuk server ini.
+Implementasi memiliki 65 slash commands dan modul untuk AI, member, leveling/achievement, emoji/sticker, sosial, gaming/event, moderasi, ekonomi, ticket/report staf, serta OAuth dashboard. Keberadaan command dan tes unit tidak membuktikan setiap alur Discord berhasil untuk server ini.
 
 Hal yang masih perlu verifikasi/penyelesaian:
 
 1. Penerimaan langsung di Discord untuk welcome/goodbye, role/verification, leveling/reward role, achievement, emoji/sticker, moderation, ticket, reminder, event, dan giveaway.
 2. Alur AI lebih luas daripada satu panggilan teruji; fakta MGL dan AMK+69 perlu disetujui komunitas sebelum dijadikan pengetahuan.
-3. Aksi dashboard staf terautentikasi perlu diuji end-to-end dengan akun staf dan permission Discord yang sesuai.
+3. Aksi dashboard staf terautentikasi (report resolution dan moderasi) belum diuji end-to-end. Welcome/goodbye kini diarahkan ke `#selamat-datang`, tetapi event join/leave belum diuji. Role/verification dan starboard belum disetel.
 4. Verifikasi nilai data produksi setelah restart tanpa membuka payload privat; audit ini hanya memiliki bukti counter sinkronisasi, bukan pembandingan nilai.
 5. Isi `data/backups/`, prosedur pemulihan hosting, dan backup level penyedia perlu diverifikasi.
 6. Propagasi listing Discovery publik perlu diperiksa pada Discord.

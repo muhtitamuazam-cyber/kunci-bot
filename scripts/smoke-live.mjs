@@ -1,4 +1,5 @@
 const baseUrl = (process.env.KUNCI_BASE_URL || 'https://kunci-bot-762ce3.subhub.tr').replace(/\/$/, '');
+const expectedApplicationId = '1545636382318272552';
 
 async function get(path) {
   const response = await fetch(`${baseUrl}${path}`);
@@ -10,12 +11,24 @@ async function get(path) {
 const health = await get('/healthz');
 if (health !== 'ok' && health?.status !== 'ok' && health?.ok !== true) throw new Error('healthz did not report ok');
 const status = await get('/api/status');
+const commands = await get('/api/commands');
 for (const key of ['applicationId', 'commands', 'model', 'knowledgeBase', 'oauthConfigured', 'providers']) {
   if (!(key in status)) throw new Error(`/api/status missing ${key}`);
 }
 if (status.commands < 61) throw new Error(`expected at least 61 commands, got ${status.commands}`);
+if (status.applicationId !== expectedApplicationId) throw new Error(`unexpected Discord Application ID: ${status.applicationId}`);
+if (status.botReady !== true) throw new Error('Discord bot is not ready');
 if (status.commandRegistration?.ok !== true) throw new Error(`Discord command registration was not verified: ${status.commandRegistration?.lastErrorCode || 'pending'}`);
 if (status.commandRegistration.globalCount !== status.commands) throw new Error(`Discord registered ${status.commandRegistration.globalCount} commands, expected ${status.commands}`);
+if (!Array.isArray(commands)) throw new Error('/api/commands did not return a command list');
+const commandNames = commands.map(command => command.name);
+if (new Set(commandNames).size !== commandNames.length) throw new Error('Discord command registry contains duplicate names');
+const askCommands = commands.filter(command => command.name === 'ask');
+if (askCommands.length !== 1) throw new Error(`expected exactly one /ask command, got ${askCommands.length}`);
+if (askCommands[0].description !== 'Ajukan pertanyaan kepada asisten AI KUNCI.') {
+  throw new Error(`/ask description is stale: ${askCommands[0].description}`);
+}
 if (status.knowledgeBase !== true) throw new Error('knowledge base is not enabled');
 if (status.providers?.openrouter !== true) throw new Error('OpenRouter is not configured');
-console.log(JSON.stringify({ baseUrl, health: 'ok', ...status }, null, 2));
+if (status.database?.configured && status.database.connected !== true) throw new Error('configured database is not connected');
+console.log(JSON.stringify({ baseUrl, health: 'ok', commandRegistry: { count: commands.length, ask: askCommands[0] }, ...status }, null, 2));
