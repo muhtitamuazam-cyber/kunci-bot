@@ -13,7 +13,7 @@ Application ID existing: `1545636382318272552`
 
 ## Bukti status terkini
 
-- Smoke live read-only terbaru pada build `fd87a84` lulus: bot ready, satu guild, 65 commands. Discord REST sync status confirms `ok: true`, 65 global commands, 0 guild commands, and no registration error. Knowledge base, OpenRouter, OAuth, and PostgreSQL are available. Current `/api/status` shows PostgreSQL connected with four feature snapshots.
+- Smoke live read-only terbaru pada build `40efa5c` lulus: bot ready, satu guild, 65 commands. Discord REST sync status confirms `ok: true`, 65 global commands, 0 guild commands, and no registration error. Knowledge base, OpenRouter, OAuth, and PostgreSQL are available. Current `/api/status` shows PostgreSQL connected with four feature snapshots.
 - PostgreSQL connected dengan 4 snapshot. Counter restore/upload/backup mengukur sinkronisasi setiap restart dan dapat berubah mengikuti usia file lokal dibanding timestamp DB; payload privat tidak diperiksa.
 - Provider terkonfigurasi saat ini: OpenRouter, Discord OAuth, dan PostgreSQL. `/gif` memakai GIFSnap tanpa key; Discord live pada build `8271b15` mengembalikan preview dan sumber untuk query uji.
 - Discord desktop cache lama sempat menolak interaksi; setelah reload command picker menampilkan `/ask` dan `/gif` dengan deskripsi terkini, dan `/gif` berhasil live. Halaman public Discovery serta exact-name search terbuka; kartu populer listing dapat tetap memakai deskripsi cache lama.

@@ -14,7 +14,7 @@ Audit diperbarui: 17 Desember 2026
 `npm run smoke:live` melakukan GET ke endpoint publik dan lulus pada 17 Desember 2026, setelah satu pemeriksaan sementara sempat menerima 502:
 
 - `/healthz`: sehat; `/api/status`: HTTP berhasil.
-- Build live `fd87a84` siap, satu guild, 65 slash commands. Latest `npm run smoke:live` and `/api/status` returned healthy responses; runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error. PostgreSQL is connected with four snapshots.
+- Build live `40efa5c` siap, satu guild, 65 slash commands. Latest `npm run smoke:live` and `/api/status` returned healthy responses; runtime reports Discord REST registration `ok: true`, global count 65, guild count 0, scopes `global` and `guild-cleared`, and no registration error. PostgreSQL is connected with four snapshots.
 - Application ID sesuai aplikasi existing; model `openrouter/free`; knowledge base tersedia; OpenRouter dan OAuth terkonfigurasi.
 - PostgreSQL tersambung dengan 4 snapshot. Counter restore/upload/backup adalah metrik sinkronisasi setiap restart; jumlahnya dapat berubah mengikuti perbandingan timestamp lokal dengan DB. Isi payload belum diverifikasi.
 - Tenor key tidak dikonfigurasi. `/gif` mencari melalui endpoint GifSnap tanpa key, memvalidasi URL HTTPS/domain media, menampilkan sumber, lalu mencoba Wikimedia Commons sebagai fallback. Build `8271b15` diuji di Discord: `/gif query:cute cat` mengirim GIF, sumber, dan preview. GifSnap best effort tanpa SLA dan tidak memberikan lisensi tiap media.
