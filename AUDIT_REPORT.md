@@ -43,6 +43,12 @@ Portal Discord mengonfirmasi aplikasi sudah masuk Discovery. Smoke live kini men
 
 Implementasi memiliki 65 slash commands dan modul untuk AI, member, leveling/achievement, emoji/sticker, sosial, gaming/event, moderasi, ekonomi, ticket/report staf, serta OAuth dashboard. Keberadaan command dan tes unit tidak membuktikan setiap alur Discord berhasil untuk server ini.
 
+### Update lokal sesudah live build terakhir
+
+- Dashboard API dan halaman staf kini memiliki ringkasan modul yang dicakup ke guild yang sedang diakses: AI, member, leveling, emoji/sticker, moderasi, ekonomi, event, staf, analytics, dan konfigurasi. Ringkasan tidak membaca data guild lain; leaderboard hanya menyertakan ID dan nilai XP/koin.
+- Perubahan ada di commit lokal `c2e7fd4`. `npm test`: 74/74 lulus; `node --check` pada file dashboard dan `git diff --check` lulus. Belum di-deploy atau diuji pada dashboard live.
+- Percobaan publikasi gagal karena DNS `github.com` tidak resolve. Smoke check HOKAS timeout, jadi ketersediaan produksi saat ini tidak terverifikasi; build `0626a1f` hanya status live terakhir yang pernah berhasil diverifikasi.
+
 Hal yang masih perlu verifikasi/penyelesaian:
 
 1. Penerimaan langsung di Discord untuk welcome/goodbye, role/verification, leveling/reward role, achievement, moderation, ticket, reminder, event, dan giveaway. `/lfg list` sudah diuji live; alur mutasi LFG belum.

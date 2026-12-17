@@ -4,7 +4,9 @@ function positiveNumber(value) {
 }
 
 function rowsForGuild(data, guildId) {
-  return Object.values(data ?? {}).filter(row => row && row.guildId === guildId);
+  return Object.entries(data ?? {})
+    .filter(([key, row]) => row && (row.guildId === guildId || key.startsWith(`${guildId}:`)))
+    .map(([, row]) => row);
 }
 
 export function buildDashboardModules({
@@ -25,7 +27,7 @@ export function buildDashboardModules({
   const sortedXp = [...accounts].sort((a, b) => positiveNumber(b.xp) - positiveNumber(a.xp)).slice(0, 10);
   const sortedCoins = [...accounts].sort((a, b) => positiveNumber(b.coins) - positiveNumber(a.coins)).slice(0, 10);
   const guildModeration = moderation[guildId] ?? {};
-  const warnings = Object.entries(guildModeration).filter(([key, value]) => key !== '_audit' && Array.isArray(value));
+  const warnings = Object.entries(guildModeration).filter(([key, value]) => key !== '_audit' && /^\d+$/.test(key) && Array.isArray(value));
   const audit = Array.isArray(guildModeration._audit) ? guildModeration._audit : [];
   const reportRows = social.reports?.[guildId] ?? [];
   const inviteCounts = memberStats.invites?.[guildId] ?? {};
@@ -37,7 +39,10 @@ export function buildDashboardModules({
   const emojiValues = [...(guild?.emojis?.cache?.values?.() ?? [])];
   const stickerValues = [...(guild?.stickers?.cache?.values?.() ?? [])];
   const openReports = reportRows.filter(row => row.status === 'open').length;
-  const recentAudit = audit.filter(row => Number.isFinite(Date.parse(row.at)) && now - Date.parse(row.at) < 30 * 86_400_000);
+  const recentAudit = audit.filter(row => {
+    const timestamp = Date.parse(row.at);
+    return Number.isFinite(timestamp) && timestamp <= now && now - timestamp < 30 * 86_400_000;
+  });
   const top = (rows, field) => rows.map(row => ({ userId: row.userId, value: positiveNumber(row[field]) }));
 
   return {

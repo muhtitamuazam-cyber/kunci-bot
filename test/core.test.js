@@ -470,12 +470,15 @@ test('dashboard modules summarize guild-scoped data and exclude other guilds', (
       'g1:u2': { guildId: 'g1', userId: 'u2', xp: 100, coins: 200 },
       'g2:u3': { guildId: 'g2', userId: 'u3', xp: 999, coins: 999 },
     },
-    moderation: { g1: { u1: [{ reason: 'spam' }], _audit: [{ type: 'warn', at: new Date(90_000).toISOString() }] } },
+    moderation: {
+      g1: { '12345678901234567': [{ reason: 'spam' }], _audit: [{ type: 'warn', at: new Date(90_000).toISOString() }] },
+      g2: { '22345678901234567': [{ reason: 'other guild' }], _audit: [{ type: 'ban', at: new Date(90_000).toISOString() }] },
+    },
     gaming: {
       lfg: { g1: [{ status: 'open' }, { status: 'closed' }] },
       squads: { g1: [{ status: 'open' }] },
-      events: { g1: [{ eventAt: 120_000 }, { eventAt: 90_000 }] },
-      tournaments: { g1: [{ eventAt: 130_000 }] },
+      events: { g1: [{ eventAt: 120_000 }, { eventAt: 90_000 }], g2: [{ eventAt: 150_000 }] },
+      tournaments: { g1: [{ eventAt: 130_000 }], g2: [{ eventAt: 150_000 }] },
       giveaways: { x: { guildId: 'g1', status: 'active' }, y: { guildId: 'g2', status: 'active' } },
     },
     social: { reports: { g1: [{ status: 'open' }, { status: 'resolved' }], g2: [{ status: 'open' }] } },
@@ -494,6 +497,8 @@ test('dashboard modules summarize guild-scoped data and exclude other guilds', (
   assert.equal(modules.Moderation.openReports, 1);
   assert.equal(modules.Economy.circulatingCoins, 280);
   assert.equal(modules.Events.openLfg, 1);
+  assert.equal(modules.Events.upcomingEvents, 1);
+  assert.equal(modules.Events.upcomingTournaments, 1);
   assert.equal(modules.Events.activeGiveaways, 1);
   assert.equal(modules.Analytics.trackedAccounts, 2);
 });
