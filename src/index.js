@@ -1,6 +1,7 @@
 import 'dotenv/config';
-import { Client, Events, GatewayIntentBits, REST, Routes } from 'discord.js';
+import { Client, Events, GatewayIntentBits, REST } from 'discord.js';
 import { commands } from './commands.js';
+import { registerSlashCommands } from './command-registration.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer } from './economy.js';
 import { askOpenRouter, forgetMemory } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
@@ -101,8 +102,9 @@ client.once(Events.ClientReady, async readyClient => {
   if (process.env.REGISTER_COMMANDS_ON_START !== 'false') {
     const clientId = process.env.DISCORD_CLIENT_ID || '1545636382318272552';
     const guildId = process.env.DISCORD_GUILD_ID;
-    const route = guildId ? Routes.applicationGuildCommands(clientId, guildId) : Routes.applicationCommands(clientId);
-    await new REST({ version: '10' }).setToken(token).put(route, { body: commands }).then(() => console.log(`Registered ${commands.length} ${guildId ? `guild (${guildId})` : 'global'} slash commands.`)).catch(error => console.error('command_register_error', error.message));
+    await registerSlashCommands(new REST({ version: '10' }).setToken(token), { clientId, guildId, commands })
+      .then(scopes => console.log(`Registered ${commands.length} ${scopes.join(' and ')} slash commands.`))
+      .catch(error => console.error('command_register_error', error.message));
   }
   for (const reminder of pendingReminders()) scheduleReminder(reminder);
   for (const event of pendingEventReminders()) scheduleEventReminder(event);

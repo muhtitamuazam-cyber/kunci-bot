@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Routes } from 'discord.js';
+import { registerSlashCommands } from '../src/command-registration.js';
+
+test('command registration syncs global commands and refreshes the development guild', async () => {
+  const calls = [];
+  const rest = { put: async (...args) => { calls.push(args); } };
+  const commands = [{ name: 'help' }];
+  const scopes = await registerSlashCommands(rest, { clientId: '123', guildId: '456', commands });
+  assert.deepEqual(scopes, ['global', 'guild']);
+  assert.deepEqual(calls, [
+    [Routes.applicationCommands('123'), { body: commands }],
+    [Routes.applicationGuildCommands('123', '456'), { body: commands }],
+  ]);
+});
+
+test('command registration uses global scope when no development guild is configured', async () => {
+  const calls = [];
+  const rest = { put: async (...args) => { calls.push(args); } };
+  const commands = [{ name: 'help' }];
+  const scopes = await registerSlashCommands(rest, { clientId: '123', commands });
+  assert.deepEqual(scopes, ['global']);
+  assert.deepEqual(calls, [[Routes.applicationCommands('123'), { body: commands }]]);
+});

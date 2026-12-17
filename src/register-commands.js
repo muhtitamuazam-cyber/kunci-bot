@@ -1,6 +1,7 @@
 import 'dotenv/config';
-import { REST, Routes } from 'discord.js';
+import { REST } from 'discord.js';
 import { commands } from './commands.js';
+import { registerSlashCommands } from './command-registration.js';
 
 const { DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID } = process.env;
 if (!DISCORD_TOKEN || !DISCORD_CLIENT_ID) {
@@ -8,9 +9,5 @@ if (!DISCORD_TOKEN || !DISCORD_CLIENT_ID) {
 }
 
 const rest = new REST({ version: '10' }).setToken(DISCORD_TOKEN);
-const route = DISCORD_GUILD_ID
-  ? Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID)
-  : Routes.applicationCommands(DISCORD_CLIENT_ID);
-
-await rest.put(route, { body: commands });
-console.log(`Registered ${commands.length} slash commands (${DISCORD_GUILD_ID ? 'guild' : 'global'}).`);
+const scopes = await registerSlashCommands(rest, { clientId: DISCORD_CLIENT_ID, guildId: DISCORD_GUILD_ID, commands });
+console.log(`Registered ${commands.length} slash commands (${scopes.join(' and ')}).`);
