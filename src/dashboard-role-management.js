@@ -14,7 +14,7 @@ export function dashboardRoleChangeAuthorization({ action, actor, target, role, 
   if (target.id === guild.ownerId) return { ok: false, reason: 'guild_owner_protected' };
   if (role.id === guild.id || role.managed) return { ok: false, reason: 'role_not_assignable' };
   if (actor.id !== guild.ownerId && !actor.permissions?.has('ManageRoles')) return { ok: false, reason: 'staff_permission_required' };
-  if (role.permissions?.has('Administrator') && actor.id !== guild.ownerId && !actor.permissions?.has('Administrator')) return { ok: false, reason: 'administrator_role_protected' };
+  if (role.permissions?.has('Administrator')) return { ok: false, reason: 'administrator_role_protected' };
   if (actor.id !== guild.ownerId && role.position >= actor.roles.highest.position) return { ok: false, reason: 'staff_role_hierarchy' };
   if (actor.id !== guild.ownerId && target.roles.highest.comparePositionTo(actor.roles.highest) >= 0) return { ok: false, reason: 'target_role_hierarchy' };
   if (!botMember.permissions?.has('ManageRoles')) return { ok: false, reason: 'bot_permission_required' };

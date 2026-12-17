@@ -1,7 +1,7 @@
 export function roleAssignableByBot(guild, role) {
   const botMember = guild?.members?.me;
   return Boolean(
-    guild && role && botMember && role.id !== guild.id && !role.managed &&
+    guild && role && botMember && role.id !== guild.id && !role.managed && !role.permissions?.has('Administrator') &&
     botMember.permissions.has('ManageRoles') && role.position < botMember.roles.highest.position,
   );
 }

@@ -27,7 +27,7 @@ test('dashboard role management protects self, owner, managed and everyone roles
   assert.equal(dashboardRoleChangeAuthorization({ ...setup(), role: { id: 'managed', position: 8, managed: true } }).reason, 'role_not_assignable');
   assert.equal(dashboardRoleChangeAuthorization({ ...setup(), role: { id: 'guild', position: 0, managed: false } }).reason, 'role_not_assignable');
   assert.equal(dashboardRoleChangeAuthorization({ ...setup(), role: { id: 'admin', position: 8, managed: false, permissions: { has: permission => permission === 'Administrator' } } }).reason, 'administrator_role_protected');
-  assert.deepEqual(dashboardRoleChangeAuthorization({ ...setup(), actor: member('admin-staff', 15, ['ManageRoles', 'Administrator']), role: { id: 'admin', position: 8, managed: false, permissions: { has: permission => permission === 'Administrator' } } }), { ok: true });
+  assert.equal(dashboardRoleChangeAuthorization({ ...setup(), actor: member('admin-staff', 15, ['ManageRoles', 'Administrator']), role: { id: 'admin', position: 8, managed: false, permissions: { has: permission => permission === 'Administrator' } } }).reason, 'administrator_role_protected');
 });
 
 test('dashboard role action body accepts only add/remove and Discord snowflakes', () => {

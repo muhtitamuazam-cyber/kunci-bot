@@ -621,6 +621,7 @@ test('audit log persists role and configuration actions by guild', () => {
 test('bot role configuration rejects missing permissions and unsafe hierarchy', () => {
   const guild = { id: 'guild', members: { me: { permissions: { has: permission => permission === 'ManageRoles' }, roles: { highest: { position: 10 } } } } };
   assert.equal(roleAssignableByBot(guild, { id: 'role-low', position: 9, managed: false }), true);
+  assert.equal(roleAssignableByBot(guild, { id: 'admin-role', position: 2, managed: false, permissions: { has: permission => permission === 'Administrator' } }), false);
   assert.equal(roleAssignableByBot(guild, { id: 'role-high', position: 10, managed: false }), false);
   assert.equal(roleAssignableByBot(guild, { id: 'role-managed', position: 2, managed: true }), false);
   assert.equal(roleAssignableByBot(guild, { id: guild.id, position: 0, managed: false }), false);

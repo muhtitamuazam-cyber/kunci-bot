@@ -78,9 +78,8 @@ async function syncLevelReward(member, level) {
   const targetRow = eligible.at(-1);
   if (!targetRow) return null;
   const botMember = member.guild.members.me;
-  if (!botMember?.permissions.has('ManageRoles')) return null;
   const target = member.guild.roles.cache.get(targetRow.roleId);
-  if (!target || target.id === member.guild.id || target.managed || target.position >= botMember.roles.highest.position) return null;
+  if (!roleAssignableByBot(member.guild, target)) return null;
   const previousRewardIds = new Set(eligible.filter(row => row.roleId !== target.id).map(row => row.roleId));
   const previousRoles = member.roles.cache.filter(role => previousRewardIds.has(role.id) && role.position < botMember.roles.highest.position);
   try {
@@ -404,7 +403,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'verify') {
       const roleId = getVerificationRole(interaction.guildId); const role = roleId ? interaction.guild.roles.cache.get(roleId) : null;
       if (!role) { await interaction.reply({ content: 'Sistem verifikasi belum dikonfigurasi staff.', ephemeral: true }); return; }
-      if (!interaction.guild.members.me.permissions.has('ManageRoles') || role.position >= interaction.guild.members.me.roles.highest.position) { await interaction.reply({ content: 'Bot tidak memiliki izin atau posisi role verifikasi terlalu tinggi.', ephemeral: true }); return; }
+      if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot tidak memiliki izin atau role verifikasi tidak aman/berada terlalu tinggi.', ephemeral: true }); return; }
       await interaction.member.roles.add(role, 'Member self-verification'); const audited = writeAuditSafely(interaction.guildId, 'verification_completed', interaction.user.id, interaction.user.id, `role:${role.id}`); await interaction.reply({ content: `✅ Kamu berhasil diverifikasi dengan role ${role}.${auditNotice(audited)}`, ephemeral: true });
       return;
     }
