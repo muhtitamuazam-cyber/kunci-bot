@@ -1,6 +1,6 @@
 # KUNCI BOT — Audit Existing dan Status Implementasi
 
-Pemeriksaan live: 17 Desember 2026, 14:06–14:32 UTC; provider/token kontrol lokal: 14:26 UTC
+Pemeriksaan live: 17 Desember 2026, 14:06–14:41 UTC; provider/token kontrol lokal: 14:26 UTC
 Status: fondasi aplikasi aktif; acceptance master task belum lengkap.
 
 ## Kondisi awal dan arsitektur
@@ -23,13 +23,15 @@ Diambil dari HOKAS pada 17 Desember 2026 pukul 14:06–14:17 UTC:
 - Prompt kontrol OpenRouter tetap berhasil via PowerShell dalam 1,7 detik pada 14:26 UTC, tanpa menampilkan jawaban atau kunci. Token Discord lokal ditolak HTTP 401; tidak dirotasi atau diubah. HOKAS tetap melaporkan `botReady=true`, jadi uji lokal itu tidak membuktikan status token hosting.
 - `npm test`: 106/106 lulus. `npm audit --omit=dev --json`: 0 advisory untuk 49 dependency produksi.
 
-Cek runtime ulang 14:32 UTC: build `4a39a07` tetap ready; 67 command unik, 67 global/0 guild, PostgreSQL dan Message Content Intent aktif. Penghitung agregat sejak start menunjukkan 1 request AI berhasil, 0 gagal. Pemilik melaporkan menjalankan `/ask`; isi prompt/jawaban tidak diambil.
+Cek runtime ulang 14:32 UTC pada build `4a39a07`: 67 command unik, PostgreSQL dan Message Content Intent aktif. Penghitung agregat menunjukkan 1 request AI berhasil, 0 gagal. Pemilik melaporkan menjalankan `/ask`; isi prompt/jawaban tidak diambil.
+
+Build `93012f6` dipush dan terdeploy pukul 14:40 UTC. Smoke pascadeploy: bot ready, 67 nama unik, 67 global/0 guild, DB tersambung, intent aktif, kedua halaman kebijakan 200, dan endpoint privat menolak tanpa sesi (401). Dashboard Achievements sudah ikut terdeploy; tampilan terautentikasi belum dibaca karena akses UI sesi tidak tersedia.
 
 ## Cakupan fitur di repository
 
 Kode memiliki modul slash command dan dashboard untuk AI, member/role, leveling dan achievement, emoji/sticker, sosial, gaming/event, moderasi, ekonomi virtual, ticket/report staf, konfigurasi, serta analytics. Tes lokal memeriksa schema/izin command, persistensi, privasi AI, recovery snapshot simulasi, dan sebagian alur fitur.
 
-Perubahan lokal terbaru menambah kartu dashboard **Achievements** dengan total badge per guild (diturunkan dari XP/koin, tanpa memaparkan user ID). Regression test memverifikasi scope guild; `npm test` tetap 106/106. Perubahan belum dipush/deploy karena acceptance produksi keseluruhan belum selesai.
+Perubahan terbaru menambah kartu dashboard **Achievements** dengan total badge per guild (diturunkan dari XP/koin, tanpa memaparkan user ID). Regression test memverifikasi scope guild; `npm test` 106/106 lulus; build `93012f6` terdeploy. Tampilan kartu lewat sesi dashboard staf dan acceptance produksi fitur lain tetap belum diverifikasi.
 
 Keberadaan modul dan kelulusan unit test bukan bukti semua alur Discord berjalan end-to-end. Rincian per area dan bukti yang diperlukan dicatat di [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATRIX.md); hasil uji terkini ada di [TEST_REPORT_2026-12-17.md](TEST_REPORT_2026-12-17.md).
 

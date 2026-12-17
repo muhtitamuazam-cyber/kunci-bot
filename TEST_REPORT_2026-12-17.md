@@ -1,7 +1,7 @@
 # KUNCI BOT — Laporan Pengujian
 
 Tanggal: 17 Desember 2026  
-Build live: `4a39a07` · Application ID existing: `1545636382318272552`
+Build live: `93012f6` · Application ID existing: `1545636382318272552`
 
 ## Pemeriksaan live terbaru
 
@@ -15,12 +15,14 @@ PowerShell live smoke pada 14:06–14:17 UTC berhasil:
 
 Cek status live ulang 14:32 UTC mengonfirmasi build `4a39a07`, bot ready, 67 command unik (67 global/0 guild), Message Content Intent aktif, PostgreSQL connected, dan OpenRouter terkonfigurasi. Penghitung agregat runtime menunjukkan 1 request AI sukses, 0 gagal. Pemilik melaporkan `/ask` berfungsi; penghitung tersebut tidak memuat prompt dan tidak dapat mengaitkan request ke command tertentu.
 
+Sesudah push `93012f6`, startup sempat menampilkan `botReady=false`/DB belum tersambung dan satu request policy timeout. Beberapa detik kemudian status pulih: bot ready, command registration sukses, database connected, dan intent aktif. Smoke ulang 14:40–14:41 lulus: 67 command unik (67 global/0 guild), `/ask` dan `/gif` tepat satu masing-masing, ToS/Privacy 200, serta GET dashboard/staf/metrics dan POST AI test tanpa sesi seluruhnya 401. Penghitung AI ter-reset setelah restart; `/ask` belum diulang pada build baru.
+
 `npm run smoke:live` melalui Node gagal `UND_ERR_CONNECT_TIMEOUT` ke host HOKAS pada percobaan ini. PowerShell berhasil memeriksa endpoint yang sama, tetapi kegagalan jalur Node tetap dicatat.
 
 ## Pemeriksaan lokal terbaru
 
 - `npm test`: **106/106 lulus**, 0 gagal.
-- Regression test dashboard memastikan kartu Achievements baru hanya menghitung XP/koin guild saat ini; perubahan UI ini masih lokal dan belum dideploy.
+- Regression test dashboard memastikan kartu Achievements baru hanya menghitung XP/koin guild saat ini; kode tampil pada build live `93012f6`. Dashboard terautentikasi belum bisa diperiksa.
 - `npm audit --omit=dev --json`: 0 advisory untuk 49 dependency produksi.
 - `npm ls pg pg-protocol --depth=1`: `pg@8.23.1` memakai `pg-protocol@1.16.1`; registry npm masih menunjukkan versi tersebut sebagai terbaru pada pemeriksaan ini.
 - CVE-2026-142201 menyebut rentang tersebut terdampak; belum ada rilis perbaikan vendor yang tersedia. Hasil `npm audit` 0 tidak menghapus risiko ini. Kode menolak NUL literal dan encoded di `DATABASE_URL`; itu mitigasi input lokal, bukan pengganti patch dependency.
@@ -37,7 +39,7 @@ Cek status live ulang 14:32 UTC mengonfirmasi build `4a39a07`, bot ready, 67 com
 
 ## Acceptance yang belum terbukti
 
-- Verifikasi independen atas isi/jawaban `/ask` pada build `4a39a07`, uji memory/privacy live, dan pemicu fallback provider di production.
+- Uji `/ask` ulang pada build `93012f6`, uji memory/privacy live, dan pemicu fallback provider di production. Pemilik melaporkan `/ask` berfungsi sebelum deploy; jawaban tidak terekam.
 - Alur join/leave, auto-role dan verification, self-role button, XP/reward dan achievement; tindakan moderation; ticket/report; reminder/event/giveaway; aksi ekonomi; dan konfigurasi staf secara end-to-end.
 - Uji dashboard terautentikasi pasca-deploy. Endpoint tanpa sesi yang merespons 401 hanya membuktikan perlindungan akses anonim.
 - Kesamaan payload PostgreSQL dengan file produksi, restore produksi, backup tingkat penyedia, serta keberlanjutan uptime HOKAS gratis.
