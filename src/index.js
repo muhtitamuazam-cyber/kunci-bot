@@ -28,6 +28,7 @@ import { createStarboardReactionHandler } from './starboard.js';
 import { processMemberJoin, processMemberLeave } from './member-join.js';
 import { deliverEventReminder } from './event-reminders.js';
 import { setupGiveaway } from './giveaway-setup.js';
+import { deliverGiveawayEnd } from './giveaway-delivery.js';
 import { createCooldownGate, createWindowCounter } from './moderation-state.js';
 import { tryWriteAudit } from './audit-safety.js';
 
@@ -180,44 +181,16 @@ function updateInviteCache(guild) {
 function scheduleGiveaway(giveaway) {
   const wait = Math.max(0, giveaway.endsAt - Date.now());
   setTimeout(async () => {
-    const retry = (pending = giveaway) => setTimeout(() => scheduleGiveaway(pending), 60_000).unref();
-    let channelError;
-    let channel = await client.channels.fetch(giveaway.channelId).catch(error => { channelError = error; return null; });
-    if (!channel) {
-      if (channelError?.code === 10003 || channelError?.status === 404) cancelGiveaway(giveaway.messageId, 'announcement_channel_deleted');
-      else retry();
-      return;
-    }
-    if (!channel.isTextBased()) { cancelGiveaway(giveaway.messageId, 'announcement_channel_unavailable'); return; }
-    let row = giveaway;
-    if (row.status !== 'ending') {
-      let messageError;
-      const message = await channel.messages.fetch(giveaway.messageId).catch(error => { messageError = error; return null; });
-      if (!message) {
-        if (messageError?.code === 10008 || messageError?.status === 404) { cancelGiveaway(giveaway.messageId, 'giveaway_message_deleted'); return; }
-        retry(); return;
-      }
-      const reactionUsers = message.reactions.cache.get('🎉')?.users;
-      let users = [];
-      if (reactionUsers) {
-        try { users = [...(await reactionUsers.fetch()).values()]; }
-        catch { retry(); return; }
-      }
-      row = prepareGiveawayEnd(giveaway.messageId, chooseGiveawayWinner(users)?.id ?? null);
-      if (!row) return;
-    }
-    let announcementChannelError;
-    channel = await client.channels.fetch(row.channelId).catch(error => { announcementChannelError = error; return null; });
-    if (!channel) {
-      if (announcementChannelError?.code === 10003 || announcementChannelError?.status === 404) cancelGiveaway(row.messageId, 'announcement_channel_deleted');
-      else retry(row);
-      return;
-    }
-    if (!channel.isTextBased()) { cancelGiveaway(row.messageId, 'announcement_channel_unavailable'); return; }
-    const winner = row.winnerId;
-    const announcement = await channel.send({ content: winner ? `🏆 Selamat <@${winner}>! Kamu memenangkan **${row.prize}**.` : `Giveaway **${row.prize}** berakhir tanpa peserta.`, allowedMentions: winner ? { users: [winner] } : { parse: [] } }).catch(() => null);
-    if (!announcement) { retry(row); return; }
-    finishGiveaway(row.messageId);
+    const result = await deliverGiveawayEnd(giveaway, {
+      fetchChannel: channelId => client.channels.fetch(channelId),
+      fetchMessage: (channel, messageId) => channel.messages.fetch(messageId),
+      chooseWinner: chooseGiveawayWinner,
+      prepareEnd: prepareGiveawayEnd,
+      cancel: cancelGiveaway,
+      finish: finishGiveaway,
+      logError: (event, error) => console.error(event, error?.message ?? 'unknown'),
+    });
+    if (result.retry) setTimeout(() => scheduleGiveaway(result.giveaway ?? giveaway), 60_000).unref();
   }, wait);
 }
 

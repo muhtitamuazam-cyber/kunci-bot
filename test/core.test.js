@@ -20,6 +20,7 @@ import { processMemberJoin, processMemberLeave } from '../src/member-join.js';
 import { recordAuditSafely, tryWriteAudit } from '../src/audit-safety.js';
 import { deliverEventReminder } from '../src/event-reminders.js';
 import { setupGiveaway } from '../src/giveaway-setup.js';
+import { deliverGiveawayEnd } from '../src/giveaway-delivery.js';
 import { createCooldownGate, createWindowCounter } from '../src/moderation-state.js';
 import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
@@ -401,6 +402,57 @@ test('giveaway setup rolls back visible posts on persistence or reaction failure
   assert.equal(reactionFailure.rolledBack, true);
   assert.deepEqual(events, [['cancelled', message.id], 'deleted']);
   assert.deepEqual(logs, ['giveaway_persistence_error', 'giveaway_failure_audit_error']);
+});
+
+test('giveaway delivery persists one winner, retries failed announcement, and avoids duplicate retry after send', async () => {
+  const active = { messageId: 'giveaway-delivery', channelId: 'channel', prize: 'badge', status: 'active' };
+  let ending;
+  let payload;
+  let finishCalls = 0;
+  let channelFetches = 0;
+  const channel = {
+    isTextBased: () => true,
+    messages: { fetch: async () => ({ reactions: { cache: new Map([['🎉', { users: { fetch: async () => new Map([['bot', { id: 'bot', bot: true }], ['winner', { id: 'winner', bot: false }]]) } }]]) } }) },
+    send: async value => { payload = value; return { id: 'announcement' }; },
+  };
+  const completed = await deliverGiveawayEnd(active, {
+    fetchChannel: async () => { channelFetches += 1; return channel; },
+    fetchMessage: (target, id) => { assert.equal(target, channel); assert.equal(id, active.messageId); return channel.messages.fetch(id); },
+    chooseWinner: users => users.find(user => !user.bot),
+    prepareEnd: (id, winnerId) => { assert.equal(id, active.messageId); ending = { ...active, status: 'ending', winnerId }; return ending; },
+    cancel: () => assert.fail('giveaway should not be cancelled'),
+    finish: id => { finishCalls += 1; assert.equal(id, active.messageId); return { ...ending, status: 'completed' }; },
+  });
+  assert.equal(completed.status, 'completed');
+  assert.equal(channelFetches, 2);
+  assert.deepEqual(payload.allowedMentions, { users: ['winner'] });
+  assert.match(payload.content, /<@winner>/);
+
+  const logs = [];
+  const retry = await deliverGiveawayEnd(ending, {
+    fetchChannel: async () => ({ isTextBased: () => true, send: async () => { throw new Error('temporary send failure'); } }),
+    fetchMessage: () => assert.fail('ending state must retain the selected winner without reading reactions again'),
+    chooseWinner: () => assert.fail('winner must not be re-selected'),
+    prepareEnd: () => assert.fail('ending state must not be prepared twice'),
+    cancel: () => assert.fail('temporary delivery failure is retryable'),
+    finish: () => assert.fail('cannot finish if announcement failed'),
+    logError: event => logs.push(event),
+  });
+  assert.equal(retry.status, 'retry');
+  assert.equal(retry.retry, true);
+  assert.equal(retry.giveaway.winnerId, 'winner');
+  assert.deepEqual(logs, ['giveaway_announcement_error']);
+
+  const sentUnrecorded = await deliverGiveawayEnd(ending, {
+    fetchChannel: async () => ({ isTextBased: () => true, send: async () => ({ id: 'already-sent' }) }),
+    fetchMessage: () => assert.fail('ending state must not read reactions again'),
+    chooseWinner: () => assert.fail('winner must remain stable'),
+    prepareEnd: () => assert.fail('already ending'),
+    cancel: () => assert.fail('not cancelled'), finish: () => null,
+  });
+  assert.equal(sentUnrecorded.status, 'sent_unrecorded');
+  assert.equal(sentUnrecorded.retry, false);
+  assert.equal(finishCalls, 1);
 });
 
 test('events require an explicit timezone and retain one pending reminder across restart', () => {
