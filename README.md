@@ -30,7 +30,7 @@ Untuk mengaktifkan dashboard OAuth2, isi seluruh variabel berikut di HOKAS: `DIS
 
 ## Status verifikasi
 
-Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 63 slash commands, OpenRouter free routing, dan PostgreSQL untuk snapshots fitur. Production restore telah diverifikasi lewat restart. Discovery Status pada Discord Developer Portal menyatakan aplikasi siap diaktifkan; listing publik belum di-enable. Kebijakan KUNCI BOT tersedia pada `/terms-of-service` dan `/privacy-policy` di service; teks listing ada di [DISCOVERY_LISTING_DRAFT.md](DISCOVERY_LISTING_DRAFT.md). Penerimaan manual seluruh fitur Discord, knowledge approval MGL/AMK+69, dashboard staf penuh, dan backup level hosting masih belum selesai.
+Bot existing menggunakan Application ID `1545636382318272552`, deployment HOKAS, 63 slash commands, OpenRouter free routing, dan PostgreSQL untuk snapshots fitur. Production restore telah diverifikasi lewat restart. Discord Developer Portal mengonfirmasi Discovery aktif (“You're already in”); listing dapat memerlukan hingga 24 jam untuk muncul di permukaan publik. Kebijakan KUNCI BOT tersedia pada `/terms-of-service` dan `/privacy-policy` di service; teks listing ada di [DISCOVERY_LISTING_DRAFT.md](DISCOVERY_LISTING_DRAFT.md). Penerimaan manual seluruh fitur Discord, knowledge approval MGL/AMK+69, dashboard staf penuh, dan backup level hosting masih belum selesai. Preview Discovery masih menampilkan deskripsi lama untuk `/ask` dan metadata akses Presence yang belum mencerminkan pengaturan runtime terkini.
 
 ## Backup dan recovery JSON
 
