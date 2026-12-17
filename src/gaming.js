@@ -6,7 +6,9 @@ const file = path.resolve('data', 'gaming.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 function load() { try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); data.giveaways ??= {}; data.squads ??= {}; return data; } catch { return { lfg: {}, events: {}, tournaments: {}, giveaways: {}, squads: {} }; } }
 function save(data) { writeJsonFile(file, data); }
-export function createLfg(guildId, userId, game, details) { const data = load(); data.lfg[guildId] ??= []; const row = { id: `${Date.now()}`, userId, game, details, at: new Date().toISOString() }; data.lfg[guildId].push(row); save(data); return row; }
+function uniqueTimestampId(rows) { const used = new Set(rows.map(row => String(row.id))); let id = Date.now(); while (used.has(String(id))) id += 1; return String(id); }
+function zonedFutureTime(value) { if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return null; const timestamp = Date.parse(value); return Number.isFinite(timestamp) && timestamp > Date.now() ? timestamp : null; }
+export function createLfg(guildId, userId, game, details) { const data = load(); data.lfg[guildId] ??= []; const row = { id: uniqueTimestampId(data.lfg[guildId]), userId, game, details, at: new Date().toISOString() }; data.lfg[guildId].push(row); save(data); return row; }
 export function listLfg(guildId) { return load().lfg[guildId] ?? []; }
 export function createSquad(guildId, ownerId, name, game, capacity = 5) {
   const normalizedName = String(name).trim().replace(/\s+/g, ' ').slice(0, 60);
@@ -37,10 +39,11 @@ export function leaveSquad(guildId, squadId, userId) {
   save(data); return { ok: true, row, closed: row.status === 'closed' };
 }
 export function createEvent(guildId, userId, name, at, channelId) {
-  const eventAt = Date.parse(at);
-  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(at) || !Number.isFinite(eventAt) || eventAt <= Date.now() || !channelId) return null;
+  const eventAt = zonedFutureTime(at);
+  const normalizedName = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 100) : '';
+  if (!eventAt || !normalizedName || !channelId) return null;
   const data = load(); data.events[guildId] ??= [];
-  const row = { id: `${Date.now()}`, guildId, userId, name, at: new Date(eventAt).toISOString(), eventAt, channelId, reminderSent: false };
+  const row = { id: uniqueTimestampId(data.events[guildId]), guildId, userId, name: normalizedName, at: new Date(eventAt).toISOString(), eventAt, channelId, reminderSent: false };
   data.events[guildId].push(row); save(data); return row;
 }
 export function listEvents(guildId) { return load().events[guildId] ?? []; }
@@ -65,7 +68,22 @@ export function chooseGiveawayWinner(users, random = Math.random) {
   const participants = [...users].filter(user => !user.bot);
   return participants.length ? participants[Math.floor(random() * participants.length)] : null;
 }
-export function createTournament(guildId, userId, name, game, at) { const data = load(); data.tournaments ??= {}; data.tournaments[guildId] ??= []; const row = { id: `${Date.now()}`, userId, name, game, at, participants: [], createdAt: new Date().toISOString() }; data.tournaments[guildId].push(row); save(data); return row; }
+export function createTournament(guildId, userId, name, game, at) {
+  const eventAt = zonedFutureTime(at);
+  const normalizedName = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 100) : '';
+  const normalizedGame = typeof game === 'string' ? game.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
+  if (!eventAt || !normalizedName || !normalizedGame) return null;
+  const data = load(); data.tournaments ??= {}; data.tournaments[guildId] ??= [];
+  const row = { id: uniqueTimestampId(data.tournaments[guildId]), guildId, userId, name: normalizedName, game: normalizedGame, at: new Date(eventAt).toISOString(), eventAt, participants: [], createdAt: new Date().toISOString() };
+  data.tournaments[guildId].push(row); save(data); return row;
+}
 export function listTournaments(guildId) { const data = load(); return data.tournaments?.[guildId] ?? []; }
-export function registerTournament(guildId, tournamentId, userId) { const data = load(); const row = data.tournaments?.[guildId]?.find(item => item.id === tournamentId); if (!row) return { ok: false, reason: 'not_found' }; if (!row.participants.includes(userId)) row.participants.push(userId); save(data); return { ok: true, row }; }
+export function registerTournament(guildId, tournamentId, userId) {
+  const data = load(); const row = data.tournaments?.[guildId]?.find(item => String(item.id) === String(tournamentId));
+  if (!row) return { ok: false, reason: 'not_found' };
+  const eventAt = row.eventAt ?? Date.parse(row.at);
+  if (!Number.isFinite(eventAt) || eventAt <= Date.now()) return { ok: false, reason: 'closed', row };
+  if (row.participants.includes(userId)) return { ok: false, reason: 'already_registered', row };
+  row.participants.push(userId); save(data); return { ok: true, row };
+}
 export function randomTeams(ids, size = 2) { const pool = [...new Set(ids)].sort(() => Math.random() - 0.5); const teams = []; for (let i = 0; i < pool.length; i += size) teams.push(pool.slice(i, i + size)); return teams; }

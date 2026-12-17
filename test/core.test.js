@@ -170,9 +170,14 @@ test('squad lifecycle enforces ownership, membership and capacity', () => {
 
 test('tournament creation and registration persist', () => {
   const guild = `tournament-guild-${Date.now()}`;
-  const row = createTournament(guild, 'staff', 'KUNCI Cup', 'MGL', '2026-12-31');
+  const time = new Date(Date.now() + 60 * 60_000).toISOString();
+  const row = createTournament(guild, 'staff', 'KUNCI Cup', 'MGL', time);
+  assert.ok(row);
+  assert.equal(createTournament(guild, 'staff', 'Past Cup', 'MGL', '2020-01-01T00:00:00Z'), null);
+  assert.equal(createTournament(guild, 'staff', 'Ambiguous Cup', 'MGL', '2030-01-01T00:00:00'), null);
   assert.equal(listTournaments(guild)[0].id, row.id);
   assert.equal(registerTournament(guild, row.id, 'player').ok, true);
+  assert.equal(registerTournament(guild, row.id, 'player').reason, 'already_registered');
   assert.deepEqual(listTournaments(guild)[0].participants, ['player']);
 });
 

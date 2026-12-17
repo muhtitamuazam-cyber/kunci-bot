@@ -572,11 +572,14 @@ client.on(Events.InteractionCreate, async interaction => {
       const sub = interaction.options.getSubcommand();
       if (sub === 'create') {
         const row = createTournament(interaction.guildId, interaction.user.id, interaction.options.getString('name', true), interaction.options.getString('game', true), interaction.options.getString('time', true));
+        if (!row) { await interaction.reply({ content: 'Waktu harus ISO 8601 dengan zona waktu dan berada di masa depan; nama serta game tidak boleh kosong.', ephemeral: true }); return; }
         await interaction.reply(`🏆 Turnamen dibuat: **${row.name}** (${row.game})\nID: \`${row.id}\`\nWaktu: ${row.at}`);
       } else if (sub === 'list') {
         const rows = listTournaments(interaction.guildId); await interaction.reply(rows.length ? rows.map(row => `🏆 **${row.name}** — ${row.game} — ID \`${row.id}\` — ${row.participants.length} peserta`).join('\n') : 'Belum ada turnamen.');
       } else {
-        const result = registerTournament(interaction.guildId, interaction.options.getString('id', true), interaction.user.id); await interaction.reply(result.ok ? `✅ Kamu terdaftar di **${result.row.name}**.` : 'ID turnamen tidak ditemukan.');
+        const result = registerTournament(interaction.guildId, interaction.options.getString('id', true), interaction.user.id);
+        const message = result.ok ? `✅ Kamu terdaftar di **${result.row.name}**.` : result.reason === 'already_registered' ? `Kamu sudah terdaftar di **${result.row.name}**.` : result.reason === 'closed' ? 'Pendaftaran turnamen ini sudah ditutup.' : 'ID turnamen tidak ditemukan.';
+        await interaction.reply({ content: message, ephemeral: !result.ok });
       }
       return;
     }
