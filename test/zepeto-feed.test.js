@@ -71,3 +71,26 @@ test('poller retains unseen article IDs if Discord delivery fails', async () => 
   await poll();
   assert.equal(persisted, undefined);
 });
+
+test('poller checkpoints each successful send and drains backlogs oldest first in batches of five', async () => {
+  const guild = { id: 'guild' };
+  const feed = { channelId: 'channel', seenIds: [] };
+  const sent = [];
+  let failNext = true;
+  const client = { guilds: { cache: new Map([['guild', guild]]) }, channels: { fetch: async () => ({ guildId: 'guild', isTextBased: () => true, send: async payload => {
+    const id = payload.content.match(/articles\/(\d+)/)?.[1];
+    if (failNext && sent.length === 1) throw new Error('temporary Discord failure');
+    sent.push(id);
+  } }) } };
+  const updates = [];
+  const articles = Array.from({ length: 7 }, (_, index) => ({ id: String(index + 1), title: `Article ${index + 1}`, kind: 'Update aplikasi', url: `https://support.zepeto.me/hc/id/articles/${index + 1}` }));
+  const poll = createZepetoFeedPoller(client, { getFeeds: () => feed, updateSeen: (_guildId, ids) => { feed.seenIds = ids; updates.push(ids); }, fetchArticles: async () => articles, logger: { error() {} } });
+  assert.deepEqual(await poll(), { posted: 1 });
+  assert.deepEqual(feed.seenIds, ['1']);
+  failNext = false;
+  assert.deepEqual(await poll(), { posted: 5 });
+  assert.deepEqual(sent, ['1', '2', '3', '4', '5', '6']);
+  assert.deepEqual(await poll(), { posted: 1 });
+  assert.deepEqual(sent, ['1', '2', '3', '4', '5', '6', '7']);
+  assert.equal(updates.at(-1).length, 7);
+});

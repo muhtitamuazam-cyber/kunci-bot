@@ -5,7 +5,7 @@ const SOURCES = Object.freeze([
 
 export async function fetchZepetoArticles({ fetchImpl = fetch, signal } = {}) {
   const results = await Promise.all(SOURCES.map(async source => {
-    const response = await fetchImpl(source.url, { headers: { accept: 'application/json' }, signal });
+    const response = await fetchImpl(source.url, { headers: { accept: 'application/json' }, signal: signal ?? AbortSignal.timeout(10_000) });
     if (!response.ok) throw new Error(`zepeto_feed_http_${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.articles)) throw new Error('zepeto_feed_invalid_response');
@@ -39,12 +39,12 @@ export async function pollZepetoFeed(client, { getFeeds, updateSeen, fetchArticl
     try {
       const channel = await client.channels.fetch(feed.channelId);
       if (!channel?.isTextBased() || !channel.guildId || channel.guildId !== guild.id) continue;
-      for (const article of unseen.slice(-5)) {
+      for (const article of unseen.slice(0, 5)) {
         await channel.send({ content: formatZepetoAnnouncement(article), allowedMentions: { parse: [] } });
         known.add(article.id);
         posted++;
+        await updateSeen(guild.id, [...known]);
       }
-      updateSeen(guild.id, [...known]);
     } catch (error) {
       logger.error('zepeto_feed_delivery_error', String(error?.code ?? error?.message ?? 'unknown').slice(0, 80));
     }
