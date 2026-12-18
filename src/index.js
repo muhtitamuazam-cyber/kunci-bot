@@ -4,7 +4,7 @@ import { commands } from './commands.js';
 import { registerSlashCommands, shouldClearGuildCommands } from './command-registration.js';
 import { hasCommandPermission, requiredInteractionPermission } from './command-permissions.js';
 import { achievements, account, buy, claim, claimMission, gainXp, inventory, leaderboard, mission, shop, transfer, useItem } from './economy.js';
-import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, setMemoryEnabled } from './ai.js';
+import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, resetMemoryForUser, setMemoryEnabled } from './ai.js';
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, closeScrim, createEvent, createGiveaway, createLfg, createScrim, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listScrims, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerScrim, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, hasStarboardPost, isValidBirthday, markBirthdayAnnounced, markStarboardPosted, reports, resolveReport, setBirthday } from './social.js';
@@ -34,6 +34,7 @@ import { deliverGiveawayEnd } from './giveaway-delivery.js';
 import { createCooldownGate, createWindowCounter } from './moderation-state.js';
 import { auditNotice, tryWriteAudit } from './audit-safety.js';
 import { createZepetoFeedPoller, fetchZepetoArticles } from './zepeto-feed.js';
+import { applyLevelReward } from './level-rewards.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -79,27 +80,13 @@ function canManageRole(interaction, role) {
   if (interaction.user.id === interaction.guild.ownerId || interaction.member?.permissions?.has('Administrator')) return role.position < interaction.guild.members.me.roles.highest.position;
   return role.position < interaction.member.roles.highest.position && role.position < interaction.guild.members.me.roles.highest.position;
 }
-async function syncLevelReward(member, level) {
-  if (!member?.guild || !Number.isInteger(level)) return null;
-  const configured = getLevelRewards(member.guild.id);
-  const eligible = configured.filter(row => row.level <= level);
-  const targetRow = eligible.at(-1);
-  if (!targetRow) return null;
-  const botMember = member.guild.members.me;
-  const target = member.guild.roles.cache.get(targetRow.roleId);
-  if (!roleAssignableByBot(member.guild, target)) return null;
-  const previousRewardIds = new Set(eligible.filter(row => row.roleId !== target.id).map(row => row.roleId));
-  const previousRoles = member.roles.cache.filter(role => previousRewardIds.has(role.id) && role.position < botMember.roles.highest.position);
-  try {
-    if (previousRoles.size) await member.roles.remove(previousRoles, 'Replacing lower level reward role');
-    if (!member.roles.cache.has(target.id)) await member.roles.add(target, `Reached level ${level}`);
-    if (!member.roles.cache.has(target.id)) return null;
-    writeAuditSafely(member.guild.id, 'level_reward', client.user.id, member.id, `level:${targetRow.level} role:${target.id}`);
-    return target;
-  } catch (error) {
-    console.error('level_reward_error', error.message);
-    return null;
-  }
+function syncLevelReward(member, level) {
+  return applyLevelReward(member, level, {
+    getLevelRewards,
+    roleAssignableByBot,
+    recordAudit: (guildId, type, actorId, subjectId, detail) => { writeAuditSafely(guildId, type, actorId, subjectId, detail); },
+    logError: (event, error) => console.error(event, error?.message ?? error),
+  });
 }
 
 client.once(Events.ClientReady, async readyClient => {
@@ -409,8 +396,12 @@ client.on(Events.InteractionCreate, async interaction => {
         setMemoryEnabled(interaction.user.id, false); forgetMemoryForUser(interaction.user.id);
         await interaction.reply({ content: '✅ Penyimpanan riwayat AI dimatikan dan riwayat lama kamu dihapus di semua server.', ephemeral: true }); return;
       }
-      setMemoryEnabled(interaction.user.id, true);
-      await interaction.reply({ content: '✅ Penyimpanan riwayat AI diaktifkan kembali untuk percakapan berikutnya.', ephemeral: true }); return;
+      if (action === 'enable') {
+        setMemoryEnabled(interaction.user.id, true);
+        await interaction.reply({ content: '✅ Penyimpanan riwayat AI diaktifkan kembali untuk percakapan berikutnya.', ephemeral: true }); return;
+      }
+      const outcome = resetMemoryForUser(interaction.user.id);
+      await interaction.reply({ content: `✅ Riwayat AI kamu sudah dihapus (${outcome.removed} entri). Penyimpanan riwayat tetap ${outcome.enabled ? 'aktif' : 'nonaktif'}.`, ephemeral: true }); return;
     }
     if (interaction.commandName === 'verification') {
       const sub = interaction.options.getSubcommand();

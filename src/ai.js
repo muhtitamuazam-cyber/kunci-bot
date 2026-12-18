@@ -86,6 +86,11 @@ export function forgetMemoryForUser(userId) {
   writeMemory(data);
   return removed;
 }
+export function resetMemoryForUser(userId) {
+  if (typeof userId !== 'string' || !userId) throw new TypeError('A user ID is required.');
+  const removed = forgetMemoryForUser(userId);
+  return { removed, enabled: isMemoryEnabled(userId) };
+}
 
 async function requestCompletion(messages, fetchImpl, includeTools = true, maxTokens = 2_048, modelName = model) {
   const key = process.env.OPENROUTER_API_KEY;

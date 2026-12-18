@@ -1,9 +1,18 @@
 # Migrasi KUNCI BOT dari HOKAS ke VPS
 
-Status dokumen: **persiapan, menunggu VPS + domain dari pemilik**.
-Build live terakhir yang diverifikasi: `af9371f` (di atas `cac6a02`), 68 slash command global, smoke live lulus, 120/120 test lulus.
+Status dokumen: **opsional / ditunda — bukan rencana aktif**.
+Keputusan hosting per 2026-12-18: KUNCI BOT tetap berjalan di **HOKAS free plan ($0)** dengan Application ID existing `1545636382318272552`. VPS tidak dibeli, tidak ada migrasi, dan tidak ada bot/server baru. Runbook ini disimpan hanya sebagai fallback bila pemilik nanti memilih pindah ke VPS tanpa timer free tier.
 
-## Tujuan dan prinsip
+Build live terakhir yang diverifikasi saat keputusan diambil: `3c275e3` (68 slash command global, smoke live lulus, 120/120 test lulus sebelum penambahan tes build berikutnya).
+
+## Mengapa tetap di HOKAS free
+
+- Biaya $0/bulan dan bot existing sudah berjalan stabil di sana; database PostgreSQL existing bersifat remote sehingga tidak bergantung pada disk HOKAS.
+- Tradeoff yang diterima: paket free memiliki timer yang harus diperpanjang pemilik secara berkala melalui verifikasi di dashboard HOKAS (opsi +12/+24 jam, masing-masing sekali per 24 jam). Jika timer habis, container berhenti; ketentuan HOKAS menyebut container yang berhenti 3 hari dapat dihapus otomatis.
+- Kebutuhan uptime tanpa interaksi manual adalah alasan satu-satunya untuk pindah ke VPS atau upgrade berbayar. Upgrade termurah HOKAS Starter ($1/bulan, RAM lebih besar dan selalu-on) belum bisa dibeli karena halaman checkout berbayar sebelumnya terblokir geo (`ACCESS TO THIS PAGE IS RESTRICTED`); pemilik dapat menghubungi support HOKAS bila ingin jalur itu.
+- Selama tetap di HOKAS free, **pemilik** harus memperpanjang timer sebelum habis. Assistant tidak memiliki akses ke panel HOKAS dan tidak dapat melakukan verifikasi manusia tersebut.
+
+## Tujuan dan prinsip (jika suatu saat VPS diaktifkan)
 
 - Pindah hosting dari HOKAS free tier (timer renew berkala) ke VPS Ubuntu 24.04 LTS yang menyala 24/7 tanpa timer.
 - **Tidak membuat bot/aplikasi baru.** Application ID tetap `1545636382318272552`, token tetap, Server ID Discord `+KUNCI+ OFFICIAL` tetap, PostgreSQL `DATABASE_URL` tetap.

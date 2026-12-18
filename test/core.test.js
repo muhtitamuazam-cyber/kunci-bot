@@ -10,7 +10,7 @@ import { incrementInviteCount, inviteCount, inviteUseDeltas } from '../src/membe
 import { classifyAutomod, isAutomodExempt } from '../src/moderation-policy.js';
 import { clearLevelReward, clearStarboardChannel, clearVerificationRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setGoodbyeChannel, setLevelReward, setStarboardChannel, setVerificationRole, setWelcomeChannel } from '../src/config.js';
 import { createBackupSnapshot, runMigrations } from '../src/migrations.js';
-import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, retrieveKnowledge, setMemoryEnabled, testOpenRouter } from '../src/ai.js';
+import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, resetMemoryForUser, retrieveKnowledge, setMemoryEnabled, testOpenRouter } from '../src/ai.js';
 import { getAiUsageMetrics } from '../src/ai-usage.js';
 import { findCommonsGif, findGifSnapGif } from '../src/media.js';
 import { createStarboardReactionHandler } from '../src/starboard.js';
@@ -31,6 +31,7 @@ import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton, toggleSelfRole
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
 import { downloadEmojiAsset, isPublicIpv4, isValidEmojiName, parseEmojiAssetUrl } from '../src/emoji-asset.js';
+import { applyLevelReward } from '../src/level-rewards.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -881,6 +882,102 @@ test('level rewards persist in level order and validate IDs and levels', () => {
   clearLevelReward(guild, 5);
   clearLevelReward(guild, 10);
   assert.deepEqual(getLevelRewards(guild), []);
+});
+
+test('memory command exposes reset and reset clears history while preserving opt-out preference', () => {
+  const memoryCommand = commands.find(command => command.name === 'memory');
+  assert.deepEqual(memoryCommand.options.map(option => option.name), ['status', 'disable', 'enable', 'reset']);
+  const userId = `reset-${Date.now()}`;
+  const otherId = `other-${Date.now()}`;
+  const memoryFile = new URL('../data/ai-memory.json', import.meta.url);
+  const prior = fs.existsSync(memoryFile) ? fs.readFileSync(memoryFile, 'utf8') : null;
+  try {
+    const fixture = {
+      [`guild-a:${userId}`]: [{ role: 'user', content: 'private A' }],
+      [`guild-b:${userId}`]: [{ role: 'user', content: 'private B' }],
+      [`guild-a:${otherId}`]: [{ role: 'user', content: 'other user' }],
+      _preferences: {
+        [userId]: { enabled: false, updatedAt: '2026-12-18T00:00:00.000Z' },
+        [otherId]: { enabled: false, updatedAt: '2026-12-18T00:00:00.000Z' },
+      },
+    };
+    fs.writeFileSync(memoryFile, JSON.stringify(fixture));
+    assert.deepEqual(resetMemoryForUser(userId), { removed: 2, enabled: false });
+    const after = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
+    assert.equal(after[`guild-a:${userId}`], undefined);
+    assert.equal(after[`guild-b:${userId}`], undefined);
+    assert.deepEqual(after[`guild-a:${otherId}`], [{ role: 'user', content: 'other user' }]);
+    assert.equal(after._preferences[userId].enabled, false);
+    assert.equal(after._preferences[otherId].enabled, false);
+    assert.equal(isMemoryEnabled(userId), false);
+    assert.throws(() => resetMemoryForUser(''), /user ID is required/);
+  } finally {
+    if (prior === null) fs.rmSync(memoryFile, { force: true });
+    else fs.writeFileSync(memoryFile, prior);
+  }
+});
+
+test('level rewards assign the highest eligible role, replace lower rewards, and audit', async () => {
+  const guildId = 'level-reward-action-guild';
+  const low = { id: 'role-low', position: 2 };
+  const high = { id: 'role-high', position: 4 };
+  const roleCache = new Map([[low.id, low], [high.id, high]]);
+  const held = new Map([[low.id, low]]);
+  const added = [];
+  const removed = [];
+  const member = {
+    id: 'member-1',
+    client: { user: { id: 'bot-1' } },
+    guild: { id: guildId, roles: { cache: roleCache }, members: { me: { roles: { highest: { position: 10 } } } } },
+    roles: {
+      cache: {
+        get size() { return held.size; },
+        filter(predicate) {
+          const selected = new Map();
+          for (const [id, role] of held) if (predicate(role, id)) selected.set(id, role);
+          return selected;
+        },
+        has: id => held.has(id),
+      },
+      add: async (role, reason) => { added.push([role.id, reason]); held.set(role.id, role); },
+      remove: async (roles, reason) => {
+        for (const role of roles.values()) { removed.push([role.id, reason]); held.delete(role.id); }
+      },
+    },
+  };
+  const rewards = [{ level: 5, roleId: low.id }, { level: 10, roleId: high.id }, { level: 15, roleId: 'role-future' }];
+  const audits = [];
+  const logs = [];
+  const dependencies = {
+    getLevelRewards: guild => guild === guildId ? rewards : [],
+    roleAssignableByBot: (_guild, role) => Boolean(role),
+    recordAudit: (...args) => audits.push(args),
+    logError: (...args) => logs.push(args),
+  };
+
+  assert.equal(await applyLevelReward(member, 4, dependencies), null);
+  assert.equal(added.length + removed.length, 0);
+  assert.equal(await applyLevelReward(member, 12, dependencies), high);
+  assert.deepEqual(removed.map(([id]) => id), [low.id]);
+  assert.deepEqual(added.map(([id]) => id), [high.id]);
+  assert.equal(held.has(high.id), true);
+  assert.equal(held.has(low.id), false);
+  assert.deepEqual(audits, [[guildId, 'level_reward', 'bot-1', 'member-1', `level:10 role:${high.id}`]]);
+
+  assert.equal(await applyLevelReward(member, 20, { ...dependencies, roleAssignableByBot: () => false }), null);
+  assert.deepEqual(logs, []);
+  held.delete(high.id);
+  const brokenMember = {
+    ...member,
+    roles: {
+      ...member.roles,
+      cache: { get size() { return held.size; }, filter: () => new Map(), has: id => held.has(id) },
+      add: async () => { throw new Error('Missing Permissions'); },
+    },
+  };
+  assert.equal(await applyLevelReward(brokenMember, 12, dependencies), null);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0][0], 'level_reward_error');
 });
 
 test('schema migration is idempotent and versioned', () => {
