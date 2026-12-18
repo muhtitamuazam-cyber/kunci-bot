@@ -21,7 +21,7 @@ export function getGoodbyeChannel(guildId) { return load()[guildId]?.goodbyeChan
 export function getZepetoFeed(guildId) { return load()[guildId]?.zepetoFeed ?? null; }
 export function setZepetoFeed(guildId, feed) { const data = load(); data[guildId] ??= {}; data[guildId].zepetoFeed = { channelId: feed.channelId, seenIds: [...new Set(feed.seenIds ?? [])].slice(-200), enabledAt: feed.enabledAt ?? new Date().toISOString() }; save(data); }
 export function updateZepetoFeedSeen(guildId, seenIds) { const feed = getZepetoFeed(guildId); if (feed) setZepetoFeed(guildId, { ...feed, seenIds }); }
-export function clearZepetoFeed(guildId) { const data = load(); if (data[guildId]) delete data[guildId].zepetoFeed; save(data); }
+export function clearZepetoFeed(guildId) { const data = load(); data[guildId] ??= {}; data[guildId].zepetoFeed = { disabled: true }; save(data); }
 export function getLevelRewards(guildId) {
   return Object.entries(load()[guildId]?.levelRewards ?? {})
     .map(([level, roleId]) => ({ level: Number(level), roleId }))

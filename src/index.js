@@ -55,6 +55,8 @@ const moderationCooldown = createCooldownGate({ cooldownMs: 60_000, maxKeys: 20_
 const canRewardActivityXp = createActivityXpGate({ cooldownMs: 60_000 });
 const trackVoiceActivity = createVoiceActivityTracker({ minimumSessionMs: 10 * 60_000, rewardCooldownMs: 60 * 60_000 });
 const inviteCache = new Map();
+const KUNCI_GUILD_ID = '1507017917324333137';
+const KUNCI_ANNOUNCEMENTS_CHANNEL_ID = '1508210284488294511';
 const pollZepetoFeed = createZepetoFeedPoller(client, { getFeeds: getZepetoFeed, updateSeen: updateZepetoFeedSeen });
 let zepetoFeedTimer;
 const inviteFetchQueues = new Map();
@@ -102,6 +104,19 @@ async function syncLevelReward(member, level) {
 client.once(Events.ClientReady, async readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
   if (!zepetoFeedTimer) {
+    const existingFeed = getZepetoFeed(KUNCI_GUILD_ID);
+    const kunciGuild = readyClient.guilds.cache.get(KUNCI_GUILD_ID);
+    if (!existingFeed && kunciGuild) {
+      try {
+        const channel = await kunciGuild.channels.fetch(KUNCI_ANNOUNCEMENTS_CHANNEL_ID);
+        if (!channelWritableByBot(kunciGuild, channel)) throw new Error('announcement_channel_not_writable');
+        const baseline = await fetchZepetoArticles();
+        setZepetoFeed(KUNCI_GUILD_ID, { channelId: KUNCI_ANNOUNCEMENTS_CHANNEL_ID, seenIds: baseline.map(article => article.id) });
+        console.log('zepeto_feed_configured', KUNCI_ANNOUNCEMENTS_CHANNEL_ID, 'historical articles skipped');
+      } catch (error) {
+        console.error('zepeto_feed_auto_setup_error', String(error?.code ?? error?.message ?? 'unknown').slice(0, 80));
+      }
+    }
     void pollZepetoFeed().catch(error => console.error('zepeto_feed_poll_error', error?.message ?? 'unknown'));
     zepetoFeedTimer = setInterval(() => void pollZepetoFeed().catch(error => console.error('zepeto_feed_poll_error', error?.message ?? 'unknown')), 15 * 60_000);
     zepetoFeedTimer.unref();
@@ -443,7 +458,7 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({ content: `✅ Feed ZEPETO dimatikan.${auditNotice(audited)}`, ephemeral: true });
       } else {
         const feed = getZepetoFeed(interaction.guildId);
-        await interaction.reply({ content: feed ? `Feed ZEPETO aktif di <#${feed.channelId}>. Pemeriksaan berjalan tiap 15 menit.` : 'Feed ZEPETO belum diatur. Staff dapat memakai `/zepetofeed set`.', ephemeral: true });
+        await interaction.reply({ content: feed?.channelId ? `Feed ZEPETO aktif di <#${feed.channelId}>. Pemeriksaan berjalan tiap 15 menit.` : feed?.disabled ? 'Feed ZEPETO sedang dimatikan.' : 'Feed ZEPETO belum diatur. Staff dapat memakai `/zepetofeed set`.', ephemeral: true });
       }
       return;
     }

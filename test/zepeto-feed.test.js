@@ -23,7 +23,7 @@ test('ZEPETO feed configuration persists a deduplicated, bounded cursor by guild
     assert.equal(feed.seenIds.length, 200);
   } finally {
     clearZepetoFeed(guildId);
-    assert.equal(getZepetoFeed(guildId), null);
+    assert.deepEqual(getZepetoFeed(guildId), { disabled: true });
   }
 });
 

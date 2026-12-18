@@ -27,6 +27,7 @@ for (const key of ['applicationId', 'commands', 'model', 'knowledgeBase', 'oauth
 if (!Number.isInteger(status.commands) || status.commands < 1) throw new Error(`invalid registered command count: ${status.commands}`);
 if (status.applicationId !== expectedApplicationId) throw new Error(`unexpected Discord Application ID: ${status.applicationId}`);
 if (status.botReady !== true) throw new Error('Discord bot is not ready');
+if (status.zepetoFeedGuilds < 1) throw new Error('ZEPETO announcement feed is not configured for any guild');
 if (status.commandRegistration?.ok !== true) throw new Error(`Discord command registration was not verified: ${status.commandRegistration?.lastErrorCode || 'pending'}`);
 if (status.commandRegistration.globalCount !== status.commands) throw new Error(`Discord registered ${status.commandRegistration.globalCount} commands, expected ${status.commands}`);
 if (!Array.isArray(commands)) throw new Error('/api/commands did not return a command list');
