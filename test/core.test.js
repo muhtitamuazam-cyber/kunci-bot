@@ -1009,13 +1009,15 @@ test('AI knowledge retrieval maps Indonesian rule questions to the rules section
   assert.ok(Array.isArray(result.rules));
   assert.equal(result.topics, undefined);
   assert.ok(result.rules.some(rule => rule.includes('spam')));
+  assert.ok(result.sanctions.includes('Peringatan resmi.'));
 });
 
 test('AI knowledge retrieval includes missing-detail guidance with community topics', () => {
   const result = JSON.parse(retrieveKnowledge('Apa itu MGL dan AMK+69?'));
   assert.ok(result.topics.includes('MGL'));
   assert.ok(result.topics.includes('AMK+69'));
-  assert.match(result.note, /informasi spesifik belum ada/);
+  assert.equal(result.serverTag.value, 'MGL');
+  assert.match(result.note, /kepanjangan Server Tag MGL atau rincian AMK\+69/);
 });
 
 test('AI rejects invalid input before provider configuration lookup', async () => {
@@ -1214,7 +1216,7 @@ test('AI tool calling is limited to read-only community knowledge search', async
     assert.deepEqual(calls[0].tools.map(tool => tool.function.name), ['search_community_knowledge']);
     assert.equal(calls[1].tools, undefined, 'tool execution is bounded to one read-only call');
     const toolResult = calls[1].messages.find(message => message.role === 'tool');
-    assert.ok(JSON.parse(toolResult.content).rules.includes('Hormati member lain.'));
+  assert.ok(JSON.parse(toolResult.content).rules.some(rule => rule.includes('spam')));
   } finally {
     if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = previous;
@@ -1234,7 +1236,7 @@ test('AI grounds explicit community identity answers in the knowledge base', asy
   }
 });
 
-test('AI answers undocumented MGL and AMK+69 details without asking the model to guess', async () => {
+test('AI answers the documented MGL server tag and withholds undocumented AMK+69 details', async () => {
   const previous = process.env.OPENROUTER_API_KEY;
   process.env.OPENROUTER_API_KEY = 'test-key';
   let providerCalled = false;
@@ -1242,8 +1244,9 @@ test('AI answers undocumented MGL and AMK+69 details without asking the model to
     const result = await askOpenRouter('Apa itu MGL dan AMK+69?', null, { fetchImpl: async () => { providerCalled = true; throw new Error('must not call provider for undocumented community specifics'); } });
     assert.equal(providerCalled, false);
     assert.equal(result.grounded, true);
-    assert.match(result.text, /hanya mencantumkan \*\*MGL dan AMK\+69\*\* sebagai topik/);
-    assert.match(result.text, /Rincian tentang topik tersebut belum tersedia/);
+    assert.match(result.text, /MGL tercantum sebagai server tag KUNCI/);
+    assert.match(result.text, /Kepanjangan dan konteks tag itu belum dijelaskan/);
+    assert.match(result.text, /Rincian resmi tentang \*\*AMK\+69\*\* belum ditemukan/);
   } finally {
     if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
     else process.env.OPENROUTER_API_KEY = previous;

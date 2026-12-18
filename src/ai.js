@@ -11,7 +11,9 @@ const aiRateLimiter = createSlidingWindowRateLimiter({ limit: 8, windowMs: 60_00
 const knowledgeAliases = {
   community: new Set(['community', 'komunitas', 'server', 'guild']),
   rules: new Set(['rule', 'rules', 'aturan', 'peraturan', 'ketentuan', 'larangan', 'promosi', 'spam', 'scam', 'phishing']),
+  sanctions: new Set(['rule', 'rules', 'aturan', 'peraturan', 'ketentuan', 'larangan', 'sanksi']),
   topics: new Set(['topic', 'topics', 'topik', 'game', 'gaming', 'mgl', 'amk', 'point', 'blank']),
+  serverTag: new Set(['mgl', 'tag']),
 };
 fs.mkdirSync(path.dirname(memoryFile), { recursive: true });
 function knowledge() { try { return fs.readFileSync(path.resolve('data', 'knowledge.json'), 'utf8'); } catch { return '{}'; } }
@@ -22,7 +24,7 @@ export function retrieveKnowledge(query) {
   const entries = Object.entries(source);
   const selected = entries.filter(([key, value]) => {
     if (terms.some(term => knowledgeAliases[key]?.has(term))) return true;
-    const text = `${key} ${Array.isArray(value) ? value.join(' ') : String(value)}`.toLocaleLowerCase('id-ID');
+    const text = `${key} ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`.toLocaleLowerCase('id-ID');
     return terms.some(term => text.includes(term));
   });
   const result = selected.length
@@ -46,8 +48,13 @@ function groundedTopicAvailabilityAnswer(query) {
     return normalized === 'mgl' ? /\bmgl\b/i.test(text) : normalized === 'amk+69' ? /amk\s*\+?\s*69/i.test(text) : false;
   });
   if (!mentioned.length) return null;
-  const names = mentioned.join(' dan ');
-  return `Knowledge base komunitas hanya mencantumkan **${names}** sebagai topik. Rincian tentang topik tersebut belum tersedia; tanyakan kepada staff agar mendapat informasi yang benar.`;
+  const answers = mentioned.map(topic => {
+    if (String(topic).toLocaleLowerCase('id-ID') === 'mgl' && source.serverTag?.value) {
+      return `Di kanal #peraturan, **${source.serverTag.value} tercantum sebagai server tag KUNCI**. Kepanjangan dan konteks tag itu belum dijelaskan di sumber resmi yang tersedia; tanyakan kepada staff.`;
+    }
+    return `Rincian resmi tentang **${topic}** belum ditemukan di kanal komunitas yang diperiksa; tanyakan kepada staff agar mendapat informasi yang benar.`;
+  });
+  return answers.join('\n');
 }
 function safeHistory(history) {
   if (!Array.isArray(history)) return [];

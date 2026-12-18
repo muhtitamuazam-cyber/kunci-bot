@@ -1,10 +1,21 @@
 {
   "community": "+KUNCI+ OFFICIAL",
+  "serverTag": {
+    "value": "MGL",
+    "source": "Pesan peraturan resmi di kanal #peraturan menyebut Server Tag: MGL. Sumber ini tidak menjelaskan kepanjangan atau konteks tag tersebut."
+  },
   "rules": [
-    "Hormati member lain.",
-    "Dilarang spam, scam, phishing, dan konten ilegal.",
-    "Ikuti arahan staff dan gunakan channel sesuai topik."
+    "Jangan melakukan pelecehan, perundungan, ujaran kebencian, atau provokasi SARA.",
+    "Jangan membahas, membagikan, atau menggunakan cheat, hack, exploit, maupun modifikasi ilegal; pelanggaran ini dapat dikenai ban permanen.",
+    "Jangan spam teks atau mention, salah kamar, atau mengganggu komunikasi voice dengan earrape atau trolling.",
+    "Jangan promosi tanpa izin admin. Jangan menyebarkan hoaks, phishing, malware, atau data pribadi orang lain."
+  ],
+  "sanctions": [
+    "Peringatan resmi.",
+    "Pembatasan akses seperti timeout atau mute.",
+    "Pengeluaran dari server melalui kick atau ban."
   ],
   "topics": ["MGL", "AMK+69", "gaming", "mabar", "Point Blank"],
-  "note": "Jika informasi spesifik belum ada di knowledge base, AI harus mengaku tidak tahu dan menyarankan bertanya kepada staff."
+  "note": "Untuk arti kepanjangan Server Tag MGL atau rincian AMK+69, informasi resmi belum tersedia; arahkan member ke staff dan jangan menebak.",
+  "sourceNote": "Rules dan Server Tag berasal dari pesan resmi #peraturan di Discord +KUNCI+ OFFICIAL. Pencarian server untuk AMK/AMK+69 tidak menemukan keterangan resmi."
 }
