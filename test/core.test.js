@@ -29,6 +29,8 @@ import { createActivityXpGate } from '../src/activity-xp.js';
 import { createVoiceActivityTracker } from '../src/voice-activity.js';
 import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton, toggleSelfRole } from '../src/self-role-panel.js';
 import fs from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { downloadEmojiAsset, isPublicIpv4, isValidEmojiName, parseEmojiAssetUrl } from '../src/emoji-asset.js';
 
 test('all slash command names are unique and valid', () => {
   const names = commands.map(command => command.name);
@@ -54,6 +56,57 @@ test('emoji center categories filter existing server names without inventing ass
   for (const commandName of ['emoji', 'emojilist', 'randomemoji', 'sticker', 'randomsticker']) {
     assert.equal(commands.find(command => command.name === commandName).options[0].name, 'category');
   }
+});
+
+test('addemoji validates names, HTTPS URLs, and public IPv4 destinations', () => {
+  assert.equal(isValidEmojiName('mgl_win_1'), true);
+  assert.equal(isValidEmojiName('x'), false);
+  assert.equal(isValidEmojiName('bad-name'), false);
+  assert.equal(isValidEmojiName('x'.repeat(33)), false);
+  assert.equal(parseEmojiAssetUrl('https://cdn.example.com/emoji.png').hostname, 'cdn.example.com');
+  for (const url of ['http://cdn.example.com/e.png', 'https://user:pass@cdn.example.com/e.png', 'https://127.0.0.1/e.png', 'https://metadata.internal/e.png', 'https://cdn.example.com:8443/e.png']) {
+    assert.throws(() => parseEmojiAssetUrl(url));
+  }
+  for (const ip of ['0.1.2.3', '10.0.0.1', '100.64.0.1', '127.0.0.1', '169.254.169.254', '172.20.0.1', '192.168.1.1', '198.18.0.1', '224.0.0.1']) assert.equal(isPublicIpv4(ip), false, ip);
+  assert.equal(isPublicIpv4('93.184.216.34'), true);
+});
+
+test('addemoji downloader pins a public DNS result and accepts only bounded image bytes', async () => {
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  let pinnedAddress;
+  const attachment = await downloadEmojiAsset('https://cdn.example.com/emoji.png', {
+    lookup: async () => [{ address: '127.0.0.1', family: 4 }, { address: '93.184.216.34', family: 4 }],
+    request: (_url, options) => {
+      const req = new EventEmitter();
+      req.setTimeout = () => {};
+      req.destroy = () => {};
+      req.end = () => {
+        options.lookup('cdn.example.com', {}, (error, address, family) => {
+          assert.ifError(error);
+          assert.equal(family, 4);
+          pinnedAddress = address;
+          const response = new EventEmitter();
+          response.statusCode = 200;
+          response.headers = { 'content-type': 'image/png', 'content-length': String(png.length) };
+          req.emit('response', response);
+          response.emit('data', png);
+          response.emit('end');
+        });
+      };
+      return req;
+    },
+  });
+  assert.equal(pinnedAddress, '93.184.216.34');
+  assert.equal(attachment, `data:image/png;base64,${png.toString('base64')}`);
+});
+
+test('addemoji downloader rejects DNS results that are only private', async () => {
+  let requested = false;
+  await assert.rejects(downloadEmojiAsset('https://cdn.example.com/emoji.png', {
+    lookup: async () => [{ address: '169.254.169.254', family: 4 }],
+    request: () => { requested = true; throw new Error('must not request private host'); },
+  }), /public_address_required/);
+  assert.equal(requested, false);
 });
 
 test('shop exposes virtual items only', () => {

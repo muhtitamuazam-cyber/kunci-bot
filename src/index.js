@@ -19,6 +19,7 @@ import { closeJsonPersistence, flushJsonPersistence, initJsonPersistence, initPo
 import { setDashboardClient } from './dashboard.js';
 import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from './tickets.js';
 import { filterEmojiCategory } from './emoji-center.js';
+import { downloadEmojiAsset, isValidEmojiName } from './emoji-asset.js';
 import { channelWritableByBot, hasEffectiveVerificationRole, roleAssignableByBot } from './discord-config-validation.js';
 import { createActivityXpGate } from './activity-xp.js';
 import { createVoiceActivityTracker } from './voice-activity.js';
@@ -646,8 +647,25 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === 'addemoji') {
       if (!interaction.guild) { await interaction.reply({ content: 'Command ini hanya tersedia di server.', ephemeral: true }); return; }
-      const emoji = await interaction.guild.emojis.create({ attachment: interaction.options.getString('url', true), name: interaction.options.getString('name', true) });
-      await interaction.reply(`✅ Emoji ${emoji} berhasil ditambahkan.`);
+      const name = interaction.options.getString('name', true);
+      if (!isValidEmojiName(name)) { await interaction.reply({ content: 'Nama emoji harus 2–32 karakter: huruf, angka, atau garis bawah.', ephemeral: true }); return; }
+      await interaction.deferReply({ ephemeral: true });
+      try {
+        const attachment = await downloadEmojiAsset(interaction.options.getString('url', true));
+        const emoji = await interaction.guild.emojis.create({ attachment, name });
+        await interaction.editReply(`✅ Emoji ${emoji} berhasil ditambahkan.`);
+      } catch (error) {
+        const messages = {
+          invalid_url: 'URL gambar tidak valid.', https_required: 'Gunakan URL HTTPS tanpa kredensial dan port khusus.',
+          invalid_host: 'Host URL tidak diizinkan.', dns_failed: 'Host gambar tidak dapat diperiksa.',
+          public_address_required: 'URL harus mengarah ke host publik.', request_timeout: 'Server gambar terlalu lama merespons.',
+          request_failed: 'Gambar gagal diunduh.', response_not_ok: 'Server gambar tidak mengirim respons yang valid.',
+          unsupported_image_type: 'Gunakan gambar PNG, JPEG, GIF, atau WebP.', file_too_large: 'Ukuran gambar maksimal 8 MB.',
+          invalid_image: 'Isi file tidak cocok dengan tipe gambar yang dipilih.',
+        };
+        console.error('addemoji_error', String(error?.code ?? error?.message ?? 'unknown').slice(0, 60));
+        await interaction.editReply(messages[error?.message] || 'Emoji belum dapat ditambahkan. Periksa izin Manage Expressions dan batas emoji server.');
+      }
       return;
     }
     if (interaction.commandName === 'role') {
