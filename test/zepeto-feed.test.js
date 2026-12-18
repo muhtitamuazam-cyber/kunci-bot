@@ -72,6 +72,21 @@ test('poller retains unseen article IDs if Discord delivery fails', async () => 
   assert.equal(persisted, undefined);
 });
 
+test('poller logs unavailable or cross-guild channels and keeps articles eligible for retry', async () => {
+  const errors = [];
+  const guild = { id: 'guild' };
+  const client = { guilds: { cache: new Map([['guild', guild]]) }, channels: { fetch: async () => ({ guildId: 'other-guild', isTextBased: () => true }) } };
+  const poll = createZepetoFeedPoller(client, {
+    getFeeds: () => ({ channelId: 'channel', seenIds: [] }),
+    updateSeen: () => assert.fail('unavailable channel must not advance the delivery cursor'),
+    fetchArticles: async () => [{ id: 'retry', title: 'Retry me', kind: 'Update aplikasi', url: 'https://support.zepeto.me/hc/id/articles/2' }],
+    logger: { error: (...args) => errors.push(args) },
+  });
+  assert.deepEqual(await poll(), { posted: 0 });
+  assert.equal(errors[0][0], 'zepeto_feed_channel_unavailable');
+  assert.match(errors[0][1], /guild:guild;channel:channel/);
+});
+
 test('poller checkpoints each successful send and drains backlogs oldest first in batches of five', async () => {
   const guild = { id: 'guild' };
   const feed = { channelId: 'channel', seenIds: [] };

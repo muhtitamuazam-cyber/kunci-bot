@@ -38,7 +38,10 @@ export async function pollZepetoFeed(client, { getFeeds, updateSeen, fetchArticl
     if (!unseen.length) continue;
     try {
       const channel = await client.channels.fetch(feed.channelId);
-      if (!channel?.isTextBased() || !channel.guildId || channel.guildId !== guild.id) continue;
+      if (!channel?.isTextBased() || !channel.guildId || channel.guildId !== guild.id) {
+        logger.error('zepeto_feed_channel_unavailable', `guild:${guild.id};channel:${feed.channelId}`);
+        continue;
+      }
       for (const article of unseen.slice(0, 5)) {
         await channel.send({ content: formatZepetoAnnouncement(article), allowedMentions: { parse: [] } });
         known.add(article.id);
@@ -46,7 +49,7 @@ export async function pollZepetoFeed(client, { getFeeds, updateSeen, fetchArticl
         await updateSeen(guild.id, [...known]);
       }
     } catch (error) {
-      logger.error('zepeto_feed_delivery_error', String(error?.code ?? error?.message ?? 'unknown').slice(0, 80));
+      logger.error('zepeto_feed_delivery_error', `guild:${guild.id};channel:${feed.channelId};code:${String(error?.code ?? error?.message ?? 'unknown').slice(0, 80)}`);
     }
   }
   return { posted };
