@@ -24,7 +24,7 @@ import { deliverGiveawayEnd } from '../src/giveaway-delivery.js';
 import { createCooldownGate, createWindowCounter } from '../src/moderation-state.js';
 import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from '../src/tickets.js';
 import { filterEmojiCategory, emojiCategories } from '../src/emoji-center.js';
-import { channelWritableByBot, roleAssignableByBot } from '../src/discord-config-validation.js';
+import { channelWritableByBot, hasEffectiveVerificationRole, roleAssignableByBot } from '../src/discord-config-validation.js';
 import { createActivityXpGate } from '../src/activity-xp.js';
 import { createVoiceActivityTracker } from '../src/voice-activity.js';
 import { createSelfRolePanelRow, isSelfRole, parseSelfRoleButton, toggleSelfRole } from '../src/self-role-panel.js';
@@ -624,6 +624,13 @@ test('audit log persists role and configuration actions by guild', () => {
   assert.equal(row.subjectId, 'member-subject');
   assert.equal(row.detail, 'role:member-role');
   assert.ok(Number.isFinite(Date.parse(row.at)));
+});
+
+test('verification role is ineffective when it matches the automatic join role', () => {
+  assert.equal(hasEffectiveVerificationRole('member', 'member'), false);
+  assert.equal(hasEffectiveVerificationRole('member', 'verified'), true);
+  assert.equal(hasEffectiveVerificationRole(null, 'verified'), true);
+  assert.equal(hasEffectiveVerificationRole(null, null), false);
 });
 
 test('bot role configuration rejects missing permissions and unsafe hierarchy', () => {

@@ -6,6 +6,10 @@ export function roleAssignableByBot(guild, role) {
   );
 }
 
+export function hasEffectiveVerificationRole(autoRoleId, verificationRoleId) {
+  return Boolean(verificationRoleId && verificationRoleId !== autoRoleId);
+}
+
 export function channelWritableByBot(guild, channel) {
   const botMember = guild?.members?.me;
   return Boolean(

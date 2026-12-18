@@ -19,7 +19,7 @@ import { closeJsonPersistence, flushJsonPersistence, initJsonPersistence, initPo
 import { setDashboardClient } from './dashboard.js';
 import { closeTicketChannel, createTicketChannel, findOpenTicket, ticketChannelName, ticketPermissionOverwrites } from './tickets.js';
 import { filterEmojiCategory } from './emoji-center.js';
-import { channelWritableByBot, roleAssignableByBot } from './discord-config-validation.js';
+import { channelWritableByBot, hasEffectiveVerificationRole, roleAssignableByBot } from './discord-config-validation.js';
 import { createActivityXpGate } from './activity-xp.js';
 import { createVoiceActivityTracker } from './voice-activity.js';
 import { buildHelpMessage } from './help.js';
@@ -465,6 +465,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === 'verify') {
       const roleId = getVerificationRole(interaction.guildId); const role = roleId ? interaction.guild.roles.cache.get(roleId) : null;
       if (!role) { await interaction.reply({ content: 'Sistem verifikasi belum dikonfigurasi staff.', ephemeral: true }); return; }
+      if (!hasEffectiveVerificationRole(getAutoRole(interaction.guildId), roleId)) { await interaction.reply({ content: 'Verifikasi belum efektif: role ini juga diberikan otomatis saat member bergabung. Staff perlu memilih role verifikasi berbeda dan membatasi kanal anggota untuk role tersebut.', ephemeral: true }); return; }
       if (!roleAssignableByBot(interaction.guild, role)) { await interaction.reply({ content: 'Bot tidak memiliki izin atau role verifikasi tidak aman/berada terlalu tinggi.', ephemeral: true }); return; }
       await interaction.member.roles.add(role, 'Member self-verification'); const audited = writeAuditSafely(interaction.guildId, 'verification_completed', interaction.user.id, interaction.user.id, `role:${role.id}`); await interaction.reply({ content: `✅ Kamu berhasil diverifikasi dengan role ${role}.${auditNotice(audited)}`, ephemeral: true });
       return;
