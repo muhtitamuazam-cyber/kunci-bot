@@ -19,7 +19,7 @@ These steps require a server administrator in Discord. Record the resulting sett
 
 ## Verified live state
 
-- Dashboard identifies the server as `+KUNCI+ OFFICIAL` with 1,175 members. At the latest live check, the bot ran build `4e246c7`; 68 global slash commands were registered, PostgreSQL was connected, and the ZEPETO feed reported one configured guild.
+- Dashboard identifies the server as `+KUNCI+ OFFICIAL` with 1,175 members. Latest live smoke check reports build `cac6a02`; 68 global slash commands were registered, PostgreSQL was connected, and the ZEPETO feed reported one configured guild.
 - Bot-writable text channels include `#pengumuman`, `#peraturan`, `#selamat-datang`, `#mod-log`, `#starboard`, `#supporter-chat`, `#supporter-stage`, `#supporter-updates`, `#+KUNCI+ FM/WAR`, `#+KUNCI+ MEMBER`, `#+KUNCI+ STAF`, `#+KUNCI+ UMUM`, `#🔴RED TEAM`, `#🔵BLUE TEAM`, and `#afk-room`. Discord also showed `#exclusive-content` as a post-oriented forum surface.
 - Existing server configuration sends welcome and goodbye notices to `#selamat-datang`, assigns `+KUNCI+ Member` automatically, uses that same role for `/verify`, and sends starboard posts to `#starboard`.
 - The dashboard showed two upcoming events and one upcoming tournament, with no active LFG posts, squads, scrims, or giveaways at the time inspected. Engagement data covered 10 accounts; the emoji center showed 0 custom emoji and 5 stickers.
@@ -30,7 +30,7 @@ These steps require a server administrator in Discord. Record the resulting sett
 - Official Indonesian ZEPETO avatar-app announcements and app updates are checked every 15 minutes and routed to `#pengumuman`. This is implemented and live, but it does not satisfy the Point Blank/Zepetto Discord relay requested by the owner. Startup verifies that the bot can write to that channel, records current article IDs as a baseline, and skips old posts. `/zepetofeed status`, `/preview`, `/set`, and `/disable` are available to staff.
 - Database reconnects successfully after transient timeouts; the latest live smoke check reported bot ready and PostgreSQL connected.
 - `/verify` now warns members when the verification role is also the automatic join role, instead of reporting a misleading successful verification. The server role and channel-overwrite configuration itself is unchanged.
-- Feed poller logging for unavailable/cross-guild channels is deployed in build `b0ddc7d`; the full local suite passed 117/117 before deploy. This improves bot observability but does not implement the Point Blank/Zepetto source relay.
+- Feed poller logging for unavailable/cross-guild channels is deployed. Build `be2e37c` assigns the member role before invite lookup; `3c62c12` hardens `/addemoji` downloads; `cac6a02` adds rules/sanctions and the MGL server tag from KUNCI `#peraturan` to AI knowledge. Live health and smoke checks pass, and local tests passed 120/120. This does not implement the Point Blank/Zepetto source relay (native Discord Follow handles that relay).
 
 ## Esports and gaming setup recommendations
 
@@ -50,7 +50,7 @@ Discord's [Forum Channels](https://support.discord.com/hc/en-us/articles/6208479
 
 ## Live delta — 2026-12-18
 
-- HOKAS smoke check passed at 2026-12-18 03:09 UTC on build `b0ddc7d`: existing Application ID, bot ready, 68 global commands (0 guild), OpenRouter free model configured, knowledge base enabled, one ZEPETO feed guild, PostgreSQL connected, and JSON persistence connected with seven snapshots. Anonymous dashboard/AI-test requests correctly received 401; a separate authenticated provider test is recorded below.
+- HOKAS smoke check passed on build `cac6a02`: existing Application ID, bot ready, 68 global commands (0 guild), OpenRouter free model configured, knowledge base enabled, one ZEPETO feed guild, PostgreSQL connected, and JSON persistence connected with seven snapshots. Anonymous dashboard/AI-test requests correctly received 401; the authenticated dashboard session expired after restart, so no new provider test was run.
 - Authenticated dashboard's fixed AI-provider test returned “Provider merespons · 4106 ms”. Dashboard's recent audit list also contained live `voice_xp` awards; provider routing and voice XP have runtime evidence.
 - Verified official Zepetto PB `#🚨maintenance🚨` and `#📣pengumuman` each appear exactly once under KUNCI Server Settings → Integrations → Channels Followed; both post into KUNCI `#pengumuman`.
 - Removed two duplicate subscriptions from the official announcement channel after owner approval; left its single subscription and the maintenance subscription intact.
