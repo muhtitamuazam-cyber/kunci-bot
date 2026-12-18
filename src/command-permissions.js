@@ -6,6 +6,7 @@ const commandPermissions = Object.freeze({
   levelrole: 'ManageRoles',
   verification: 'ManageRoles',
   starboard: 'ManageChannels',
+  zepetofeed: 'ManageChannels',
   giveaway: 'ManageEvents',
   timeout: 'ModerateMembers',
   kick: 'KickMembers',

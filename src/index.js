@@ -8,7 +8,7 @@ import { askOpenRouter, forgetMemoryForUser, isMemoryEnabled, setMemoryEnabled }
 import { addWarning, auditLog, getWarnings, writeAudit } from './moderation.js';
 import { activeGiveaways, cancelGiveaway, chooseGiveawayWinner, closeLfg, closeScrim, createEvent, createGiveaway, createLfg, createScrim, createSquad, createTournament, finishGiveaway, joinLfg, joinSquad, leaveLfg, leaveSquad, listEvents, listLfg, listScrims, listSquads, listTournaments, markEventReminderSent, pendingEventReminders, prepareGiveawayEnd, randomTeams, registerScrim, registerTournament } from './gaming.js';
 import { birthdayDateParts, birthdays, createReport, hasBirthdayAnnouncement, hasStarboardPost, isValidBirthday, markBirthdayAnnounced, markStarboardPosted, reports, resolveReport, setBirthday } from './social.js';
-import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, getAutoRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole } from './config.js';
+import { clearAutoRole, clearLevelReward, clearStarboardChannel, clearVerificationRole, clearZepetoFeed, getAutoRole, getGoodbyeChannel, getLevelRewards, getStarboardChannel, getVerificationRole, getWelcomeChannel, getZepetoFeed, setAutoRole, setLevelReward, setStarboardChannel, setVerificationRole, setZepetoFeed, updateZepetoFeedSeen } from './config.js';
 import { addReminder, hasReminder, pendingReminders, removeReminder } from './reminders.js';
 import { incrementInviteCount, inviteCount, inviteUseDeltas } from './members.js';
 import { classifyAutomod, isAutomodExempt } from './moderation-policy.js';
@@ -32,6 +32,7 @@ import { setupGiveaway } from './giveaway-setup.js';
 import { deliverGiveawayEnd } from './giveaway-delivery.js';
 import { createCooldownGate, createWindowCounter } from './moderation-state.js';
 import { auditNotice, tryWriteAudit } from './audit-safety.js';
+import { createZepetoFeedPoller, fetchZepetoArticles } from './zepeto-feed.js';
 
 runMigrations();
 const jsonPersistence = await initJsonPersistence();
@@ -54,6 +55,8 @@ const moderationCooldown = createCooldownGate({ cooldownMs: 60_000, maxKeys: 20_
 const canRewardActivityXp = createActivityXpGate({ cooldownMs: 60_000 });
 const trackVoiceActivity = createVoiceActivityTracker({ minimumSessionMs: 10 * 60_000, rewardCooldownMs: 60 * 60_000 });
 const inviteCache = new Map();
+const pollZepetoFeed = createZepetoFeedPoller(client, { getFeeds: getZepetoFeed, updateSeen: updateZepetoFeedSeen });
+let zepetoFeedTimer;
 const inviteFetchQueues = new Map();
 const joinWindows = createWindowCounter({ windowMs: 30_000, maxKeys: 20_000 });
 let persistenceReady = Promise.resolve();
@@ -98,6 +101,11 @@ async function syncLevelReward(member, level) {
 
 client.once(Events.ClientReady, async readyClient => {
   console.log(`KUNCI BOT ready as ${readyClient.user.tag}`);
+  if (!zepetoFeedTimer) {
+    void pollZepetoFeed().catch(error => console.error('zepeto_feed_poll_error', error?.message ?? 'unknown'));
+    zepetoFeedTimer = setInterval(() => void pollZepetoFeed().catch(error => console.error('zepeto_feed_poll_error', error?.message ?? 'unknown')), 15 * 60_000);
+    zepetoFeedTimer.unref();
+  }
   if (process.env.DATABASE_URL) {
     const connectDatabase = async () => {
       try {
@@ -400,6 +408,43 @@ client.on(Events.InteractionCreate, async interaction => {
       if (sub === 'set') { const channel = interaction.options.getChannel('channel', true); if (!channelWritableByBot(interaction.guild, channel)) { await interaction.reply({ content: 'Bot perlu akses View Channel dan Send Messages pada kanal starboard.', ephemeral: true }); return; } setStarboardChannel(interaction.guildId, channel.id); const audited = writeAuditSafely(interaction.guildId, 'starboard_channel_set', interaction.user.id, channel.id, channel.name); await interaction.reply(`✅ Starboard disimpan. Pesan dengan 5 ⭐ akan diposting di kanal tersebut.${auditNotice(audited)}`); }
       else if (sub === 'disable') { clearStarboardChannel(interaction.guildId); const audited = writeAuditSafely(interaction.guildId, 'starboard_disabled', interaction.user.id, null); await interaction.reply(`✅ Starboard dimatikan.${auditNotice(audited)}`); }
       else { const channelId = getStarboardChannel(interaction.guildId); await interaction.reply(channelId ? `Kanal starboard: <#${channelId}>` : 'Starboard belum diatur.'); }
+      return;
+    }
+    if (interaction.commandName === 'zepetofeed') {
+      const sub = interaction.options.getSubcommand();
+      if (sub === 'preview') {
+        await interaction.deferReply({ ephemeral: true });
+        try {
+          const articles = await fetchZepetoArticles();
+          const latest = articles.slice(-4).reverse();
+          await interaction.editReply(latest.length ? latest.map(item => `**${item.kind}** · ${item.title}\n${item.url}`).join('\n\n') : 'Feed resmi belum memiliki artikel.');
+        } catch (error) {
+          console.error('zepeto_feed_preview_error', error?.message ?? 'unknown');
+          await interaction.editReply('Feed ZEPETO sedang tidak dapat diakses. Coba lagi nanti.');
+        }
+        return;
+      }
+      if (sub === 'set') {
+        const channel = interaction.options.getChannel('channel', true);
+        if (!channelWritableByBot(interaction.guild, channel)) { await interaction.reply({ content: 'Bot perlu akses View Channel dan Send Messages pada kanal pengumuman.', ephemeral: true }); return; }
+        await interaction.deferReply({ ephemeral: true });
+        try {
+          const baseline = await fetchZepetoArticles();
+          setZepetoFeed(interaction.guildId, { channelId: channel.id, seenIds: baseline.map(article => article.id) });
+          const audited = writeAuditSafely(interaction.guildId, 'zepeto_feed_enabled', interaction.user.id, channel.id, channel.name);
+          await interaction.editReply(`✅ Feed resmi ZEPETO aktif di <#${channel.id}>. Arsip lama dilewati; pengumuman dan update baru akan diperiksa tiap 15 menit.${auditNotice(audited)}`);
+        } catch (error) {
+          console.error('zepeto_feed_setup_error', error?.message ?? 'unknown');
+          await interaction.editReply('Feed resmi ZEPETO belum dapat dijangkau. Belum ada perubahan konfigurasi; coba lagi nanti.');
+        }
+      } else if (sub === 'disable') {
+        clearZepetoFeed(interaction.guildId);
+        const audited = writeAuditSafely(interaction.guildId, 'zepeto_feed_disabled', interaction.user.id, null);
+        await interaction.reply({ content: `✅ Feed ZEPETO dimatikan.${auditNotice(audited)}`, ephemeral: true });
+      } else {
+        const feed = getZepetoFeed(interaction.guildId);
+        await interaction.reply({ content: feed ? `Feed ZEPETO aktif di <#${feed.channelId}>. Pemeriksaan berjalan tiap 15 menit.` : 'Feed ZEPETO belum diatur. Staff dapat memakai `/zepetofeed set`.', ephemeral: true });
+      }
       return;
     }
     if (interaction.commandName === 'verify') {

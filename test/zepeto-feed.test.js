@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { commands } from '../src/commands.js';
+import { requiredCommandPermission } from '../src/command-permissions.js';
+import { createZepetoFeedPoller, fetchZepetoArticles, formatZepetoAnnouncement } from '../src/zepeto-feed.js';
+
+test('ZEPETO slash command is staff restricted and offers setup, status, preview, disable', () => {
+  const command = commands.find(item => item.name === 'zepetofeed');
+  assert.ok(command);
+  assert.equal(command.default_member_permissions, '16');
+  assert.deepEqual(command.options.map(option => option.name), ['set', 'status', 'preview', 'disable']);
+  assert.equal(requiredCommandPermission('zepetofeed'), 'ManageChannels');
+});
+
+test('official Indonesian ZEPETO sources are merged and sorted', async () => {
+  const calls = [];
+  const fetchImpl = async url => {
+    calls.push(url);
+    const release = url.includes('7895504928921');
+    return { ok: true, json: async () => ({ articles: [{ id: release ? 2 : 1, title: release ? 'Update fitur' : 'Pengumuman event', html_url: `https://support.zepeto.me/hc/id/articles/${release ? 2 : 1}`, created_at: release ? '2026-04-15T00:00:00Z' : '2026-04-16T00:00:00Z' }] }) };
+  };
+  const articles = await fetchZepetoArticles({ fetchImpl });
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /\/id\/sections\//);
+  assert.deepEqual(articles.map(article => article.id), ['2', '1']);
+  assert.equal(articles[0].kind, 'Update aplikasi');
+});
+
+test('ZEPETO source rejects nonofficial outbound article links', async () => {
+  await assert.rejects(() => fetchZepetoArticles({ fetchImpl: async () => ({ ok: true, json: async () => ({ articles: [{ id: 9, title: 'Bad', html_url: 'https://attacker.invalid/x', created_at: new Date().toISOString() }] }) }) }), /invalid_article_url/);
+});
+
+test('poller skips historical baseline and posts only unseen updates without mentions', async () => {
+  const sends = [];
+  const feed = { channelId: 'channel', seenIds: ['old'] };
+  const guild = { id: 'guild' };
+  const client = { guilds: { cache: new Map([['guild', guild]]) }, channels: { fetch: async () => ({ guildId: 'guild', isTextBased: () => true, send: async payload => sends.push(payload) }) } };
+  const updates = [];
+  const poll = createZepetoFeedPoller(client, { getFeeds: () => feed, updateSeen: (guildId, ids) => updates.push([guildId, ids]), fetchArticles: async () => [
+    { id: 'old', title: 'old', kind: 'Update aplikasi', url: 'https://support.zepeto.me/hc/id/articles/1' },
+    { id: 'new', title: 'new', kind: 'Pengumuman & acara', url: 'https://support.zepeto.me/hc/id/articles/2' },
+  ] });
+  assert.deepEqual(await poll(), { posted: 1 });
+  assert.equal(sends.length, 1);
+  assert.deepEqual(sends[0].allowedMentions, { parse: [] });
+  assert.match(sends[0].content, /ZEPETO Pengumuman & acara/);
+  assert.deepEqual(updates, [['guild', ['old', 'new']]]);
+  assert.match(formatZepetoAnnouncement({ kind: 'Update', title: 'T', url: 'https://support.zepeto.me/hc/id/articles/1' }), /support\.zepeto\.me/);
+});
+
+test('poller retains unseen article IDs if Discord delivery fails', async () => {
+  let persisted;
+  const guild = { id: 'guild' };
+  const client = { guilds: { cache: new Map([['guild', guild]]) }, channels: { fetch: async () => ({ guildId: 'guild', isTextBased: () => true, send: async () => { throw Object.assign(new Error('no permission'), { code: 50013 }); } }) } };
+  const poll = createZepetoFeedPoller(client, { getFeeds: () => ({ channelId: 'channel', seenIds: [] }), updateSeen: (_guildId, ids) => { persisted = ids; }, fetchArticles: async () => [{ id: 'retry', title: 'Retry me', kind: 'Update aplikasi', url: 'https://support.zepeto.me/hc/id/articles/2' }], logger: { error() {} } });
+  await poll();
+  assert.equal(persisted, undefined);
+});
