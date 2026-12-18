@@ -44,17 +44,21 @@
 - `npm run smoke:live`: exit 0.
 - `/healthz`: HTTP 200.
 - `/api/status`: `applicationId=1545636382318272552`, `buildSha=17ec6a0`, `botReady=true`, `commands=68` global / 0 guild (`commandRegistration.ok=true`, synced `2026-12-18T05:32:06.799Z`), `intents.messageContent=true`, `model=openrouter/free`, `knowledgeBase=true`, `database.connected=true`, `jsonPersistence.connected=true` (`backend=postgresql`, 7 snapshot, 3 restored, 4 uploaded, 3 backed up), `oauthConfigured=true`, 1 guild, 1 ZEPETO feed guild, `aiUsage` 0 request pada proses baru.
+- **Fresh live recheck (2026-12-18 ~05:53 UTC, build `49b4d45`):**
+  - Dashboard OAuth session logged in as `+KUNCI+FREEMASON`; clicked “Uji koneksi AI” → **“Provider merespons · 1830 ms.”**
+  - HOKAS panel logged in as `kunciofficial`: server `kunci-bot` **Running**, free plan, uptime timer **35:53:45**; both “Add 12 Hours” and “Add 24 Hours” already used for this window, next allowed after **18:43**.
 - `/terms-of-service` dan `/privacy-policy`: HTTP 200 dengan title KUNCI BOT.
 - `/auth/discord`: HTTP 302 ke Discord dengan `client_id=1545636382318272552` dan redirect URI callback HOKAS existing.
-- Build `17ec6a0` memuat `/memory reset` dan `src/level-rewards.js`. Setelah commit dokumentasi ini, HOKAS akan men-deploy commit docs-only di atasnya; verifikasi live terakhir dilakukan pada HEAD tersebut dan hasilnya sama (bot ready, DB/persistence connected, 68 command).
+- Build `17ec6a0` memuat `/memory reset` dan `src/level-rewards.js`. Commit dokumentasi ini di-deploy otomatis oleh HOKAS; verifikasi pascadeploy dilakukan lewat `/api/status` dan `smoke:live`.
 
-## Yang belum bisa diverifikasi / membutuhkan pemilik
+## Status per item: sudah terverifikasi vs belum / butuh pemilik
 
-Item berikut **tidak** diklaim 100% terverifikasi live:
+Tambahan yang **sudah terverifikasi live** pada 2026-12-18 ~05:53 UTC: login OAuth dashboard `+KUNCI+FREEMASON` + klik “Uji koneksi AI” → **“Provider merespons · 1830 ms.”** (sebelumnya 4106 ms pada 03:10 UTC); panel HOKAS (login `kunciofficial`) menunjukkan server Running (Free) dengan timer 35:53:45, tombol +12/+24 jam terpakai untuk jendela ini dan dapat dicoba lagi setelah 18:43.
 
-1. **Perpanjangan timer HOKAS free** — hanya pemilik yang bisa login ke dashboard HOKAS dan menyelesaikan verifikasi.
-2. **Login ulang OAuth dashboard + uji provider pascadeploy** — sesi dashboard sebelumnya sudah berakhir. Bukti terakhir: “Provider merespons · 4106 ms” pada 2026-12-18 03:10 UTC. Setelah login ulang via Discord, jalankan tes provider di dashboard.
-3. **Uji live multi-user/destruktif** yang sengaja tidak dijalankan ke data/member nyata:
+Item berikut **belum** diklaim 100% terverifikasi live:
+
+1. **Perpanjangan timer HOKAS free** — panel HOKAS menunjukkan timer berjalan (35:53:45 saat dicek) dan tombol +12/+24 jam sudah terpakai untuk jendela ini; pemilik perlu login lagi setelah tersedia (18:43) dan memperpanjang sebelum timer habis. Assistant tidak memiliki kendali atas panel HOKAS.
+2. **Uji live multi-user/destruktif** yang sengaja tidak dijalankan ke data/member nyata:
    - pemicu starboard 5 akun berbeda dengan reaksi ⭐ (unit test lulus);
    - `/timeout`, `/kick`, `/ban` ke member asli (guard & unit test lulus; guard ke owner/self sudah terbukti live);
    - `/addemoji` dengan unggahan aset nyata (validasi & downloader lulus unit test);
@@ -63,19 +67,19 @@ Item berikut **tidak** diklaim 100% terverifikasi live:
    - auto-assign level reward saat naik level live (unit test lulus);
    - filter kategori emoji/sticker dengan aset nyata (server memiliki 0 emoji custom dan 5 sticker);
    - `/memory reset` live (unit test lulus; `/memory status|disable|enable` sudah terbukti live sebelumnya).
-4. **Konten resmi MGL/AMK+69** — belum tersedia di knowledge base; bot mengarahkan ke staff. Diperlukan data resmi dari pemilik/komunitas.
-5. **Ekivalensi payload PostgreSQL, restore produksi penuh, dan backup tingkat penyedia** — belum dibuktikan; backup bawaan HOKAS adalah fitur premium yang tidak aktif.
-6. **Audit server Discord** — belum lengkap: state AutoMod yang persisten dan pengiriman alert, matriks role/channel overwrite, onboarding/akses newcomer, dan status verifikasi bot/application. Lihat [SERVER_AUDIT.md](SERVER_AUDIT.md). Role verifikasi saat ini sama dengan auto-role (`+KUNCI+ Member`) sesuai keputusan pemilik.
-7. **Uptime jangka panjang** — bergantung pada perpanjangan timer free tier dan kondisi host HOKAS; pernah teramati latensi saat host hiccup.
+3. **Konten resmi MGL/AMK+69** — belum tersedia di knowledge base; bot mengarahkan ke staff. Diperlukan data resmi dari pemilik/komunitas.
+4. **Ekivalensi payload PostgreSQL, restore produksi penuh, dan backup tingkat penyedia** — belum dibuktikan; backup bawaan HOKAS adalah fitur premium yang tidak aktif.
+5. **Audit server Discord** — belum lengkap: state AutoMod yang persisten dan pengiriman alert, matriks role/channel overwrite, onboarding/akses newcomer, dan status verifikasi bot/application. Lihat [SERVER_AUDIT.md](SERVER_AUDIT.md). Role verifikasi saat ini sama dengan auto-role (`+KUNCI+ Member`) sesuai keputusan pemilik.
+6. **Uptime jangka panjang** — bergantung pada perpanjangan timer free tier dan kondisi host HOKAS; pernah teramati latensi saat host hiccup.
 
 ## Checklist pemilik
 
-- [ ] Buka dashboard HOKAS, cek status timer, dan perpanjang dengan verifikasi sebelum habis.
-- [ ] Buka dashboard KUNCI BOT, login dengan Discord (staff yang berhak), lalu jalankan tes provider AI.
+- [x] ~~Buka dashboard KUNCI BOT, login dengan Discord, lalu jalankan tes provider AI.~~ Selesai 18 Des 2026 ~05:53 UTC: “Provider merespons · 1830 ms.”
+- [ ] Perpanjang timer HOKAS setelah opsi +12/+24 jam tersedia lagi (18:43) dan sebelum timer habis (saat dicek sisa 35:53:45).
 - [ ] (Opsional) Uji alur nyata: member baru join/verify, naik level dengan reward role, 5 akun memberi ⭐ pada satu pesan di channel starboard.
 - [ ] (Opsional) Kirim data resmi MGL/AMK+69 agar knowledge base bisa dilengkapi.
 - [ ] (Opsional) Putuskan apakah role verifikasi perlu dipisah dari auto-role dan apakah akan memakai VPS/upgrade HOKAS di masa depan.
 
 ## Pernyataan jujur
 
-Semua pekerjaan yang dapat dilakukan dari sisi kode, pengujian otomatis, dokumentasi, commit/push, dan verifikasi HTTP live sudah diselesaikan. Status **tidak** diklaim 100% terverifikasi live untuk item pada bagian “Yang belum bisa diverifikasi / membutuhkan pemilik” karena memerlukan akses panel HOKAS, sesi OAuth pemilik, akun/aset Discord nyata, data resmi komunitas, atau verifikasi database/penyedia.
+Semua pekerjaan yang dapat dilakukan dari sisi kode, pengujian otomatis, dokumentasi, commit/push, dan verifikasi HTTP live sudah diselesaikan, termasuk login OAuth dashboard dan uji provider AI pascadeploy (“Provider merespons · 1830 ms.”). Status **tidak** diklaim 100% terverifikasi live untuk item pada bagian di atas karena memerlukan perpanjangan timer panel HOKAS oleh pemilik, akun/aset Discord nyata, data resmi komunitas, atau verifikasi database/penyedia.

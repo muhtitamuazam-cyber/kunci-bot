@@ -51,7 +51,8 @@ Discord's [Forum Channels](https://support.discord.com/hc/en-us/articles/6208479
 ## Live delta — 2026-12-18
 
 - HOKAS smoke check passed on build `cac6a02`: existing Application ID, bot ready, 68 global commands (0 guild), OpenRouter free model configured, knowledge base enabled, one ZEPETO feed guild, PostgreSQL connected, and JSON persistence connected with seven snapshots. Anonymous dashboard/AI-test requests correctly received 401; the authenticated dashboard session expired after restart, so no new provider test was run.
-- Authenticated dashboard's fixed AI-provider test returned “Provider merespons · 4106 ms”. Dashboard's recent audit list also contained live `voice_xp` awards; provider routing and voice XP have runtime evidence.
+- Authenticated dashboard's fixed AI-provider test returned “Provider merespons · 4106 ms”; dashboard's recent audit list also contained live `voice_xp` awards; provider routing and voice XP have runtime evidence.
+- Fresh recheck 2026-12-18 ~05:53 UTC (build `49b4d45`): dashboard session `+KUNCI+FREEMASON` clicked “Uji koneksi AI” → **“Provider merespons · 1830 ms.”** HOKAS panel logged in as `kunciofficial`: server Running (Free), uptime timer 35:53:45; both Add 12 Hours and Add 24 Hours already used for this window, next attempt after 18:43.
 - Verified official Zepetto PB `#🚨maintenance🚨` and `#📣pengumuman` each appear exactly once under KUNCI Server Settings → Integrations → Channels Followed; both post into KUNCI `#pengumuman`.
 - Removed two duplicate subscriptions from the official announcement channel after owner approval; left its single subscription and the maintenance subscription intact.
 - KUNCI `#pengumuman` channel permission `Manage Webhooks` is Allow for `+KUNCI+ Staff`, scoped to that role and channel.
