@@ -24,7 +24,7 @@
 
 ## Bukti pengujian
 
-- `npm test` di salinan sementara terisolasi: **122/122 lulus** (production `data/` tidak disentuh).
+- `npm test` di salinan sementara terisolasi: **125/125 lulus** (production `data/` tidak disentuh), termasuk 3 test UI dashboard baru.
 - `npm audit --omit=dev`: **0 vulnerabilities**.
 - `node --check` pada file JS yang diubah: lulus.
 - `git diff --check`: bersih.

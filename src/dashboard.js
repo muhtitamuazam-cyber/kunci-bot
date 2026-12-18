@@ -14,6 +14,7 @@ import { dashboardModerationAuthorization, validateDashboardModerationBody } fro
 import { dashboardRoleChangeAuthorization, validateDashboardRoleBody } from './dashboard-role-management.js';
 import { fetchCurrentDashboardStaffMember } from './dashboard-auth.js';
 import { buildDashboardModules } from './dashboard-modules.js';
+import { renderDashboardPage } from './dashboard-ui.js';
 import { recordAuditSafely } from './audit-safety.js';
 import { createSlidingWindowRateLimiter } from './rate-limiter.js';
 import { runAiProviderTest } from './dashboard-ai-client.js';
@@ -85,122 +86,16 @@ function status() { const feedGuilds = Object.values(jsonSize('server-config.jso
 function metrics() { const economy = jsonSize('economy.json'); const moderation = jsonSize('moderation.json'); const gaming = jsonSize('gaming.json'); const social = jsonSize('social.json'); const reminders = jsonSize('reminders.json'); return { accounts: Object.keys(economy).length, guildsWithModeration: Object.keys(moderation).length, guildsWithGaming: Object.keys(gaming.lfg ?? {}).length, guildsWithSocial: Object.keys(social.birthdays ?? {}).length, pendingReminders: Array.isArray(reminders) ? reminders.length : 0 }; }
 function page(req) {
   const user = session(req);
-  const cards = dashboardSections.map(([name, description]) => `<article><h2>${escapeHtml(name)}</h2><p>${escapeHtml(description)}</p><a href="/api/dashboard">Lihat status modul</a></article>`).join('');
-  const adminPanel = user ? `<section><h2>Overview runtime</h2><pre id="runtime-status">Memuat status...</pre></section><section><h2>Ringkasan modul server</h2><div id="module-list" aria-live="polite">Memuat modul...</div></section><section><h2>AI Center — Uji provider</h2><p>Mengirim prompt uji tetap ke model aktif. Tidak memakai memory percakapan.</p><form id="ai-provider-test"><button type="submit">Uji koneksi AI</button><output id="ai-provider-result" aria-live="polite"></output></form></section><section><h2>Staff console</h2><p>Ringkasan laporan, aktivitas moderasi, event, squad, turnamen, dan scrim guild.</p><pre id="staff-status">Memuat ringkasan...</pre><h3>Laporan member</h3><div id="report-list" aria-live="polite">Memuat laporan...</div><h3>Tindakan moderasi</h3><p>Setiap tindakan memeriksa izin staff, izin bot, dan hierarchy role Discord. Semua tindakan dicatat di audit log.</p><form id="moderation-action"><label for="moderation-type">Tindakan</label><select id="moderation-type" name="action"><option value="timeout">Timeout</option><option value="kick">Kick</option><option value="ban">Ban</option></select><label for="moderation-user">User ID</label><input id="moderation-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="moderation-reason">Alasan</label><input id="moderation-reason" name="reason" maxlength="500" required><label for="moderation-minutes">Durasi timeout (menit; 1–40320)</label><input id="moderation-minutes" name="minutes" type="number" min="1" max="40320" value="10"><button type="submit">Jalankan tindakan</button><output id="moderation-result" aria-live="polite"></output></form></section><section><h2>Role Management</h2><p>Staff yang punya Manage Roles dapat mengatur role yang berada di bawah hierarchy mereka dan bot.</p><form id="dashboard-role-action"><label for="dashboard-role-action-type">Tindakan</label><select id="dashboard-role-action-type" name="action"><option value="add">Tambahkan role</option><option value="remove">Lepas role</option></select><label for="dashboard-role-user">Member ID</label><input id="dashboard-role-user" name="userId" inputmode="numeric" pattern="[0-9]{17,20}" maxlength="20" required><label for="dashboard-role-id">Role</label><select id="dashboard-role-id" name="roleId"><option value="">Memuat role...</option></select><button type="submit" disabled>Ubah role</button><output id="dashboard-role-result" aria-live="polite"></output></form></section><section><h2>Konfigurasi server</h2><p>Pilih role/kanal dari server. Pilihan kosong menonaktifkan konfigurasi terkait.</p><form id="server-config"><label for="autoRoleId">Auto-role</label><select id="autoRoleId" name="autoRoleId"><option value="">Memuat role…</option></select><label for="verificationRoleId">Verification role</label><select id="verificationRoleId" name="verificationRoleId"><option value="">Memuat role…</option></select><label for="starboardChannelId">Starboard channel</label><select id="starboardChannelId" name="starboardChannelId"><option value="">Memuat kanal…</option></select><label for="welcomeChannelId">Welcome channel</label><select id="welcomeChannelId" name="welcomeChannelId"><option value="">Memuat kanal…</option></select><label for="goodbyeChannelId">Goodbye channel</label><select id="goodbyeChannelId" name="goodbyeChannelId"><option value="">Memuat kanal…</option></select><label for="zepetoFeedChannelId">Feed pengumuman ZEPETO</label><select id="zepetoFeedChannelId" name="zepetoFeedChannelId"><option value="">Memuat kanal…</option></select><button type="submit" disabled>Simpan konfigurasi</button><output id="config-result" aria-live="polite"></output></form></section>` : '';
-  const dashboardScript = user ? `<script>
-    const statusBox=document.getElementById('runtime-status');
-    const moduleList=document.getElementById('module-list');
-    const staffBox=document.getElementById('staff-status');
-    const form=document.getElementById('server-config');
-    const resultBox=document.getElementById('config-result');
-    const reportList=document.getElementById('report-list');
-    const moderationForm=document.getElementById('moderation-action');
-    const moderationResult=document.getElementById('moderation-result');
-    const roleForm=document.getElementById('dashboard-role-action');
-    const roleResult=document.getElementById('dashboard-role-result');
-    const aiTestForm=document.getElementById('ai-provider-test');
-    const aiTestResult=document.getElementById('ai-provider-result');
-    const runAiProviderTest=${runAiProviderTest.toString()};
-    const moderationType=document.getElementById('moderation-type');
-    const moderationMinutes=document.getElementById('moderation-minutes');
-    moderationType.addEventListener('change',()=>{moderationMinutes.disabled=moderationType.value!=='timeout';});
-    async function loadDashboard(){
-      const [dashboard,config,staff,options]=await Promise.all([fetch('/api/dashboard'),fetch('/api/config'),fetch('/api/staff'),fetch('/api/config/options')]);
-      if(!dashboard.ok||!config.ok||!staff.ok)throw new Error('Sesi dashboard tidak berlaku atau izin guild tidak tersedia.');
-      if(!options.ok){form.querySelector('button[type="submit"]').disabled=true;roleForm.querySelector('button[type="submit"]').disabled=true;resultBox.textContent='Daftar role/kanal tidak dapat dimuat. Muat ulang halaman sebelum mengubah konfigurasi.';throw new Error('Opsi role dan kanal belum tersedia.');}
-      const dashboardData=await dashboard.json();
-      statusBox.textContent=JSON.stringify({status:dashboardData.status,metrics:dashboardData.metrics},null,2);
-      moduleList.replaceChildren();
-      for(const [name,details] of Object.entries(dashboardData.modules||{})){
-        const section=document.createElement('section');
-        const heading=document.createElement('h3');heading.textContent=name;
-        const stats=document.createElement('dl');stats.className='module-stats';
-        for(const [key,value] of Object.entries(details)){
-          const label=document.createElement('dt');label.textContent=key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,letter=>letter.toUpperCase());
-          const detail=document.createElement('dd');
-          detail.textContent=typeof value==='boolean'?(value?'Aktif':'Belum diatur'):Array.isArray(value)?value.map(item=>item&&typeof item==='object'?Object.values(item).join(' — '):String(item)).join(', ')||'—':value&&typeof value==='object'?JSON.stringify(value):String(value??'—');
-          stats.append(label,detail);
-        }
-        section.append(heading,stats);moduleList.append(section);
-      }
-      const staffData=await staff.json();
-      staffBox.textContent=JSON.stringify(staffData,null,2);
-      reportList.replaceChildren();
-      if(!staffData.reports.recent.length){reportList.textContent='Belum ada laporan.';}
-      for(const report of staffData.reports.recent){
-        const card=document.createElement('article');
-        const summary=document.createElement('p');
-        summary.textContent='#'+report.id+' · '+report.status+' · pelapor '+report.reporterId+' · target '+report.subjectId+' · '+report.reason;
-        card.append(summary);
-        if(report.status==='open'){
-          const form=document.createElement('form');
-          const label=document.createElement('label');label.textContent='Catatan penyelesaian';
-          const input=document.createElement('input');input.maxLength=500;input.name='resolution';input.setAttribute('aria-label','Catatan penyelesaian laporan '+report.id);
-          const button=document.createElement('button');button.type='submit';button.textContent='Tandai selesai';
-          const output=document.createElement('output');output.setAttribute('aria-live','polite');
-          form.append(label,input,button,output);
-          form.addEventListener('submit',async event=>{
-            event.preventDefault();button.disabled=true;output.textContent='Menyimpan...';
-            try{
-              const response=await fetch('/api/staff/reports/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reportId:report.id,resolution:input.value.trim()})});
-              const body=await response.json();if(!response.ok)throw new Error(body.error||'Gagal memperbarui laporan.');
-              output.textContent=body.audited?'Laporan selesai dan tercatat di audit log.':'Laporan selesai, tetapi pencatatan audit gagal.';await loadDashboard();
-            }catch(error){output.textContent=error.message;button.disabled=false;}
-          });
-          card.append(form);
-        }
-        reportList.append(card);
-      }
-      const values=await config.json();
-      const choices=await options.json();
-      if(!Array.isArray(choices.roles)||!Array.isArray(choices.channels)||[...choices.roles,...choices.channels].some(item=>!item||typeof item.id!=='string'||typeof item.name!=='string')){
-        form.querySelector('button[type="submit"]').disabled=true;roleForm.querySelector('button[type="submit"]').disabled=true;resultBox.textContent='Data role/kanal tidak valid. Muat ulang halaman sebelum mengubah konfigurasi.';throw new Error('Respons opsi konfigurasi tidak valid.');
-      }
-      for(const key of ['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId','zepetoFeedChannelId']){
-        const select=form.elements[key];const items=key.endsWith('RoleId')?choices.roles:choices.channels;
-        select.replaceChildren(new Option('Tidak digunakan',''));
-        for(const item of items){const option=document.createElement('option');option.value=item.id;option.textContent=item.name+' ('+item.id+')';select.add(option);}
-        if(values[key]&&!items.some(item=>item.id===values[key])){const option=document.createElement('option');option.value=values[key];option.textContent='Konfigurasi lama dipertahankan ('+values[key]+')';select.add(option);}
-        select.value=values[key]||'';
-      }
-      const roleSelect=roleForm.elements.roleId;roleSelect.replaceChildren(new Option('Pilih role',''));
-      for(const item of choices.roles){const option=document.createElement('option');option.value=item.id;option.textContent=item.name+' ('+item.id+')';roleSelect.add(option);}
-      form.querySelector('button[type="submit"]').disabled=false;
-      roleForm.querySelector('button[type="submit"]').disabled=false;
-      resultBox.textContent='';
-    }
-    form.addEventListener('submit',async event=>{
-      event.preventDefault(); resultBox.textContent='Menyimpan...';
-      try {
-        const values=Object.fromEntries(['autoRoleId','verificationRoleId','starboardChannelId','welcomeChannelId','goodbyeChannelId','zepetoFeedChannelId'].map(key=>[key,form.elements[key].value.trim()||null]));
-        const response=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});
-        const body=await response.json(); if(!response.ok)throw new Error(body.error||'Gagal menyimpan konfigurasi.');
-        resultBox.textContent=body.audited?'Konfigurasi tersimpan dan tercatat di audit log.':'Konfigurasi tersimpan, tetapi pencatatan audit gagal.'; await loadDashboard();
-      } catch(error) { resultBox.textContent=error.message; }
-    });
-    roleForm.addEventListener('submit',async event=>{
-      event.preventDefault();const button=roleForm.querySelector('button[type="submit"]');button.disabled=true;roleResult.textContent='Memproses...';
-      try{
-        const body={action:roleForm.elements['action'].value,userId:roleForm.elements.userId.value.trim(),roleId:roleForm.elements.roleId.value};
-        const response=await fetch('/api/staff/roles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-        const result=await response.json();if(!response.ok)throw new Error(result.error||'Role tidak berhasil diubah.');
-        roleResult.textContent=!result.changed?'Role sudah dalam keadaan tersebut.':result.audited?'Role berhasil diubah dan tercatat di audit log.':'Role berhasil diubah, tetapi audit log gagal tersimpan.';await loadDashboard();
-      }catch(error){roleResult.textContent=error.message;button.disabled=false;}
-    });
-    moderationForm.addEventListener('submit',async event=>{
-      event.preventDefault();moderationResult.textContent='Memproses...';
-      const body={action:moderationType.value,userId:moderationForm.elements.userId.value.trim(),reason:moderationForm.elements.reason.value.trim()};
-      if(body.action==='timeout')body.minutes=Number(moderationMinutes.value);
-      try{
-        const response=await fetch('/api/staff/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-        const result=await response.json();if(!response.ok)throw new Error(result.error||'Tindakan gagal.');
-        moderationResult.textContent=result.audited?'Tindakan berhasil dan tercatat di audit log.':'Tindakan berhasil, tetapi pencatatan audit gagal.';moderationForm.reset();moderationMinutes.disabled=moderationType.value!=='timeout';await loadDashboard();
-      }catch(error){moderationResult.textContent=error.message;}
-    });
-    aiTestForm.addEventListener('submit',event=>runAiProviderTest(event,{form:aiTestForm,result:aiTestResult,refresh:loadDashboard}));
-    loadDashboard().catch(error=>{statusBox.textContent=error.message;moduleList.textContent=error.message;});
-  </script>` : '';
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KUNCI BOT Dashboard</title><style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 16px;background:#101218;color:#eee}header,section,article{padding:18px;margin:12px 0;background:#1d2029;border-radius:12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}article{margin:0}h1,h2{margin-top:0}code{color:#8ee}a{color:#8cf}form{display:grid;gap:10px;max-width:560px}input,select,button{font:inherit;padding:10px;border-radius:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.module-stats{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr);gap:8px 14px;margin:0}.module-stats dt{color:#aab4c8}.module-stats dd{margin:0;overflow-wrap:anywhere}</style></head><body><header><h1>KUNCI BOT</h1><p>Dashboard terintegrasi +KUNCI+ OFFICIAL</p><p>Application ID: <code>${escapeHtml(applicationId)}</code> · Commands: <code>${commands.length}</code> · AI: <code>${escapeHtml(process.env.OPENROUTER_MODEL || 'openrouter/free')}</code> · Knowledge base: <code>${hasKnowledge ? 'ready' : 'missing'}</code></p>${user ? `Login sebagai <b>${escapeHtml(user.username)}</b> · <a href="/auth/logout">Logout</a>` : oauthConfigured ? '<a href="/auth/discord">Login dengan Discord</a>' : 'OAuth2 belum dikonfigurasi; endpoint privat tetap terkunci.'}</header>${adminPanel}<main>${cards}</main>${dashboardScript}</body></html>`;
+  return renderDashboardPage({
+    authenticated: Boolean(user),
+    username: user?.username || '',
+    oauthConfigured,
+    applicationId,
+    commandCount: commands.length,
+    model: process.env.OPENROUTER_MODEL || 'openrouter/free',
+    hasKnowledge,
+    runAiProviderTest,
+  });
 }
 function dashboardData(req, guild) {
   const user = session(req);
