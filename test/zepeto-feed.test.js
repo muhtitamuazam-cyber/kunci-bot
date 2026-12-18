@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { commands } from '../src/commands.js';
 import { requiredCommandPermission } from '../src/command-permissions.js';
 import { createZepetoFeedPoller, fetchZepetoArticles, formatZepetoAnnouncement } from '../src/zepeto-feed.js';
+import { clearZepetoFeed, getZepetoFeed, setZepetoFeed } from '../src/config.js';
 
 test('ZEPETO slash command is staff restricted and offers setup, status, preview, disable', () => {
   const command = commands.find(item => item.name === 'zepetofeed');
@@ -10,6 +11,20 @@ test('ZEPETO slash command is staff restricted and offers setup, status, preview
   assert.equal(command.default_member_permissions, '16');
   assert.deepEqual(command.options.map(option => option.name), ['set', 'status', 'preview', 'disable']);
   assert.equal(requiredCommandPermission('zepetofeed'), 'ManageChannels');
+});
+
+test('ZEPETO feed configuration persists a deduplicated, bounded cursor by guild', () => {
+  const guildId = `feed-test-${process.pid}-${Date.now()}`;
+  try {
+    setZepetoFeed(guildId, { channelId: '1508210284488294511', seenIds: ['1', '1', ...Array.from({ length: 250 }, (_, index) => String(index + 2))] });
+    const feed = getZepetoFeed(guildId);
+    assert.equal(feed.channelId, '1508210284488294511');
+    assert.equal(new Set(feed.seenIds).size, feed.seenIds.length);
+    assert.equal(feed.seenIds.length, 200);
+  } finally {
+    clearZepetoFeed(guildId);
+    assert.equal(getZepetoFeed(guildId), null);
+  }
 });
 
 test('official Indonesian ZEPETO sources are merged and sorted', async () => {
