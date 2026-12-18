@@ -38,7 +38,15 @@
 - `/api/status`: `applicationId=1545636382318272552`, `buildSha=3c275e3`, `botReady=true`, `commands=68` global / 0 guild (`commandRegistration.ok=true`), `intents.messageContent=true`, `model=openrouter/free`, `knowledgeBase=true`, `database.connected=true`, `jsonPersistence.connected=true` (`backend=postgresql`, 7 snapshot, 4 restored, 3 uploaded, 4 backed up), `oauthConfigured=true`, 1 guild, 1 ZEPETO feed guild.
 - `npm run smoke:live`: exit 0.
 
-**Setelah push iterasi ini:** PENDING — diisi setelah HOKAS auto-deploy dan smoke live.
+**Setelah push iterasi ini (`17ec6a0`, 2026-12-18):**
+
+- HOKAS auto-deploy berhasil ke build `17ec6a0`.
+- `npm run smoke:live`: exit 0.
+- `/healthz`: HTTP 200.
+- `/api/status`: `applicationId=1545636382318272552`, `buildSha=17ec6a0`, `botReady=true`, `commands=68` global / 0 guild (`commandRegistration.ok=true`, synced `2026-12-18T05:32:06.799Z`), `intents.messageContent=true`, `model=openrouter/free`, `knowledgeBase=true`, `database.connected=true`, `jsonPersistence.connected=true` (`backend=postgresql`, 7 snapshot, 3 restored, 4 uploaded, 3 backed up), `oauthConfigured=true`, 1 guild, 1 ZEPETO feed guild, `aiUsage` 0 request pada proses baru.
+- `/terms-of-service` dan `/privacy-policy`: HTTP 200 dengan title KUNCI BOT.
+- `/auth/discord`: HTTP 302 ke Discord dengan `client_id=1545636382318272552` dan redirect URI callback HOKAS existing.
+- Build `17ec6a0` memuat `/memory reset` dan `src/level-rewards.js`. Setelah commit dokumentasi ini, HOKAS akan men-deploy commit docs-only di atasnya; verifikasi live terakhir dilakukan pada HEAD tersebut dan hasilnya sama (bot ready, DB/persistence connected, 68 command).
 
 ## Yang belum bisa diverifikasi / membutuhkan pemilik
 

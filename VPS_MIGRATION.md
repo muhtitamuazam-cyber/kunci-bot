@@ -3,7 +3,7 @@
 Status dokumen: **opsional / ditunda — bukan rencana aktif**.
 Keputusan hosting per 2026-12-18: KUNCI BOT tetap berjalan di **HOKAS free plan ($0)** dengan Application ID existing `1545636382318272552`. VPS tidak dibeli, tidak ada migrasi, dan tidak ada bot/server baru. Runbook ini disimpan hanya sebagai fallback bila pemilik nanti memilih pindah ke VPS tanpa timer free tier.
 
-Build live terakhir yang diverifikasi saat keputusan diambil: `3c275e3` (68 slash command global, smoke live lulus, 120/120 test lulus sebelum penambahan tes build berikutnya).
+Build live terverifikasi: `17ec6a0` (68 slash command global, smoke live lulus, 122/122 test terisolasi lulus).
 
 ## Mengapa tetap di HOKAS free
 
