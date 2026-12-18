@@ -214,7 +214,7 @@ test('member join isolates invite, auto-role, audit, and welcome failures', asyn
   assert.ok(errors.includes('autorole_failed_audit_error'));
 });
 
-test('member join tracks invite uses and assigns role before welcoming', async () => {
+test('member join assigns role before invite lookup and welcome', async () => {
   const events = [];
   const role = { id: 'role-2' };
   const welcome = { isTextBased: () => true, send: async () => { events.push('welcome'); } };
@@ -225,7 +225,7 @@ test('member join tracks invite uses and assigns role before welcoming', async (
   };
   let counted = 0;
   const result = await processMemberJoin(member, {
-    getInviteChanges: async () => [{ invite: { code: 'invite-code', inviter: { id: 'inviter-1' } }, uses: 2 }],
+    getInviteChanges: async () => { assert.ok(events.includes('role')); return [{ invite: { code: 'invite-code', inviter: { id: 'inviter-1' } }, uses: 2 }]; },
     incrementInviteCount: (guildId, inviterId, amount) => { assert.equal(guildId, 'guild-2'); assert.equal(inviterId, 'inviter-1'); counted += amount; },
     getAutoRole: () => 'role-2', roleAssignableByBot: () => true, getWelcomeChannel: () => 'welcome-2',
     recordAudit: (_guild, type) => events.push(type),

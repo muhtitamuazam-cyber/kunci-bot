@@ -18,18 +18,6 @@ export async function processMemberJoin(member, {
   const result = { invitesTracked: 0, autoRole: 'not_configured', welcome: 'unavailable' };
 
   try {
-    const changes = await getInviteChanges(guild);
-    for (const { invite, uses } of changes) {
-      if (!invite.inviter?.id) continue;
-      try {
-        incrementInviteCount(guildId, invite.inviter.id, uses);
-        recordAuditSafely(recordAudit, guildId, 'invite_used', invite.inviter.id, memberId, `code:${invite.code};uses:${uses}`, logError);
-        result.invitesTracked += uses;
-      } catch (error) { logError('invite_tracking_error', error); }
-    }
-  } catch (error) { logError('invite_fetch_error', error); }
-
-  try {
     const autoRoleId = getAutoRole(guildId);
     const autoRole = autoRoleId ? guild.roles.cache.get(autoRoleId) : null;
     if (!autoRole) result.autoRole = autoRoleId ? 'missing' : 'not_configured';
@@ -48,6 +36,18 @@ export async function processMemberJoin(member, {
       }
     }
   } catch (error) { result.autoRole = 'failed'; logError('autorole_setup_error', error); }
+
+  try {
+    const changes = await getInviteChanges(guild);
+    for (const { invite, uses } of changes) {
+      if (!invite.inviter?.id) continue;
+      try {
+        incrementInviteCount(guildId, invite.inviter.id, uses);
+        recordAuditSafely(recordAudit, guildId, 'invite_used', invite.inviter.id, memberId, `code:${invite.code};uses:${uses}`, logError);
+        result.invitesTracked += uses;
+      } catch (error) { logError('invite_tracking_error', error); }
+    }
+  } catch (error) { logError('invite_fetch_error', error); }
 
   try {
     const configuredId = getWelcomeChannel(guildId);
