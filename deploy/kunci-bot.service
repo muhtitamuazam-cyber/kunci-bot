@@ -1,0 +1,30 @@
+[Unit]
+Description=KUNCI BOT Discord bot and dashboard
+Documentation=https://github.com/muhtitamuazam-cyber/kunci-bot
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=kunci
+Group=kunci
+WorkingDirectory=/opt/kunci-bot
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/kunci-bot/.env
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=kunci-bot
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/kunci-bot/data
+
+[Install]
+WantedBy=multi-user.target
